@@ -123,7 +123,7 @@ describe('ThemeProvider', () => {
 describe('Sidebar', () => {
   it('renders expanded Sylva sidebar with Desktop Scout v2.14.7 badge and admin console links', async () => {
     const onToggleCollapse = vi.fn();
-    render(
+    const { rerender } = render(
       <ThemeProvider>
         <Sidebar collapsed={false} onToggleCollapse={onToggleCollapse} activeSpace="recruiting" />
       </ThemeProvider>
@@ -133,9 +133,19 @@ describe('Sidebar', () => {
     expect(screen.getByText('TalentOps')).toBeInTheDocument();
     expect(screen.getByText('v2.14.7')).toBeInTheDocument();
     expect(screen.getByText('Ops Console')).toBeInTheDocument();
+    expect(screen.getAllByRole('link', { name: /Recruiters/i })).toHaveLength(1);
+    expect(screen.queryByRole('link', { name: /^Candidates$/i })).not.toBeInTheDocument();
 
     fireEvent.click(screen.getByRole('button', { name: 'Collapse sidebar' }));
     expect(onToggleCollapse).toHaveBeenCalledTimes(1);
+
+    mockPathname = '/candidates';
+    rerender(
+      <ThemeProvider>
+        <Sidebar collapsed={false} onToggleCollapse={onToggleCollapse} activeSpace="recruiting" />
+      </ThemeProvider>
+    );
+    expect(screen.getByRole('link', { name: /Recruiters/i })).toHaveClass('is-active');
 
     await waitFor(() => {
       expect(api.get).toHaveBeenCalledWith('/admin/devices/pending/count');

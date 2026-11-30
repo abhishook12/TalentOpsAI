@@ -126,6 +126,8 @@ test.describe('Sylva Shell & Theme/Responsive Architecture', () => {
     const appShell = page.locator('.sylva-app');
     await expect(appShell).toHaveAttribute('data-sidebar', 'expanded', { timeout: 15000 });
     await expect(page.locator('.sylva-side')).toBeVisible();
+    await expect(page.locator('.sylva-side').getByRole('link', { name: /^Recruiters$/i })).toHaveCount(1);
+    await expect(page.locator('.sylva-side').getByRole('link', { name: /^Candidates$/i })).toHaveCount(0);
 
     await page.keyboard.press('Control+b');
     await expect(appShell).toHaveAttribute('data-sidebar', 'collapsed');

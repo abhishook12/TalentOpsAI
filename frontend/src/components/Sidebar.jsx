@@ -126,8 +126,7 @@ export default function Sidebar({
     () => [
       { isGroupHeader: true, label: 'Workspace' },
       { to: '/', label: 'Dashboard', icon: LayoutDashboard },
-      { to: '/candidates', label: 'Candidates', icon: Users },
-      { to: '/recruiters', label: 'Recruiters', icon: Users },
+      { to: '/recruiters', label: 'Recruiters', icon: Users, aliases: ['/candidates'] },
       { to: '/campaigns', label: 'Campaigns', icon: Radar, aliases: ['/test-campaigns'] },
       { to: '/directory', label: 'Directory', icon: Map, aliases: ['/states', '/companies'] },
       { to: '/analytics', label: 'Analytics', icon: BarChart2 },

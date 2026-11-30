@@ -39,6 +39,20 @@ logging.basicConfig(
     format="%(asctime)s [%(levelname)s] [DAILY_ROUTINE] %(message)s",
 )
 logger = logging.getLogger("DailyAntigravityRoutine")
+logger.setLevel(logging.INFO)
+_target_log_abs = os.path.abspath(LOG_FILE)
+_existing_log_handlers = [
+    h for h in (*logger.handlers, *logging.getLogger().handlers)
+    if isinstance(h, logging.FileHandler)
+    and os.path.abspath(getattr(h, "baseFilename", "")) == _target_log_abs
+]
+if not _existing_log_handlers:
+    os.makedirs(os.path.dirname(LOG_FILE), exist_ok=True)
+    _fh = logging.FileHandler(LOG_FILE, encoding="utf-8")
+    _fh.setFormatter(logging.Formatter("%(asctime)s [%(levelname)s] [DAILY_ROUTINE] %(message)s"))
+    logger.addHandler(_fh)
+
+RETRY_COOLDOWN_SEC = 3600
 
 ROUTINE_CHECK_PROMPT = (
     "Perform the automated start-of-day routine check for TalentOps AI:\n"
@@ -85,10 +99,34 @@ def get_today_str() -> str:
 
 
 def has_run_today() -> bool:
-    """Checks whether the routine check has already run on today's calendar date."""
+    """Checks whether today's routine has already completed (or local services ran externally)."""
     state = get_state()
     today_str = get_today_str()
-    return state.get("last_run_date") == today_str and state.get("status") == "SUCCESS"
+    if state.get("last_run_date") != today_str:
+        return False
+    status = state.get("status")
+    if status == "SUCCESS":
+        return True
+    if status == "LOCAL_SERVICES_COMPLETED":
+        # External supervisor processes cannot dispatch IDE prompts without an inherited CSRF token.
+        # Allow a single IDE-side run to upgrade state to SUCCESS when ANTIGRAVITY_CSRF_TOKEN is present.
+        return not bool(os.environ.get("ANTIGRAVITY_CSRF_TOKEN"))
+    return False
+
+
+def is_in_retry_cooldown(cooldown_sec: int = RETRY_COOLDOWN_SEC) -> bool:
+    """Prevents watchdog spam when a routine attempt failed recently today."""
+    state = get_state()
+    if state.get("last_attempt_date") != get_today_str():
+        return False
+    ts_raw = state.get("last_attempt_timestamp")
+    if not ts_raw:
+        return False
+    try:
+        elapsed = (datetime.now() - datetime.fromisoformat(ts_raw)).total_seconds()
+        return 0 <= elapsed < cooldown_sec
+    except Exception:
+        return False
 
 
 def is_antigravity_running() -> bool:
@@ -165,25 +203,55 @@ def launch_antigravity() -> bool:
         return False
 
 
+def _probe_agentapi_port(exe: str, env: dict, timeout_sec: float = 3.0) -> str:
+    """
+    Probes an agentapi endpoint with a lightweight gRPC call instead of --help
+    so HTTP/1.1 vs gRPC ports and missing CSRF auth are accurately distinguished.
+    Returns one of: 'READY', 'GRPC_NEEDS_TOKEN', 'WRONG_PORT', 'ERROR'.
+    """
+    cmd = (
+        [exe, "agentapi", "get-conversation-metadata", "00000000-0000-0000-0000-000000000000"]
+        if exe == LANGUAGE_SERVER_EXE
+        else [exe, "get-conversation-metadata", "00000000-0000-0000-0000-000000000000"]
+    )
+    try:
+        res = subprocess.run(
+            cmd,
+            env=env,
+            capture_output=True,
+            text=True,
+            timeout=timeout_sec,
+            cwd=WORKSPACE_DIR,
+            check=False,
+        )
+        combined = f"{res.stdout}\n{res.stderr}".lower()
+        if any(tok in combined for tok in ("http2: frame too large", "malformed http", "connection refused", "dial tcp")):
+            return "WRONG_PORT"
+        if "unauthenticated" in combined or "csrf" in combined:
+            return "GRPC_NEEDS_TOKEN"
+        if res.returncode == 0 or "notfound" in combined or "not found" in combined:
+            return "READY"
+        return "ERROR"
+    except Exception:
+        return "ERROR"
+
+
 def resolve_antigravity_env(max_wait_sec: float = 35.0) -> dict:
     """
-    Dynamically finds the running language_server.exe process,
-    extracts the CSRF token from its command-line args,
-    discovers its active listening port(s), and tests for the working agentapi port.
-    Returns an environment dict with ANTIGRAVITY_LS_ADDRESS and ANTIGRAVITY_CSRF_TOKEN set.
+    Dynamically finds the running language_server.exe process and tests its active
+    TCP listen ports with a live gRPC metadata probe (never --help) to distinguish the
+    true agentapi gRPC port from HTTP/1.1 ports.
     """
     start_time = time.time()
     exe = LANGUAGE_SERVER_EXE if os.path.exists(LANGUAGE_SERVER_EXE) else AGENTAPI_BAT
 
-    # If already set in parent environment and working, verify and return
+    # If already set in parent environment and gRPC-ready, verify and return
     if os.environ.get("ANTIGRAVITY_LS_ADDRESS"):
         current_env = os.environ.copy()
-        try:
-            res = subprocess.run([exe, "agentapi", "--help"], env=current_env, capture_output=True, text=True, timeout=3)
-            if res.returncode == 0 and "error" not in res.stdout.lower():
-                return current_env
-        except Exception:
-            pass
+        if _probe_agentapi_port(exe, current_env, timeout_sec=3.0) == "READY":
+            return current_env
+
+    env_csrf = os.environ.get("ANTIGRAVITY_CSRF_TOKEN", "")
 
     # Wait for language_server.exe to appear and bind ports
     while time.time() - start_time < max_wait_sec:
@@ -204,7 +272,7 @@ def resolve_antigravity_env(max_wait_sec: float = 35.0) -> dict:
             cmdline = " ".join(ls_proc.info.get("cmdline") or [])
             import re
             m = re.search(r"--csrf_token\s+([a-f0-9\-]+)", cmdline)
-            csrf_token = m.group(1) if m else ""
+            csrf_token = m.group(1) if m else env_csrf
 
             ports = []
             try:
@@ -219,26 +287,27 @@ def resolve_antigravity_env(max_wait_sec: float = 35.0) -> dict:
                 except Exception:
                     pass
 
-            for port in sorted(ports, reverse=True):
+            grpc_needs_token_env = None
+            for port in sorted(set(ports), reverse=True):
                 test_env = os.environ.copy()
                 test_env["ANTIGRAVITY_LS_ADDRESS"] = f"localhost:{port}"
                 if csrf_token:
                     test_env["ANTIGRAVITY_CSRF_TOKEN"] = csrf_token
-                test_env["ANTIGRAVITY_APP_DATA_DIR"] = r"C:/Users/User/.gemini/antigravity"
-                test_env["ANTIGRAVITY_PROJECT_ID"] = "d195ef56-2d88-4d3c-9ef2-6d5d97f4bb91"
-                try:
-                    res = subprocess.run(
-                        [exe, "agentapi", "--help"],
-                        env=test_env,
-                        capture_output=True,
-                        text=True,
-                        timeout=3,
-                    )
-                    if res.returncode == 0 and "error" not in res.stdout.lower():
-                        logger.info(f"Successfully auto-discovered Antigravity language server on localhost:{port}")
-                        return test_env
-                except Exception:
-                    pass
+                test_env.setdefault("ANTIGRAVITY_APP_DATA_DIR", r"C:/Users/User/.gemini/antigravity")
+                test_env.setdefault("ANTIGRAVITY_PROJECT_ID", "d195ef56-2d88-4d3c-9ef2-6d5d97f4bb91")
+                probe = _probe_agentapi_port(exe, test_env, timeout_sec=3.0)
+                if probe == "READY":
+                    logger.info(f"Verified gRPC Antigravity language server on localhost:{port}")
+                    return test_env
+                if probe == "GRPC_NEEDS_TOKEN" and grpc_needs_token_env is None:
+                    grpc_needs_token_env = test_env
+
+            if grpc_needs_token_env is not None and not csrf_token:
+                logger.info(
+                    f"Found Antigravity gRPC endpoint on {grpc_needs_token_env['ANTIGRAVITY_LS_ADDRESS']}, "
+                    "but ANTIGRAVITY_CSRF_TOKEN is not present in this external environment."
+                )
+                return grpc_needs_token_env
 
         time.sleep(1.5)
 
@@ -247,21 +316,9 @@ def resolve_antigravity_env(max_wait_sec: float = 35.0) -> dict:
 
 
 def is_language_server_ready(timeout_sec: float = 3.0, env: dict = None) -> bool:
-    """Probes Antigravity language server via agentapi get-conversation-metadata or --help."""
+    """Probes Antigravity language server via gRPC agentapi get-conversation-metadata."""
     exe = LANGUAGE_SERVER_EXE if os.path.exists(LANGUAGE_SERVER_EXE) else AGENTAPI_BAT
-    try:
-        res = subprocess.run(
-            [exe, "agentapi", "--help"] if exe == LANGUAGE_SERVER_EXE else [exe, "--help"],
-            capture_output=True,
-            text=True,
-            timeout=timeout_sec,
-            cwd=WORKSPACE_DIR,
-            env=env or os.environ,
-            check=False,
-        )
-        return res.returncode == 0 and "error" not in res.stdout.lower()
-    except Exception:
-        return False
+    return _probe_agentapi_port(exe, env or os.environ.copy(), timeout_sec=timeout_sec) == "READY"
 
 
 def trigger_daily_antigravity_routine_check(force: bool = False, source: str = "MANUAL") -> dict:
@@ -281,13 +338,22 @@ def trigger_daily_antigravity_routine_check(force: bool = False, source: str = "
         cid = state.get("conversation_id", "N/A")
         logger.info(
             f"Start-of-day routine check ALREADY executed for today ({today_str}) at {last_time} "
-            f"(Conversation ID: {cid}). Skipping redundant prompt."
+            f"(Status: {state.get('status')}, Conversation ID: {cid}). Skipping redundant run."
         )
         return {
             "status": "SKIPPED_ALREADY_RUN",
             "date": today_str,
             "last_run_timestamp": last_time,
             "conversation_id": cid,
+        }
+
+    if not force and is_in_retry_cooldown():
+        last_attempt = state.get("last_attempt_timestamp", "recently")
+        logger.info(f"Start-of-day routine check is in retry cooldown (last attempt: {last_attempt}). Skipping.")
+        return {
+            "status": "SKIPPED_COOLDOWN",
+            "date": today_str,
+            "last_attempt_timestamp": last_attempt,
         }
 
     # 1. Ensure Antigravity desktop app and daily work apps (Vitel Global, Outlook, Microsoft Teams) are open
@@ -323,16 +389,37 @@ def trigger_daily_antigravity_routine_check(force: bool = False, source: str = "
     except Exception as cpe:
         logger.warning(f"Note: Campaign Priority Intelligence cycle warning in routine: {cpe}")
 
-    # 2. Resolve language server environment (address & csrf token)
+    # 2. Resolve language server environment (gRPC address & official CSRF token if exposed)
+    exe = LANGUAGE_SERVER_EXE if os.path.exists(LANGUAGE_SERVER_EXE) else AGENTAPI_BAT
     env = resolve_antigravity_env(max_wait_sec=20.0)
+    probe_state = _probe_agentapi_port(exe, env, timeout_sec=4.0)
+
+    if not env.get("ANTIGRAVITY_CSRF_TOKEN") or probe_state == "GRPC_NEEDS_TOKEN":
+        logger.info(
+            "Local daily routines (desktop apps, Teams collection, Campaign Priority Intelligence) completed. "
+            "Skipping external agentapi prompt dispatch because ANTIGRAVITY_CSRF_TOKEN is unavailable outside IDE."
+        )
+        completed_state = {
+            "last_run_date": today_str,
+            "last_run_timestamp": datetime.now().isoformat(),
+            "conversation_id": state.get("conversation_id", ""),
+            "conversation_title": f"TalentOps AI Start-of-Day Routine Check ({today_str})",
+            "trigger_source": source,
+            "status": "LOCAL_SERVICES_COMPLETED",
+            "ide_prompt_status": "SKIPPED_NO_EXTERNAL_CSRF",
+        }
+        save_state(completed_state)
+        return {
+            "status": "LOCAL_SERVICES_COMPLETED",
+            "date": today_str,
+            "ide_prompt_status": "SKIPPED_NO_EXTERNAL_CSRF",
+        }
 
     # 3. Probe language server readiness
-    ready = is_language_server_ready(timeout_sec=4.0, env=env)
-    if not ready:
-        logger.warning("Language server probe did not respond immediately, attempting new-conversation anyway...")
+    if probe_state != "READY":
+        logger.warning(f"Language server probe returned '{probe_state}', attempting new-conversation anyway...")
 
     # 4. Enter the prompt into Antigravity via agentapi new-conversation with auto-retries
-    exe = LANGUAGE_SERVER_EXE if os.path.exists(LANGUAGE_SERVER_EXE) else AGENTAPI_BAT
     title = f"TalentOps AI Start-of-Day Routine Check ({today_str})"
     cmd = [exe, "agentapi", "new-conversation", f"--title={title}", ROUTINE_CHECK_PROMPT] if exe == LANGUAGE_SERVER_EXE else [exe, "new-conversation", f"--title={title}", ROUTINE_CHECK_PROMPT]
 
@@ -397,6 +484,15 @@ def trigger_daily_antigravity_routine_check(force: bool = False, source: str = "
             time.sleep(4.0)
 
     logger.error(f"All {max_attempts} attempts to dispatch daily routine check failed: {last_error}")
+    fail_state = dict(state)
+    fail_state.update({
+        "last_attempt_date": today_str,
+        "last_attempt_timestamp": datetime.now().isoformat(),
+        "last_error": last_error[:500],
+        "trigger_source": source,
+        "status": "FAILED",
+    })
+    save_state(fail_state)
     return {
         "status": "FAILED",
         "error": last_error,

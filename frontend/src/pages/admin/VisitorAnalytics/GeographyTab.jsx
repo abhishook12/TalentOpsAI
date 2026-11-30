@@ -1,6 +1,6 @@
 import React from 'react'
 import { useQuery } from '@tanstack/react-query'
-import { Globe, MapPin } from 'lucide-react'
+import { AlertCircle, Globe, MapPin } from 'lucide-react'
 import api from '../../../services/api'
 import { SkeletonRow } from '../../../components/ui/Skeleton'
 import { EmptyState } from '../../../components/ui/EmptyState'
@@ -15,11 +15,11 @@ export default function GeographyTab() {
     refetchInterval: 300000
   })
 
-  if (isLoading) return <div className="glass-card" style={{ padding: 24, borderRadius: 6 }}><SkeletonRow rows={6} gap={16} height={30} /></div>
-  if (isError) return <EmptyState icon="ti-alert-circle" title="Failed to load geography data" />
+  if (isLoading) return <div className="sylva-card" style={{ padding: 24 }}><SkeletonRow rows={6} gap={16} height={30} /></div>
+  if (isError) return <EmptyState icon={AlertCircle} title="Failed to load geography data" />
 
   const sessions = data?.items || []
-  if (sessions.length === 0) return <EmptyState icon="ti-world" title="No geographical data" description="No visitor data is available yet to map." />
+  if (sessions.length === 0) return <EmptyState icon={Globe} title="No geographical data" description="No visitor data is available yet to map." />
 
   const countries = {}
   sessions.forEach(s => {
@@ -30,22 +30,22 @@ export default function GeographyTab() {
   const sortedCountries = Object.entries(countries).sort((a, b) => b[1] - a[1])
 
   return (
-    <div className="glass-card" style={{ padding: 24, borderRadius: 6 }}>
+    <div className="sylva-card" style={{ padding: 24 }}>
       <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginBottom: 24 }}>
-        <div style={{ background: 'rgba(228, 228, 231, 0.1)', color: '#e4e4e7', padding: 8, borderRadius: 8 }}>
+        <div style={{ background: 'var(--brand-bg)', border: '1px solid var(--brand-border)', color: 'var(--brand)', padding: 8, borderRadius: 10 }}>
           <Globe size={20} />
         </div>
-        <h2 style={{ margin: 0, fontSize: 18, fontWeight: 800, color: 'var(--text-primary)' }}>Traffic by Geography</h2>
+        <h2 style={{ margin: 0, fontSize: 18, fontWeight: 700, color: 'var(--text)' }}>Traffic by Geography</h2>
       </div>
 
       <div style={{ display: 'grid', gap: 16 }}>
         {sortedCountries.map(([country, count]) => (
-          <div key={country} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', paddingBottom: 16, borderBottom: '1px solid var(--card-border)' }}>
+          <div key={country} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', paddingBottom: 16, borderBottom: '1px solid var(--line)' }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
-              <MapPin size={16} style={{ color: 'var(--text-muted)' }} />
-              <span style={{ fontSize: 14, fontWeight: 600, color: 'var(--text-primary)' }}>{country}</span>
+              <MapPin size={16} style={{ color: 'var(--faint)' }} />
+              <span style={{ fontSize: 14, fontWeight: 600, color: 'var(--text)' }}>{country}</span>
             </div>
-            <div style={{ fontSize: 14, fontWeight: 800, color: 'var(--text-secondary)' }}>{count} sessions</div>
+            <div style={{ fontSize: 14, fontWeight: 700, color: 'var(--muted)' }}>{count} sessions</div>
           </div>
         ))}
       </div>

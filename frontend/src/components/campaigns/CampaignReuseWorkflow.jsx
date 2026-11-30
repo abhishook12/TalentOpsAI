@@ -66,7 +66,7 @@ export default function CampaignReuseWorkflow({ importedEmail, onClose, onComple
   };
 
   return (
-    <div className="fixed inset-0 z-50 bg-black/80 flex items-center justify-center p-4">
+    <div className="fixed inset-0 z-50 backdrop-blur-md flex items-center justify-center p-4" style={{ background: 'var(--scrim)' }}>
       <div className="bg-[var(--bg-page)] border border-[var(--border)] rounded-xl shadow-2xl w-[900px] max-h-[85vh] flex flex-col overflow-hidden">
         
         {/* Header */}
@@ -102,11 +102,11 @@ export default function CampaignReuseWorkflow({ importedEmail, onClose, onComple
                     <div className="flex items-center gap-3 text-sm">
                       <span className="text-red-400 line-through bg-red-400/10 px-2 py-1 rounded">{s.original}</span>
                       <ArrowRight size={14} className="text-[var(--text-muted)]" />
-                      <span className="text-white bg-white/10 px-2 py-1 rounded">{s.replacement}</span>
+                      <span className="sylva-badge sylva-badge--lime">{s.replacement}</span>
                     </div>
                     <button 
                       onClick={() => applyCleanup(s)}
-                      className="px-3 py-1.5 bg-[var(--brand)] hover:opacity-90 text-[var(--text-inverse)] text-xs font-semibold rounded-lg"
+                      className="sylva-btn sylva-btn--primary sylva-btn--sm"
                     >
                       Apply
                     </button>
@@ -121,7 +121,7 @@ export default function CampaignReuseWorkflow({ importedEmail, onClose, onComple
               {/* Variables Found */}
               <div className="bg-[var(--bg-surface)] border border-[var(--border)] rounded-xl p-5">
                 <h3 className="text-sm font-semibold text-[var(--text-primary)] mb-4 uppercase tracking-wider flex items-center gap-2">
-                  <Check size={16} className="text-white"/> Variables Detected
+                  <Check size={16} style={{ color: 'var(--good)' }}/> Variables Detected
                 </h3>
                 {variables.length === 0 ? (
                   <p className="text-sm text-[var(--text-muted)] italic">No {"{{Variables}}"} found in the email.</p>
@@ -129,7 +129,7 @@ export default function CampaignReuseWorkflow({ importedEmail, onClose, onComple
                   <ul className="space-y-2">
                     {variables.map(v => (
                       <li key={v} className="flex items-center gap-2 text-sm text-[var(--text-primary)]">
-                        <Check size={14} className="text-white" /> {v}
+                        <Check size={14} style={{ color: 'var(--good)' }} /> {v}
                       </li>
                     ))}
                   </ul>
@@ -143,7 +143,7 @@ export default function CampaignReuseWorkflow({ importedEmail, onClose, onComple
                  </p>
                  <button 
                    onClick={handleFinish}
-                   className="w-full py-2.5 bg-[var(--brand)] hover:opacity-90 text-[var(--text-inverse)] font-semibold rounded-lg shadow-md transition-colors"
+                   className="sylva-btn sylva-btn--primary w-full"
                  >
                    Continue to Campaign
                  </button>
@@ -152,12 +152,12 @@ export default function CampaignReuseWorkflow({ importedEmail, onClose, onComple
             
             <div className="col-span-2">
               <div className="bg-[var(--bg-surface)] rounded-xl border border-[var(--border)] overflow-hidden h-[400px] flex flex-col">
-                <div className="p-4 border-b border-[var(--border)] bg-black">
+                <div className="p-4 border-b border-[var(--card-border)] bg-[var(--card-bg)]">
                   <input 
                     type="text" 
                     value={subject} 
                     onChange={e => setSubject(e.target.value)}
-                    className="w-full text-lg font-semibold text-white bg-transparent focus:outline-none focus:border-[var(--brand)] border-b border-transparent pb-1"
+                    className="w-full text-lg font-semibold text-[var(--text-primary)] bg-transparent focus:outline-none focus:border-[var(--brand)] border-b border-transparent pb-1"
                   />
                 </div>
                 <div className="flex-1 overflow-auto p-6">

@@ -64,6 +64,7 @@ class IntelligencePacket:
             "company_name": ent.get("company", ""),
             "company": ent.get("company", ""),
             "location": ent.get("location", ""),
+            "education": ent.get("education"),
             "email": ent.get("email", ""),
             "phone": ent.get("phone", ""),
             "linkedin_url": ent.get("linkedin_url") or ent.get("source_url", ""),

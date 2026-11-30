@@ -24,8 +24,9 @@ from sqlalchemy import func as sqlfunc
 from ..database import get_db
 from ..models.update_models import ScoutRelease, ScoutInstallation, ScoutDownloadEvent, ScoutRemoteConfig, ScoutFleetBroadcast
 from ..models.auth_models import User
-from ..services.auth_service import get_current_user_from_request, get_optional_current_user
+from ..services.auth_service import get_current_user_from_request, get_optional_current_user, require_admin
 from ..services.release_signer import sign_manifest, sign_package_hash
+from ..config import is_primary_admin
 
 logger = logging.getLogger("talentops.scout_updates")
 router = APIRouter(prefix="/scout", tags=["Scout Auto-Update & Fleet"])
@@ -703,7 +704,7 @@ def report_update_telemetry(
 def publish_scout_release(
     req: ReleasePublishRequest,
     db: Session = Depends(get_db),
-    current_user: User = Depends(get_current_user_from_request),
+    current_user: User = Depends(require_admin),
 ):
     """
     Admin endpoint to publish a new software version with cryptographic signatures.
@@ -805,7 +806,7 @@ def approve_production_release(
     version: str,
     req: ReleaseApprovalRequest = ReleaseApprovalRequest(),
     db: Session = Depends(get_db),
-    current_user: User = Depends(get_current_user_from_request),
+    current_user: User = Depends(require_admin),
 ):
     """
     Authoritative manual Production Release Approval Gate.
@@ -894,7 +895,7 @@ def rollback_production_release(
     version: str,
     reason: Optional[str] = "Emergency rollback triggered by admin",
     db: Session = Depends(get_db),
-    current_user: User = Depends(get_current_user_from_request),
+    current_user: User = Depends(require_admin),
 ):
     """
     Emergency Rollback Gate.
@@ -959,7 +960,7 @@ def promote_scout_release(
     version: str,
     req: ReleasePromoteRequest = ReleasePromoteRequest(),
     db: Session = Depends(get_db),
-    current_user: User = Depends(get_current_user_from_request),
+    current_user: User = Depends(require_admin),
 ):
     """
     Promotes a release between channels (INTERNAL -> BETA -> STABLE).
@@ -1000,7 +1001,7 @@ def promote_scout_release(
 def publish_existing_release(
     version: str,
     db: Session = Depends(get_db),
-    current_user: User = Depends(get_current_user_from_request),
+    current_user: User = Depends(require_admin),
 ):
     """
     Marks a release as public and available for download.
@@ -1029,7 +1030,7 @@ def control_release_rollout(
     version: str,
     req: RolloutControlRequest,
     db: Session = Depends(get_db),
-    current_user: User = Depends(get_current_user_from_request),
+    current_user: User = Depends(require_admin),
 ):
     """
     Admin endpoint to adjust rollout percentage (e.g. 5%, 25%, 50%, 100%)
@@ -1465,7 +1466,8 @@ class AckBroadcastRequest(BaseModel):
 def _check_admin(current_user: Optional[User]):
     if not current_user:
         raise HTTPException(status_code=401, detail="Authentication required")
-    is_admin = (current_user.email or "").lower().strip() == "abhishekjadon824@gmail.com"
+    role = (getattr(current_user, "role", "") or "").lower().strip()
+    is_admin = role in ("superadmin", "admin") or is_primary_admin(current_user.email)
     if not is_admin:
         raise HTTPException(status_code=403, detail="Admin authorization required")
 
@@ -1487,7 +1489,7 @@ def _is_outdated(cur: str, target: str) -> bool:
 def broadcast_fleet_update(
     req: FleetBroadcastRequest,
     db: Session = Depends(get_db),
-    current_user: Optional[User] = Depends(get_optional_current_user),
+    current_user: User = Depends(require_admin),
 ):
     """
     Dispatches a fleet-wide update notification to active Scout Desktop nodes.
@@ -1671,7 +1673,7 @@ def get_fleet_broadcast_status(
 @router.post("/fleet/cancel-broadcast")
 def cancel_fleet_broadcast(
     db: Session = Depends(get_db),
-    current_user: Optional[User] = Depends(get_optional_current_user),
+    current_user: User = Depends(require_admin),
 ):
     """
     Cancels any active fleet-wide update broadcast.

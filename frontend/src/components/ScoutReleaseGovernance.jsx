@@ -101,7 +101,7 @@ export default function ScoutReleaseGovernance({ onReleaseChanged }) {
   }, []);
 
   const currentProduction = (Array.isArray(releases) ? (releases.find(r => r && r.is_current) || releases[0]) : null) || {
-    version: '2.11.0',
+    version: '2.14.7',
     rollout_percentage: 100,
     minimum_version: '1.0.0',
     is_current: true,
@@ -111,7 +111,7 @@ export default function ScoutReleaseGovernance({ onReleaseChanged }) {
 
   // Fleet Broadcast Actions
   const handleOpenBroadcastModal = (version) => {
-    const targetVer = version || currentProduction?.version || '2.11.0';
+    const targetVer = version || currentProduction?.version || '2.14.7';
     setBroadcastForm({
       target_version: targetVer,
       cohort: 'OUTDATED_ONLY',
@@ -250,52 +250,43 @@ export default function ScoutReleaseGovernance({ onReleaseChanged }) {
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 20 }}>
       {/* ── TOP HERO: CANONICAL PRODUCTION RELEASE STATUS ───────────────────── */}
-      <div style={{
-        background: 'linear-gradient(135deg, var(--card-bg, #121214) 0%, var(--panel-bg, #161618) 100%)',
-        border: '1px solid var(--card-border, #d4d4d8)',
-        borderRadius: 12,
-        padding: '20px 24px',
-        boxShadow: 'var(--shadow, 0 4px 20px rgba(0, 0, 0, 0.15))'
-      }}>
+      <div className="sylva-card" style={{ padding: '20px 24px' }}>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: 14 }}>
           <div>
             <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 6 }}>
-              <span style={{
-                background: '#ffffff', color: '#ffffff', fontSize: 10, fontWeight: 900,
-                padding: '2px 8px', borderRadius: 4, letterSpacing: '0.5px'
-              }}>
+              <span className="sylva-badge sylva-badge--lime" style={{ fontSize: 10, fontWeight: 900, letterSpacing: '0.5px' }}>
                 SINGLE SOURCE OF TRUTH
               </span>
-              <span style={{ color: 'var(--text-secondary, #a1a1aa)', fontSize: 12 }}>
-                Canonical Production Release: <b style={{ color: 'var(--text-primary, #fafafa)', fontSize: 14 }}>{currentProduction.version ? `v${currentProduction.version}` : 'Loading...'}</b>
+              <span style={{ color: 'var(--text-secondary)', fontSize: 12 }}>
+                Canonical Production Release: <b style={{ color: 'var(--text-primary)', fontSize: 14 }}>{currentProduction.version ? `v${currentProduction.version}` : 'Loading...'}</b>
               </span>
             </div>
-            <h2 style={{ fontSize: 20, fontWeight: 800, color: 'var(--text-primary, #fafafa)', margin: '0 0 6px' }}>
+            <h2 style={{ fontSize: 20, fontWeight: 800, color: 'var(--text-primary)', margin: '0 0 6px' }}>
               Platform-Wide Production Synchronization
             </h2>
-            <p style={{ color: 'var(--text-secondary, #a1a1aa)', fontSize: 12, margin: 0, maxWidth: 680 }}>
+            <p style={{ color: 'var(--text-secondary)', fontSize: 12, margin: 0, maxWidth: 680 }}>
               Website downloads (<code>/scout/updates/download/latest</code>), manifest (<code>/scout/updates/manifest</code>),
               release registry, and fleet auto-updaters are all bound dynamically to this single record.
             </p>
           </div>
 
-          <div style={{ display: 'flex', gap: 10, alignItems: 'center' }}>
+          <div style={{ display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap' }}>
             <div style={{
-              background: 'var(--panel-bg, rgba(0,0,0,0.3))', border: '1px solid var(--card-border, rgba(255,255,255,0.1))',
-              borderRadius: 8, padding: '8px 14px', textAlign: 'right'
+              background: 'var(--well)', border: '1px solid var(--card-border)',
+              borderRadius: 10, padding: '8px 14px', textAlign: 'right'
             }}>
-              <div style={{ fontSize: 10, color: 'var(--text-muted, #a1a1aa)' }}>ROLLOUT PROGRESS</div>
-              <div style={{ fontSize: 16, fontWeight: 800, color: currentProduction.is_paused ? '#e41937' : 'var(--text-primary, #e4e4e7)' }}>
+              <div style={{ fontSize: 10, color: 'var(--text-muted)' }}>ROLLOUT PROGRESS</div>
+              <div style={{ fontSize: 16, fontWeight: 800, color: currentProduction.is_paused ? 'var(--bad)' : 'var(--good)' }}>
                 {currentProduction.is_paused ? 'PAUSED' : `${currentProduction.rollout_percentage || 100}% FLEET`}
               </div>
             </div>
 
             <div style={{
-              background: 'var(--panel-bg, rgba(0,0,0,0.3))', border: '1px solid var(--card-border, rgba(255,255,255,0.1))',
-              borderRadius: 8, padding: '8px 14px', textAlign: 'right'
+              background: 'var(--well)', border: '1px solid var(--card-border)',
+              borderRadius: 10, padding: '8px 14px', textAlign: 'right'
             }}>
-              <div style={{ fontSize: 10, color: 'var(--text-muted, #a1a1aa)' }}>MINIMUM FLOOR</div>
-              <div style={{ fontSize: 16, fontWeight: 800, color: '#d4d4d8' }}>
+              <div style={{ fontSize: 10, color: 'var(--text-muted)' }}>MINIMUM FLOOR</div>
+              <div style={{ fontSize: 16, fontWeight: 800, color: 'var(--text-primary)' }}>
                 v{currentProduction.minimum_version || '1.0.0'}
               </div>
             </div>
@@ -303,12 +294,7 @@ export default function ScoutReleaseGovernance({ onReleaseChanged }) {
             {currentProduction.version && (
               <button
                 onClick={() => handleOpenBroadcastModal(currentProduction.version)}
-                style={{
-                  padding: '8px 14px', background: 'linear-gradient(135deg, #ffffff 0%, #e4e4e7 100%)',
-                  border: '1px solid #ffffff', color: '#ffffff', borderRadius: 8,
-                  fontSize: 12, fontWeight: 700, cursor: 'pointer', display: 'flex', alignItems: 'center', gap: 6,
-                  boxShadow: '0 2px 10px rgba(255, 255, 255, 0.06)'
-                }}
+                className="sylva-btn sylva-btn--primary sylva-btn--sm"
               >
                 <Radio size={14} />
                 <span>Broadcast Update to Fleet</span>
@@ -319,11 +305,7 @@ export default function ScoutReleaseGovernance({ onReleaseChanged }) {
               <button
                 onClick={() => handleRollback(currentProduction.version)}
                 disabled={rollingBack}
-                style={{
-                  padding: '8px 14px', background: 'rgba(239, 68, 68, 0.15)',
-                  border: '1px solid #e41937', color: '#fca5a5', borderRadius: 8,
-                  fontSize: 12, fontWeight: 700, cursor: 'pointer', display: 'flex', alignItems: 'center', gap: 6
-                }}
+                className="sylva-btn sylva-btn--danger sylva-btn--sm"
               >
                 <RotateCcw size={14} />
                 <span>Emergency Rollback</span>
@@ -335,10 +317,9 @@ export default function ScoutReleaseGovernance({ onReleaseChanged }) {
 
       {/* ── ACTIVE FLEET UPDATE BROADCAST BANNER ────────────────────────── */}
       {broadcastStatus?.active && broadcastStatus?.broadcast && (
-        <div style={{
-          background: 'linear-gradient(135deg, rgba(255, 255, 255, 0.06) 0%, rgba(255, 255, 255, 0.06) 100%)',
-          border: '1px solid #ffffff',
-          borderRadius: 12,
+        <div className="sylva-card" style={{
+          background: 'var(--brand-bg)',
+          border: '1px solid var(--brand-border)',
           padding: '16px 20px',
           display: 'flex',
           justifyContent: 'space-between',
@@ -349,24 +330,24 @@ export default function ScoutReleaseGovernance({ onReleaseChanged }) {
           <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
             <div style={{
               width: 38, height: 38, borderRadius: 10,
-              background: '#ffffff', display: 'flex', alignItems: 'center', justifyContent: 'center',
-              color: '#ffffff'
+              background: 'var(--accent)', display: 'flex', alignItems: 'center', justifyContent: 'center',
+              color: 'var(--on-accent)', flexShrink: 0
             }}>
               <Radio size={20} />
             </div>
             <div>
-              <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                <span style={{ fontSize: 11, fontWeight: 800, background: '#ffffff', color: '#09090b', padding: '1px 6px', borderRadius: 4 }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+                <span style={{ fontSize: 11, fontWeight: 800, background: 'var(--accent)', color: 'var(--on-accent)', padding: '2px 7px', borderRadius: 999 }}>
                   BROADCAST ACTIVE
                 </span>
-                <span style={{ color: '#fafafa', fontWeight: 700, fontSize: 14 }}>
+                <span style={{ color: 'var(--text-primary)', fontWeight: 700, fontSize: 14 }}>
                   Broadcasting Update Notification to v{broadcastStatus.broadcast.target_version}
                 </span>
-                <span style={{ color: '#d4d4d8', fontSize: 12 }}>
+                <span style={{ color: 'var(--text-secondary)', fontSize: 12 }}>
                   ({broadcastStatus.broadcast.cohort === 'ALL_ACTIVE' ? 'All Active Nodes' : 'Outdated Nodes Only'})
                 </span>
               </div>
-              <div style={{ color: '#d4d4d8', fontSize: 12, marginTop: 3 }}>
+              <div style={{ color: 'var(--text-secondary)', fontSize: 12, marginTop: 3 }}>
                 Targeting {broadcastStatus.broadcast.targeted_count} devices • Delivered to {broadcastStatus.broadcast.delivered_count} ({broadcastStatus.broadcast.delivery_percentage}%) • Updated {broadcastStatus.broadcast.updated_count} ({broadcastStatus.broadcast.adoption_percentage}%)
               </div>
             </div>
@@ -374,10 +355,10 @@ export default function ScoutReleaseGovernance({ onReleaseChanged }) {
 
           <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
             {/* Progress Bar */}
-            <div style={{ width: 140, background: 'rgba(255,255,255,0.1)', height: 8, borderRadius: 4, overflow: 'hidden' }}>
+            <div style={{ width: 140, background: 'var(--well-2)', height: 8, borderRadius: 999, overflow: 'hidden' }}>
               <div style={{
                 width: `${broadcastStatus.broadcast.delivery_percentage}%`,
-                background: '#ffffff',
+                background: 'var(--brand)',
                 height: '100%',
                 transition: 'width 0.4s ease'
               }} />
@@ -385,11 +366,7 @@ export default function ScoutReleaseGovernance({ onReleaseChanged }) {
 
             <button
               onClick={handleCancelBroadcast}
-              style={{
-                padding: '6px 12px', background: 'rgba(239, 68, 68, 0.2)',
-                border: '1px solid #e41937', color: '#fca5a5', borderRadius: 6,
-                fontSize: 11, fontWeight: 700, cursor: 'pointer', display: 'flex', alignItems: 'center', gap: 4
-              }}
+              className="sylva-btn sylva-btn--danger sylva-btn--sm"
             >
               <X size={12} />
               <span>Cancel Broadcast</span>
@@ -399,24 +376,22 @@ export default function ScoutReleaseGovernance({ onReleaseChanged }) {
       )}
 
       {/* ── SECTION 2: PRODUCTION RELEASE APPROVAL GATE ──────────────────────── */}
-      <div style={{
-        background: 'var(--card-bg, #121214)', border: '1px solid var(--card-border, #232326)', borderRadius: 12, padding: 20
-      }}>
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 16 }}>
+      <div className="sylva-card" style={{ padding: 20 }}>
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 16, flexWrap: 'wrap', gap: 10 }}>
           <div>
-            <h3 style={{ fontSize: 16, fontWeight: 700, color: 'var(--text-primary, #fafafa)', margin: '0 0 4px', display: 'flex', alignItems: 'center', gap: 8 }}>
-              <ShieldCheck size={18} color="#ffffff" />
+            <h3 style={{ fontSize: 16, fontWeight: 700, color: 'var(--text-primary)', margin: '0 0 4px', display: 'flex', alignItems: 'center', gap: 8 }}>
+              <ShieldCheck size={18} color="var(--brand)" />
               <span>Production Release Approval Gate</span>
             </h3>
-            <p style={{ color: 'var(--text-secondary, #a1a1aa)', fontSize: 12, margin: 0 }}>
+            <p style={{ color: 'var(--text-secondary)', fontSize: 12, margin: 0 }}>
               Verify safety checklist and formally promote release candidates to active production distribution.
             </p>
           </div>
 
           {selectedCandidate ? (
             <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-              <span style={{ fontSize: 12, color: 'var(--text-muted, #a1a1aa)' }}>Target Candidate:</span>
-              <span style={{ background: 'var(--panel-bg, #d4d4d8)', color: 'var(--text-primary, #fff)', border: '1px solid var(--card-border)', padding: '3px 10px', borderRadius: 6, fontWeight: 800, fontSize: 13 }}>
+              <span style={{ fontSize: 12, color: 'var(--text-muted)' }}>Target Candidate:</span>
+              <span className="sylva-badge sylva-badge--sky" style={{ fontWeight: 800, fontSize: 13 }}>
                 v{selectedCandidate.version}
               </span>
             </div>
@@ -427,7 +402,7 @@ export default function ScoutReleaseGovernance({ onReleaseChanged }) {
 
         {selectedCandidate ? (
           <div style={{
-            background: 'var(--panel-bg, #18181b)', border: '1px solid var(--card-border, #232326)', borderRadius: 10, padding: 18,
+            background: 'var(--well)', border: '1px solid var(--card-border)', borderRadius: 12, padding: 18,
             display: 'flex', flexDirection: 'column', gap: 16
           }}>
             {/* Checklist items */}
@@ -445,16 +420,16 @@ export default function ScoutReleaseGovernance({ onReleaseChanged }) {
                   key={item.key}
                   style={{
                     display: 'flex', alignItems: 'center', gap: 8, fontSize: 12,
-                    color: checklist[item.key] ? 'var(--text-primary, #fafafa)' : 'var(--text-muted, #a1a1aa)', cursor: 'pointer',
-                    background: checklist[item.key] ? 'rgba(255, 255, 255, 0.08)' : 'var(--card-bg, rgba(255,255,255,0.02))',
-                    padding: '8px 12px', borderRadius: 6, border: `1px solid ${checklist[item.key] ? '#ffffff' : 'var(--card-border, #27272a)'}`
+                    color: checklist[item.key] ? 'var(--text-primary)' : 'var(--text-muted)', cursor: 'pointer',
+                    background: checklist[item.key] ? 'var(--brand-bg)' : 'var(--well)',
+                    padding: '8px 12px', borderRadius: 10, border: `1px solid ${checklist[item.key] ? 'var(--brand-border)' : 'var(--card-border)'}`
                   }}
                 >
                   <input
                     type="checkbox"
                     checked={checklist[item.key]}
                     onChange={(e) => setChecklist(prev => ({ ...prev, [item.key]: e.target.checked }))}
-                    style={{ accentColor: '#ffffff', cursor: 'pointer' }}
+                    style={{ accentColor: 'var(--accent)', cursor: 'pointer' }}
                   />
                   <span>{item.label}</span>
                 </label>
@@ -464,21 +439,21 @@ export default function ScoutReleaseGovernance({ onReleaseChanged }) {
             {/* Controls Strip: Rollout % and Min Version */}
             <div style={{
               display: 'flex', justifyContent: 'space-between', alignItems: 'center',
-              flexWrap: 'wrap', gap: 14, paddingTop: 12, borderTop: '1px solid var(--card-border, rgba(255,255,255,0.06))'
+              flexWrap: 'wrap', gap: 14, paddingTop: 12, borderTop: '1px solid var(--card-border)'
             }}>
               <div style={{ display: 'flex', alignItems: 'center', gap: 16 }}>
                 <div>
-                  <div style={{ fontSize: 11, color: 'var(--text-muted, #a1a1aa)', marginBottom: 4 }}>INITIAL ROLLOUT COHORT</div>
+                  <div style={{ fontSize: 11, color: 'var(--text-muted)', marginBottom: 4 }}>INITIAL ROLLOUT COHORT</div>
                   <div style={{ display: 'flex', gap: 6 }}>
                     {[5, 25, 50, 100].map(pct => (
                       <button
                         key={pct}
                         onClick={() => setTargetRollout(pct)}
                         style={{
-                          padding: '4px 10px', borderRadius: 6, fontSize: 11, fontWeight: 700,
-                          border: '1px solid var(--card-border)', cursor: 'pointer',
-                          background: targetRollout === pct ? '#ffffff' : 'var(--card-bg, #232326)',
-                          color: targetRollout === pct ? '#fff' : 'var(--text-secondary, #a1a1aa)'
+                          padding: '4px 10px', borderRadius: 999, fontSize: 11, fontWeight: 700,
+                          border: targetRollout === pct ? '1px solid var(--brand-border)' : '1px solid var(--card-border)', cursor: 'pointer',
+                          background: targetRollout === pct ? 'var(--accent)' : 'var(--well)',
+                          color: targetRollout === pct ? 'var(--on-accent)' : 'var(--text-secondary)'
                         }}
                       >
                         {pct}%
@@ -488,15 +463,15 @@ export default function ScoutReleaseGovernance({ onReleaseChanged }) {
                 </div>
 
                 <div>
-                  <div style={{ fontSize: 11, color: 'var(--text-muted, #a1a1aa)', marginBottom: 4 }}>MINIMUM SUPPORTED VERSION</div>
+                  <div style={{ fontSize: 11, color: 'var(--text-muted)', marginBottom: 4 }}>MINIMUM SUPPORTED VERSION</div>
                   <input
                     type="text"
                     value={targetMinVersion}
                     onChange={(e) => setTargetMinVersion(e.target.value)}
                     placeholder="e.g. 1.0.0"
                     style={{
-                      padding: '4px 10px', background: 'var(--card-bg, #0b0b0c)', border: '1px solid var(--card-border, #27272a)',
-                      borderRadius: 6, color: 'var(--text-primary, #fafafa)', fontSize: 12, width: 90
+                      padding: '4px 10px', background: 'var(--well)', border: '1px solid var(--card-border)',
+                      borderRadius: 8, color: 'var(--text-primary)', fontSize: 12, width: 90
                     }}
                   />
                 </div>
@@ -505,13 +480,8 @@ export default function ScoutReleaseGovernance({ onReleaseChanged }) {
               <button
                 onClick={handleApproveProduction}
                 disabled={approving || Object.values(checklist).some(v => !v)}
-                style={{
-                  padding: '10px 24px', background: 'linear-gradient(135deg, #ffffff 0%, #e4e4e7 100%)',
-                  color: '#fff', border: 'none', borderRadius: 8, fontSize: 13, fontWeight: 800,
-                  cursor: 'pointer', display: 'flex', alignItems: 'center', gap: 8,
-                  boxShadow: '0 2px 12px rgba(255, 255, 255, 0.08)',
-                  opacity: Object.values(checklist).some(v => !v) ? 0.5 : 1
-                }}
+                className="sylva-btn sylva-btn--primary"
+                style={{ opacity: Object.values(checklist).some(v => !v) ? 0.5 : 1 }}
               >
                 <CheckCircle2 size={16} />
                 <span>{approving ? 'Promoting...' : `[ Approve Production Release v${selectedCandidate.version} ]`}</span>
@@ -519,7 +489,7 @@ export default function ScoutReleaseGovernance({ onReleaseChanged }) {
             </div>
           </div>
         ) : (
-          <div style={{ padding: 18, background: 'var(--panel-bg, #18181b)', borderRadius: 8, fontSize: 12, color: 'var(--text-secondary, #a1a1aa)' }}>
+          <div style={{ padding: 18, background: 'var(--well)', border: '1px solid var(--card-border)', borderRadius: 12, fontSize: 12, color: 'var(--text-secondary)' }}>
             Current production release (v{currentProduction.version}) is active and healthy. To release a new Scout version, commit code, build the signed installer, and publish via CI/CD.
           </div>
         )}
@@ -551,30 +521,30 @@ export default function ScoutReleaseGovernance({ onReleaseChanged }) {
               {(Array.isArray(releases) ? releases : []).map(rel => {
                 const isCircuit = rel.status === 'CIRCUIT_TRIPPED';
                 return (
-                  <tr key={rel.id} style={{ borderBottom: '1px solid var(--card-border, #18181b)' }}>
-                    <td style={{ padding: '12px 14px', fontWeight: 700, color: 'var(--text-primary, #fafafa)' }}>
+                  <tr key={rel.id} style={{ borderBottom: '1px solid var(--card-border)' }}>
+                    <td style={{ padding: '12px 14px', fontWeight: 700, color: 'var(--text-primary)' }}>
                       <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
                         <span>v{rel.version}</span>
                         {rel.is_current && (
-                          <span style={{ background: '#ffffff', color: '#ffffff', fontSize: 9, fontWeight: 800, padding: '1px 5px', borderRadius: 4 }}>
+                          <span className="sylva-badge sylva-badge--lime" style={{ fontSize: 9, fontWeight: 800, padding: '1px 6px' }}>
                             PROD
                           </span>
                         )}
                       </div>
-                      <div style={{ fontSize: 10, color: 'var(--text-muted, #71717a)', marginTop: 2 }}>
+                      <div style={{ fontSize: 10, color: 'var(--text-muted)', marginTop: 2 }}>
                         Min: v{rel.minimum_version}
                       </div>
                     </td>
 
-                    <td style={{ padding: '12px 14px', color: 'var(--text-secondary, #a1a1aa)' }}>
+                    <td style={{ padding: '12px 14px', color: 'var(--text-secondary)' }}>
                       {rel.channel}
                     </td>
 
                     <td style={{ padding: '12px 14px' }}>
                       <span style={{
-                        padding: '2px 8px', borderRadius: 4, fontSize: 10, fontWeight: 700,
-                        background: isCircuit ? 'rgba(239, 68, 68, 0.15)' : (rel.is_paused ? 'rgba(255, 255, 255, 0.05)' : 'rgba(255, 255, 255, 0.08)'),
-                        color: isCircuit ? '#e41937' : (rel.is_paused ? '#d4d4d8' : '#ffffff'),
+                        padding: '2px 8px', borderRadius: 999, fontSize: 10, fontWeight: 700,
+                        background: isCircuit ? 'color-mix(in oklab, var(--coral) 16%, transparent)' : (rel.is_paused ? 'color-mix(in oklab, var(--sand) 16%, transparent)' : 'var(--brand-bg)'),
+                        color: isCircuit ? 'var(--bad)' : (rel.is_paused ? 'var(--warning)' : 'var(--good)'),
                       }}>
                         {rel.status}
                       </span>
@@ -582,10 +552,10 @@ export default function ScoutReleaseGovernance({ onReleaseChanged }) {
 
                     <td style={{ padding: '12px 14px' }}>
                       <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-                        <div style={{ width: 60, height: 6, background: 'var(--card-border, #232326)', borderRadius: 3, overflow: 'hidden' }}>
-                          <div style={{ width: `${rel.rollout_percentage}%`, height: '100%', background: '#ffffff' }} />
+                        <div style={{ width: 60, height: 6, background: 'var(--well-2)', borderRadius: 999, overflow: 'hidden' }}>
+                          <div style={{ width: `${rel.rollout_percentage}%`, height: '100%', background: 'var(--brand)' }} />
                         </div>
-                        <span style={{ color: 'var(--text-primary, #fafafa)', fontWeight: 600 }}>{rel.rollout_percentage}%</span>
+                        <span style={{ color: 'var(--text-primary)', fontWeight: 600 }}>{rel.rollout_percentage}%</span>
                       </div>
                       <div style={{ display: 'flex', gap: 4, marginTop: 4 }}>
                         {[5, 25, 50, 100].map(pct => (
@@ -593,9 +563,9 @@ export default function ScoutReleaseGovernance({ onReleaseChanged }) {
                             key={pct}
                             onClick={() => handleAdjustRollout(rel.version, pct)}
                             style={{
-                              padding: '1px 5px', fontSize: 9, borderRadius: 3, border: '1px solid var(--card-border, #27272a)',
-                              background: rel.rollout_percentage === pct ? '#ffffff' : 'transparent',
-                              color: rel.rollout_percentage === pct ? '#ffffff' : 'var(--text-secondary, #a1a1aa)',
+                              padding: '1px 6px', fontSize: 9, borderRadius: 999, border: `1px solid ${rel.rollout_percentage === pct ? 'var(--brand-border)' : 'var(--card-border)'}`,
+                              background: rel.rollout_percentage === pct ? 'var(--accent)' : 'transparent',
+                              color: rel.rollout_percentage === pct ? 'var(--on-accent)' : 'var(--text-secondary)',
                               cursor: 'pointer'
                             }}
                           >
@@ -605,14 +575,14 @@ export default function ScoutReleaseGovernance({ onReleaseChanged }) {
                       </div>
                     </td>
 
-                    <td style={{ padding: '12px 14px', color: 'var(--text-secondary, #a1a1aa)' }}>
-                      <span style={{ color: 'var(--text-primary, #fafafa)', fontWeight: 600 }}>{rel.adoption_percentage || 0}%</span>
-                      <span style={{ fontSize: 10, color: 'var(--text-muted, #71717a)' }}> ({rel.device_count || 0} nodes)</span>
+                    <td style={{ padding: '12px 14px', color: 'var(--text-secondary)' }}>
+                      <span style={{ color: 'var(--text-primary)', fontWeight: 600 }}>{rel.adoption_percentage || 0}%</span>
+                      <span style={{ fontSize: 10, color: 'var(--text-muted)' }}> ({rel.device_count || 0} nodes)</span>
                     </td>
 
                     <td style={{ padding: '12px 14px' }}>
                       <span style={{
-                        color: (rel.failure_rate || 0) > 5 ? '#e41937' : 'var(--text-muted, #a1a1aa)',
+                        color: (rel.failure_rate || 0) > 5 ? 'var(--bad)' : 'var(--text-muted)',
                         fontWeight: (rel.failure_rate || 0) > 5 ? 700 : 400
                       }}>
                         {rel.failure_rate || 0}%
@@ -624,8 +594,8 @@ export default function ScoutReleaseGovernance({ onReleaseChanged }) {
                         <button
                           onClick={() => handleTogglePause(rel.version, rel.is_paused)}
                           style={{
-                            padding: '4px 8px', background: 'var(--panel-bg, #232326)', border: '1px solid var(--card-border, #27272a)',
-                            color: rel.is_paused ? '#ffffff' : '#d4d4d8', borderRadius: 4, fontSize: 10, fontWeight: 700,
+                            padding: '4px 8px', background: 'var(--well)', border: '1px solid var(--card-border)',
+                            color: rel.is_paused ? 'var(--good)' : 'var(--warning)', borderRadius: 6, fontSize: 10, fontWeight: 700,
                             cursor: 'pointer'
                           }}
                         >
@@ -635,8 +605,8 @@ export default function ScoutReleaseGovernance({ onReleaseChanged }) {
                           <button
                             onClick={() => setSelectedCandidate(rel)}
                             style={{
-                              padding: '4px 8px', background: 'var(--panel-bg, #232326)', border: '1px solid var(--card-border, #d4d4d8)',
-                              color: 'var(--text-primary, #f4f4f5)', borderRadius: 4, fontSize: 10, fontWeight: 700,
+                              padding: '4px 8px', background: 'var(--well)', border: '1px solid var(--card-border)',
+                              color: 'var(--text-primary)', borderRadius: 6, fontSize: 10, fontWeight: 700,
                               cursor: 'pointer'
                             }}
                           >
@@ -671,11 +641,7 @@ export default function ScoutReleaseGovernance({ onReleaseChanged }) {
           <button
             onClick={handleSaveRemoteConfig}
             disabled={configSaving}
-            style={{
-              padding: '8px 18px', background: '#e4e4e7', color: '#fff',
-              border: 'none', borderRadius: 6, fontSize: 12, fontWeight: 700,
-              cursor: 'pointer', display: 'flex', alignItems: 'center', gap: 6
-            }}
+            className="sylva-btn sylva-btn--primary sylva-btn--sm"
           >
             <Sparkles size={14} />
             <span>{configSaving ? 'Saving...' : 'Deploy Remote Config'}</span>
@@ -683,7 +649,7 @@ export default function ScoutReleaseGovernance({ onReleaseChanged }) {
         </div>
 
         {remoteConfig && (
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(320px, 1fr))', gap: 16 }}>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 320px), 1fr))', gap: 16 }}>
             {/* Feature Flags */}
             <div style={{ background: 'var(--panel-bg)', border: '1px solid var(--card-border)', borderRadius: 8, padding: 14 }}>
               <div style={{ fontSize: 12, fontWeight: 700, color: 'var(--text-primary)', marginBottom: 10 }}>
@@ -703,7 +669,7 @@ export default function ScoutReleaseGovernance({ onReleaseChanged }) {
                           features: { ...prev.features, [featKey]: checked }
                         }));
                       }}
-                      style={{ accentColor: '#e4e4e7', cursor: 'pointer' }}
+                      style={{ accentColor: 'var(--accent)', cursor: 'pointer' }}
                     />
                   </label>
                 ))}
@@ -746,19 +712,19 @@ export default function ScoutReleaseGovernance({ onReleaseChanged }) {
       {showBroadcastModal && (
         <div style={{
           position: 'fixed', inset: 0, zIndex: 9999,
-          background: 'rgba(0, 0, 0, 0.75)', backdropFilter: 'blur(6px)',
+          background: 'var(--scrim)', backdropFilter: 'blur(8px)',
           display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 20
         }}>
           <div style={{
-            background: 'var(--panel-bg)', border: '1px solid var(--card-border)', borderRadius: 16,
-            width: '100%', maxWidth: 540, padding: 24, boxShadow: '0 20px 40px rgba(0,0,0,0.4)',
+            background: 'var(--float)', border: '1px solid var(--card-border)', borderRadius: 22,
+            width: '100%', maxWidth: 540, padding: 24, boxShadow: 'var(--shadow-pop)',
             display: 'flex', flexDirection: 'column', gap: 18
           }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
               <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
                 <div style={{
-                  width: 34, height: 34, borderRadius: 8, background: '#ffffff',
-                  display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#fff'
+                  width: 34, height: 34, borderRadius: 10, background: 'var(--brand-bg)', border: '1px solid var(--brand-border)',
+                  display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'var(--brand)'
                 }}>
                   <Radio size={18} />
                 </div>
@@ -773,14 +739,15 @@ export default function ScoutReleaseGovernance({ onReleaseChanged }) {
               </div>
               <button
                 onClick={() => setShowBroadcastModal(false)}
-                style={{ background: 'transparent', border: 'none', color: 'var(--text-secondary)', cursor: 'pointer' }}
+                className="sylva-circle-btn"
+                style={{ width: 32, height: 32 }}
               >
-                <X size={20} />
+                <X size={16} />
               </button>
             </div>
 
             {/* Target Version & Cohort */}
-            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12 }}>
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: 12 }}>
               <div>
                 <label style={{ display: 'block', fontSize: 12, fontWeight: 700, color: 'var(--text-secondary)', marginBottom: 6 }}>
                   Target Release Version
@@ -789,10 +756,10 @@ export default function ScoutReleaseGovernance({ onReleaseChanged }) {
                   type="text"
                   value={broadcastForm.target_version}
                   onChange={(e) => setBroadcastForm({ ...broadcastForm, target_version: e.target.value })}
-                  placeholder="e.g. 2.8.0"
+                  placeholder="e.g. 2.14.7"
                   style={{
-                    width: '100%', padding: '8px 12px', background: 'var(--card-bg)',
-                    border: '1px solid var(--card-border)', borderRadius: 8, color: 'var(--text-primary)', fontSize: 13
+                    width: '100%', padding: '8px 12px', background: 'var(--well)',
+                    border: '1px solid var(--card-border)', borderRadius: 10, color: 'var(--text-primary)', fontSize: 13
                   }}
                 />
               </div>
@@ -805,8 +772,8 @@ export default function ScoutReleaseGovernance({ onReleaseChanged }) {
                   value={broadcastForm.cohort}
                   onChange={(e) => setBroadcastForm({ ...broadcastForm, cohort: e.target.value })}
                   style={{
-                    width: '100%', padding: '8px 12px', background: 'var(--card-bg)',
-                    border: '1px solid var(--card-border)', borderRadius: 8, color: 'var(--text-primary)', fontSize: 13
+                    width: '100%', padding: '8px 12px', background: 'var(--well)',
+                    border: '1px solid var(--card-border)', borderRadius: 10, color: 'var(--text-primary)', fontSize: 13
                   }}
                 >
                   <option value="OUTDATED_ONLY">Outdated Nodes Only (Recommended)</option>
@@ -851,17 +818,17 @@ export default function ScoutReleaseGovernance({ onReleaseChanged }) {
             {/* Mandatory Checkbox */}
             <label style={{
               display: 'flex', alignItems: 'center', gap: 10, cursor: 'pointer',
-              padding: '10px 12px', background: 'rgba(239, 68, 68, 0.08)',
-              border: '1px solid rgba(239, 68, 68, 0.25)', borderRadius: 8
+              padding: '10px 12px', background: 'color-mix(in oklab, var(--coral) 12%, transparent)',
+              border: '1px solid color-mix(in oklab, var(--coral) 32%, transparent)', borderRadius: 10
             }}>
               <input
                 type="checkbox"
                 checked={broadcastForm.mandatory}
                 onChange={(e) => setBroadcastForm({ ...broadcastForm, mandatory: e.target.checked })}
-                style={{ width: 16, height: 16, accentColor: '#e41937', cursor: 'pointer' }}
+                style={{ width: 16, height: 16, accentColor: 'var(--bad)', cursor: 'pointer' }}
               />
               <div>
-                <div style={{ fontSize: 13, fontWeight: 700, color: '#e41937' }}>
+                <div style={{ fontSize: 13, fontWeight: 700, color: 'var(--bad)' }}>
                   Enforce as Mandatory Update
                 </div>
                 <div style={{ fontSize: 11, color: 'var(--text-secondary)' }}>
@@ -875,10 +842,7 @@ export default function ScoutReleaseGovernance({ onReleaseChanged }) {
               <button
                 type="button"
                 onClick={() => setShowBroadcastModal(false)}
-                style={{
-                  padding: '9px 16px', background: 'var(--card-bg)', border: '1px solid var(--card-border)',
-                  borderRadius: 8, color: 'var(--text-primary)', fontSize: 13, fontWeight: 600, cursor: 'pointer'
-                }}
+                className="sylva-btn sylva-btn--ghost sylva-btn--sm"
               >
                 Cancel
               </button>
@@ -886,11 +850,7 @@ export default function ScoutReleaseGovernance({ onReleaseChanged }) {
                 type="button"
                 onClick={handleDispatchBroadcast}
                 disabled={broadcasting}
-                style={{
-                  padding: '9px 20px', background: 'linear-gradient(135deg, #ffffff 0%, #e4e4e7 100%)',
-                  border: '1px solid #ffffff', borderRadius: 8, color: '#ffffff',
-                  fontSize: 13, fontWeight: 700, cursor: 'pointer', display: 'flex', alignItems: 'center', gap: 8
-                }}
+                className="sylva-btn sylva-btn--primary sylva-btn--sm"
               >
                 <Send size={15} />
                 <span>{broadcasting ? 'Dispatching...' : 'Dispatch Notification to Fleet'}</span>

@@ -1,46 +1,43 @@
-export default function SessionRow({ session, isOpen, onToggle, index }) {
+import { ChevronDown, ChevronUp, Globe } from 'lucide-react'
+
+export default function SessionRow({ session, isOpen, onToggle }) {
   const mins = Math.floor(session.total_seconds / 60)
   const secs = session.total_seconds % 60
   const duration = session.total_seconds > 0
     ? (mins > 0 ? `${mins}m ${secs}s` : `${secs}s`)
     : `${session.page_count} pages`
-  const browserIcon = session.browser === 'Chrome' ? 'ti-brand-chrome'
-    : session.browser === 'Firefox' ? 'ti-brand-firefox'
-    : session.browser === 'Edge' ? 'ti-brand-edge'
-    : session.browser === 'Safari' ? 'ti-brand-safari'
-    : 'ti-browser'
 
   return (
-    <div style={{ flexShrink: 0, background: 'var(--panel-bg)', border: `1px solid ${isOpen ? 'var(--card-border)' : 'var(--card-border)'}`, borderRadius: 10, overflow: 'hidden' }}>
+    <div style={{ flexShrink: 0, background: 'var(--glass)', border: `1px solid ${isOpen ? 'var(--line-2)' : 'var(--line)'}`, borderRadius: 12, overflow: 'hidden' }}>
       <div
         onClick={onToggle}
         style={{ padding: '10px 12px', display: 'flex', alignItems: 'center', gap: 10, cursor: 'pointer' }}
       >
-        <div style={{ width: 28, height: 28, borderRadius: 7, background: 'var(--card-bg)', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
-          <i className={`ti ${browserIcon}`} style={{ fontSize: 14, color: '#e4e4e7' }} />
+        <div style={{ width: 28, height: 28, borderRadius: 8, background: 'var(--well)', border: '1px solid var(--line)', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0, color: 'var(--brand)' }}>
+          <Globe size={14} />
         </div>
         <div style={{ flex: 1, minWidth: 0 }}>
-          <div style={{ fontSize: 12, fontWeight: 600, color: session.user_email === 'Anonymous' ? '#a1a1aa' : '#e4e4e7', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+          <div style={{ fontSize: 12, fontWeight: 600, color: session.user_email === 'Anonymous' ? 'var(--muted)' : 'var(--text)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
             {session.user_email}
           </div>
-          <div style={{ fontSize: 10.5, color: '#71717a', marginTop: 2 }}>
+          <div style={{ fontSize: 10.5, color: 'var(--faint)', marginTop: 2 }}>
             {String(session.session_start).slice(0, 16).replace('T', ' ')} · {session.browser}
           </div>
         </div>
         <div style={{ textAlign: 'right', flexShrink: 0 }}>
-          <div style={{ fontSize: 12, fontWeight: 600, color: '#e4e4e7', fontFamily: "'DM Mono', monospace" }}>{duration}</div>
-          <div style={{ fontSize: 10, color: '#71717a' }}>{session.page_count} pg</div>
+          <div style={{ fontSize: 12, fontWeight: 600, color: 'var(--text)', fontFamily: 'var(--mono)' }}>{duration}</div>
+          <div style={{ fontSize: 10, color: 'var(--faint)' }}>{session.page_count} pg</div>
         </div>
-        <i className={`ti ${isOpen ? 'ti-chevron-up' : 'ti-chevron-down'}`} style={{ color: '#71717a', fontSize: 12 }} />
+        {isOpen ? <ChevronUp size={14} style={{ color: 'var(--faint)' }} /> : <ChevronDown size={14} style={{ color: 'var(--faint)' }} />}
       </div>
       {isOpen && (
-        <div style={{ borderTop: '1px solid #1e1e22', padding: '10px 12px', display: 'flex', flexDirection: 'column', gap: 5 }}>
-          <div style={{ fontSize: 10, color: '#3f3f46', fontFamily: "'DM Mono', monospace" }}>{session.ip_address}</div>
+        <div style={{ borderTop: '1px solid var(--line)', padding: '10px 12px', display: 'flex', flexDirection: 'column', gap: 5, background: 'var(--well)' }}>
+          <div style={{ fontSize: 10.5, color: 'var(--faint)', fontFamily: 'var(--mono)' }}>{session.ip_address}</div>
           {session.pages.map((p, pi) => (
-            <div key={pi} style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 11, color: '#a1a1aa' }}>
-              <span style={{ color: '#3f3f46', minWidth: 16 }}>{pi + 1}.</span>
+            <div key={pi} style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 11.5, color: 'var(--muted)' }}>
+              <span style={{ color: 'var(--faint)', minWidth: 16 }}>{pi + 1}.</span>
               <span style={{ flex: 1 }}>{p}</span>
-              <span style={{ color: '#71717a', fontFamily: "'DM Mono', monospace" }}>{String(session.timestamps[pi] || '').slice(11, 19)}</span>
+              <span style={{ color: 'var(--faint)', fontFamily: 'var(--mono)' }}>{String(session.timestamps[pi] || '').slice(11, 19)}</span>
             </div>
           ))}
         </div>

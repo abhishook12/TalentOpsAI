@@ -1,15 +1,37 @@
-import React from 'react';
-import { Laptop, Globe, FileSpreadsheet, UserCheck, Sparkles, UploadCloud, MessageSquare } from 'lucide-react';
-import { classifyCandidateSource, SOURCE_TYPES } from '../../utils/sourceProvenance';
+import React from 'react'
+import { Laptop, Globe, FileSpreadsheet, UserCheck, MessageSquare } from 'lucide-react'
+import { classifyCandidateSource, SOURCE_TYPES } from '../../utils/sourceProvenance'
+
+const TONE_MAP = {
+  [SOURCE_TYPES.SCOUT]: {
+    bg: 'var(--tone-lime-bg, rgba(196, 239, 79, 0.16))',
+    color: 'var(--tone-lime-ink, var(--text-primary))',
+    border: 'color-mix(in srgb, var(--accent, #c4ef4f) 38%, transparent)',
+  },
+  [SOURCE_TYPES.WEB_HARVESTER]: {
+    bg: 'var(--tone-sky-bg, rgba(90, 166, 236, 0.14))',
+    color: 'var(--tone-sky-ink, var(--text-primary))',
+    border: 'color-mix(in srgb, var(--sky, #5aa6ec) 36%, transparent)',
+  },
+  [SOURCE_TYPES.BULK_UPLOAD]: {
+    bg: 'var(--tone-sand-bg, rgba(227, 200, 143, 0.18))',
+    color: 'var(--tone-sand-ink, var(--text-primary))',
+    border: 'color-mix(in srgb, var(--sand, #e3c88f) 36%, transparent)',
+  },
+  [SOURCE_TYPES.TEAMS]: {
+    bg: 'var(--tone-sky-bg, rgba(90, 166, 236, 0.14))',
+    color: 'var(--tone-sky-ink, var(--text-primary))',
+    border: 'color-mix(in srgb, var(--sky, #5aa6ec) 36%, transparent)',
+  },
+  [SOURCE_TYPES.MANUAL]: {
+    bg: 'var(--pill-bg, rgba(128, 128, 128, 0.08))',
+    color: 'var(--text-secondary)',
+    border: 'var(--card-border)',
+  },
+}
 
 /**
- * SourceProvenanceBadge — High-contrast, clean visual pill indicating candidate origin.
- * Clearly differentiates:
- * - Desktop Scout captures
- * - Web Harvester extractions
- * - Bulk Uploads / Spreadsheets
- * - Microsoft Teams Ingestions
- * - Manual entries
+ * SourceProvenanceBadge — Theme-aware Sylva visual pill indicating candidate origin.
  */
 export default function SourceProvenanceBadge({
   source,
@@ -19,55 +41,50 @@ export default function SourceProvenanceBadge({
   className = '',
   style = {},
 }) {
-  const info = classifyCandidateSource(source);
+  const info = classifyCandidateSource(source)
+  const palette = TONE_MAP[info.type] || TONE_MAP[SOURCE_TYPES.MANUAL]
 
   const getIcon = () => {
-    const iconSize = size === 'xs' ? 'w-2.5 h-2.5' : size === 'lg' ? 'w-4 h-4' : 'w-3 h-3';
+    const iconPx = size === 'xs' ? 10 : size === 'lg' ? 14 : 12
     switch (info.type) {
       case SOURCE_TYPES.SCOUT:
-        return <Laptop className={iconSize} />;
+        return <Laptop size={iconPx} />
       case SOURCE_TYPES.WEB_HARVESTER:
-        return <Globe className={iconSize} />;
+        return <Globe size={iconPx} />
       case SOURCE_TYPES.BULK_UPLOAD:
-        return <FileSpreadsheet className={iconSize} />;
+        return <FileSpreadsheet size={iconPx} />
       case SOURCE_TYPES.TEAMS:
-        return <MessageSquare className={iconSize} />;
+        return <MessageSquare size={iconPx} />
       case SOURCE_TYPES.MANUAL:
       default:
-        return <UserCheck className={iconSize} />;
+        return <UserCheck size={iconPx} />
     }
-  };
+  }
 
-  const displayText = detailed ? info.label : info.shortLabel;
+  const displayText = detailed ? info.label : info.shortLabel
 
-  // Monochrome black & white high-contrast styling adhering to design rules
   const baseStyle = {
     display: 'inline-flex',
     alignItems: 'center',
-    gap: size === 'xs' ? 3 : 5,
+    gap: size === 'xs' ? 4 : 5,
+    padding: size === 'xs' ? '2px 7px' : size === 'lg' ? '4px 11px' : '3px 9px',
     borderRadius: 9999,
-    fontSize: size === 'xs' ? 9.5 : size === 'lg' ? 12 : 11,
+    fontSize: size === 'xs' ? 10 : size === 'lg' ? 12 : 11,
     fontWeight: 650,
     letterSpacing: '0.02em',
     whiteSpace: 'nowrap',
+    lineHeight: 1.2,
+    background: palette.bg,
+    color: palette.color,
+    border: `1px solid ${palette.border}`,
     transition: 'all 0.15s ease',
     ...style,
-  };
-
-  const sizeClasses = size === 'xs'
-    ? 'px-1.5 py-0.5'
-    : size === 'lg'
-    ? 'px-3 py-1'
-    : 'px-2 py-0.5';
+  }
 
   return (
-    <span
-      className={`border ${sizeClasses} ${info.badgeClass} ${className}`}
-      style={baseStyle}
-      title={info.description}
-    >
+    <span className={className} style={baseStyle} title={info.description}>
       {showIcon && getIcon()}
       <span>{displayText}</span>
     </span>
-  );
+  )
 }

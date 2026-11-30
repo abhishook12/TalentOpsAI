@@ -340,12 +340,12 @@ export default function RecipientValidator({ onValidated, initialRecipients = []
                     <td className="py-2 px-4 text-xs text-[var(--text-secondary)]">{rec.name || '-'}</td>
                     <td className="py-2 px-4 text-xs text-[var(--text-secondary)]">
                       {rec.company_name ? (
-                        <span className="bg-[#e41937]/10 text-[#fe063f] px-1.5 py-0.5 rounded border border-[#e41937]/50/20">{rec.company_name}</span>
+                        <span className="px-2 py-0.5 rounded-full text-[11px] font-semibold" style={{ background: 'var(--tone-sky-bg)', color: 'var(--tone-sky-ink)' }}>{rec.company_name}</span>
                       ) : '-'}
                     </td>
                     <td className="py-2 px-4">
                       {rec.status === 'valid' ? (
-                        <span className="text-xs text-white flex items-center gap-1"><CheckCircle2 className="w-3 h-3"/> Valid</span>
+                        <span className="text-xs font-semibold flex items-center gap-1" style={{ color: 'var(--tone-lime-ink)' }}><CheckCircle2 className="w-3 h-3"/> Valid</span>
                       ) : rec.status === 'duplicate' ? (
                         <span className="text-xs text-[var(--text-muted)]">Duplicate</span>
                       ) : (

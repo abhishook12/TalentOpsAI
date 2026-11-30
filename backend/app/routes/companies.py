@@ -4,6 +4,7 @@ from pydantic import BaseModel
 from typing import Optional
 from ..database import get_db
 from ..services.auth_service import get_current_user_from_request
+from ..config import is_primary_admin
 from ..models.auth_models import User
 from ..models.models import Company
 
@@ -48,7 +49,8 @@ def get_companies(
     state: Optional[str] = None,
     company_id: Optional[int] = Query(None),
     search: Optional[str] = Query(None),
-    db: Session = Depends(get_db)
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user_from_request),
 ):
     if page is not None:
         skip = (page - 1) * limit
@@ -58,20 +60,26 @@ def get_companies(
         response.headers["X-Total-Count"] = str(cached.get("total_count", 0))
         return cached.get("items", [])
 
-    query = db.query(Company).filter(Company.is_active == True)
+    query = db.query(Company).filter(Company.is_active == True, Company.merged_into_id.is_(None))
     
     if company_id:
         query = query.filter(Company.company_id == company_id)
     if search:
         from sqlalchemy import or_
+        from ..utils.company_identity import company_key, company_stem
         s_term = search.strip()
-        query = query.filter(
-            or_(
-                Company.company_name.ilike(f"%{s_term}%"),
-                Company.primary_domain.ilike(f"%{s_term}%"),
-                Company.canonical_name.ilike(f"%{s_term}%")
-            )
-        )
+        s_key = company_key(s_term)
+        s_stem = company_stem(s_term)
+        search_conds = [
+            Company.company_name.ilike(f"%{s_term}%"),
+            Company.primary_domain.ilike(f"%{s_term}%"),
+            Company.canonical_name.ilike(f"%{s_term}%"),
+        ]
+        if s_key:
+            search_conds.append(Company.normalized_key.ilike(f"%{s_key}%"))
+        if s_stem:
+            search_conds.append(Company.normalized_stem.ilike(f"%{s_stem}%"))
+        query = query.filter(or_(*search_conds))
     if state:
         abbr = normalize_state(state)
         if abbr:
@@ -125,8 +133,69 @@ def search_companies(
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user_from_request)
 ):
+    from sqlalchemy import or_
+    from ..models.data_quality_models import CompanyAlias
+    from ..utils.company_identity import company_key, company_stem, company_similarity, clean_domain_value
+
     search_term = (query or q or "").strip()
     active_companies = recruiter_store.company_directory(search_term, state)
+
+    # Also merge canonical PostgreSQL Company + CompanyAlias matches so aliases/typos resolve
+    if search_term:
+        q_key = company_key(search_term)
+        q_stem = company_stem(search_term)
+        q_dom = clean_domain_value(search_term.lstrip("@"))
+        pg_q = db.query(Company).filter(
+            Company.merged_into_id.is_(None),
+            Company.is_active == True,  # noqa: E712
+        )
+        filters = [Company.company_name.ilike(f"%{search_term}%")]
+        if q_key:
+            filters.append(Company.normalized_key == q_key)
+            filters.append(Company.normalized_key.ilike(f"%{q_key}%"))
+            alias_cids = db.query(CompanyAlias.company_id).filter(
+                CompanyAlias.company_id.isnot(None),
+                or_(
+                    CompanyAlias.normalized_alias == q_key,
+                    CompanyAlias.alias.ilike(f"%{search_term}%"),
+                ),
+            )
+            filters.append(Company.company_id.in_(alias_cids))
+        if q_stem:
+            filters.append(Company.normalized_stem.ilike(f"%{q_stem}%"))
+        if q_dom:
+            filters.append(Company.primary_domain.ilike(f"%{q_dom}%"))
+
+        pg_matches = pg_q.filter(or_(*filters)).limit(100).all()
+        # Add bounded fuzzy hits if exact/key didn't return enough
+        if len(pg_matches) < 10 and q_key and len(q_key) >= 4:
+            fuzzy_pool = pg_q.filter(Company.normalized_key.ilike(f"{q_key[:3]}%")).limit(80).all()
+            seen_cids = {c.company_id for c in pg_matches}
+            for cand in fuzzy_pool:
+                if cand.company_id not in seen_cids and company_similarity(search_term, cand.canonical_name or cand.company_name) >= 0.80:
+                    pg_matches.append(cand)
+                    seen_cids.add(cand.company_id)
+
+        if pg_matches:
+            pg_counts = recruiter_store.company_recruiter_counts_for_companies(pg_matches)
+            existing_ids = {str(item.get("company_id")) for item in active_companies if item.get("company_id") is not None}
+            for c in pg_matches:
+                if state and (c.state or "").upper() != state.strip().upper():
+                    continue
+                if str(c.company_id) not in existing_ids:
+                    active_companies.insert(0, {
+                        "company_id": c.company_id,
+                        "company_key": c.normalized_key or str(c.company_id),
+                        "company_name": c.canonical_name or c.company_name,
+                        "canonical_name": c.canonical_name or c.company_name,
+                        "primary_domain": c.primary_domain,
+                        "logo_url": c.logo_url,
+                        "state": c.state,
+                        "industry": c.industry,
+                        "total_recruiters": pg_counts.get(c.company_id, 0),
+                    })
+                    existing_ids.add(str(c.company_id))
+
     total_count = len(active_companies)
     response.headers["X-Total-Count"] = str(total_count)
     return active_companies[skip:skip+limit]
@@ -156,23 +225,41 @@ from ..services.auth_service import require_role
 
 @router.post("/", status_code=201)
 def create_company(data: CompanyCreate, db: Session = Depends(get_db), current_user: User = Depends(get_current_user_from_request)):
+    from ..services.company_canonical_service import resolve_or_create_company
     c_data = data.dict()
     state = normalize_state(c_data.get('location'))
-    c = Company(user_id=current_user.id, **c_data, state=state)
-    db.add(c)
+    comp, _ = resolve_or_create_company(
+        db,
+        raw_company_name=c_data.get("company_name"),
+        website=c_data.get("website"),
+        location=c_data.get("location"),
+        industry=c_data.get("industry"),
+        state=state,
+        data_source="manual",
+        user_id=current_user.id,
+        auto_commit=False,
+    )
+    if not comp:
+        raise HTTPException(status_code=400, detail="Valid company name required")
+    if c_data.get("email_pattern") and not comp.email_pattern:
+        comp.email_pattern = c_data["email_pattern"]
+    if c_data.get("notes") and not comp.notes:
+        comp.notes = c_data["notes"]
+    if c_data.get("is_tracked"):
+        comp.is_tracked = True
     db.commit()
     try:
         from ..services.sync_layer import sync_manager
         sync_manager.request_sync()
     except Exception:
         pass
-    db.refresh(c)
-    return c
+    db.refresh(comp)
+    return comp
 
 @router.put("/{company_id}")
 def update_company(company_id: int, data: CompanyUpdate, db: Session = Depends(get_db), current_user: User = Depends(get_current_user_from_request)):
 
-    is_admin = (current_user.email or "").lower().strip() == "abhishekjadon824@gmail.com"
+    is_admin = is_primary_admin(current_user.email) or (current_user.role and current_user.role.name.lower() in ("admin", "superadmin"))
     if not is_admin:
         raise HTTPException(status_code=403, detail="Read-only access: Cannot modify global company database")
     c = db.query(Company).filter(Company.company_id == company_id).first()
@@ -193,7 +280,7 @@ def update_company(company_id: int, data: CompanyUpdate, db: Session = Depends(g
 @router.delete("/{company_id}")
 def delete_company(company_id: int, db: Session = Depends(get_db), current_user: User = Depends(get_current_user_from_request)):
 
-    is_admin = (current_user.email or "").lower().strip() == "abhishekjadon824@gmail.com"
+    is_admin = is_primary_admin(current_user.email) or (current_user.role and current_user.role.name.lower() in ("admin", "superadmin"))
     if not is_admin:
         raise HTTPException(status_code=403, detail="Read-only access: Cannot modify global company database")
     c = db.query(Company).filter(Company.company_id == company_id).first()
@@ -285,7 +372,8 @@ def run_discovery_scan(company_id: int, db: Session = Depends(get_db), current_u
     for name in names:
         exists = db.query(Recruiter).filter(
             func.lower(func.trim(Recruiter.recruiter_name)) == name.lower().strip(),
-            func.lower(func.trim(Recruiter.company_name)) == company.company_name.lower().strip()
+            Recruiter.company_id == company.company_id,
+            Recruiter.merged_into_id.is_(None),
         ).first()
         if not exists:
             new_names.append(name)
@@ -294,8 +382,10 @@ def run_discovery_scan(company_id: int, db: Session = Depends(get_db), current_u
     for name in new_names:
         r = Recruiter(
             recruiter_name=name,
-            company_name=company.company_name,
+            company_name_raw=company.canonical_name or company.company_name,
             company_id=company.company_id,
+            email_status="missing",
+            is_deliverable=False,
             data_source="ui_discovery"
         )
         db.add(r)

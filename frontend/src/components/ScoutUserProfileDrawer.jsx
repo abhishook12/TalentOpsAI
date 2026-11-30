@@ -83,19 +83,19 @@ export default function ScoutUserProfileDrawer({ userId, onClose, onRefreshList 
   return (
     <div style={{
       position: 'fixed', inset: 0, zIndex: 1050,
-      background: 'var(--modal-backdrop-bg, rgba(0, 0, 0, 0.75))', backdropFilter: 'blur(4px)',
+      background: 'var(--scrim)', backdropFilter: 'blur(6px)',
       display: 'flex', justifyContent: 'flex-end', animation: 'fadeIn 0.2s ease-out'
     }}>
       <div style={{
-        width: '100%', maxWidth: 780, height: '100%', background: 'var(--panel-bg, #0b0b0c)',
-        borderLeft: '1px solid var(--card-border, #232326)', display: 'flex', flexDirection: 'column',
-        boxShadow: '-10px 0 40px rgba(0,0,0,0.5)', overflow: 'hidden'
+        width: '100%', maxWidth: 780, height: '100%', background: 'var(--float)',
+        borderLeft: '1px solid var(--card-border)', display: 'flex', flexDirection: 'column',
+        boxShadow: 'var(--shadow-pop)', overflow: 'hidden'
       }}>
         {/* Drawer Header */}
         <div style={{
-          padding: '24px 28px', borderBottom: '1px solid var(--card-border, #232326)',
+          padding: '24px 28px', borderBottom: '1px solid var(--card-border)',
           display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start',
-          background: 'linear-gradient(180deg, rgba(255, 255, 255, 0.08) 0%, transparent 100%)'
+          background: 'linear-gradient(180deg, var(--well) 0%, transparent 100%)'
         }}>
           <div>
             <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginBottom: 6 }}>
@@ -202,11 +202,11 @@ export default function ScoutUserProfileDrawer({ userId, onClose, onRefreshList 
                       </div>
                     </div>
 
-                    <div style={{ borderLeft: '1px solid var(--card-border, rgba(212, 212, 216,0.2))', paddingLeft: 20 }}>
-                      <div style={{ fontSize: 11, color: '#ffffff', fontWeight: 700, textTransform: 'uppercase' }}>
+                    <div style={{ borderLeft: '1px solid var(--card-border)', paddingLeft: 20 }}>
+                      <div style={{ fontSize: 11, color: 'var(--sky)', fontWeight: 700, textTransform: 'uppercase' }}>
                         Canonical Records Improved
                       </div>
-                      <div style={{ fontSize: 26, fontWeight: 900, color: '#ffffff', margin: '4px 0' }}>
+                      <div style={{ fontSize: 26, fontWeight: 900, color: 'var(--text-primary)', margin: '4px 0' }}>
                         {profile?.contributions?.canonical_records_improved?.toLocaleString() || 0}
                       </div>
                       <div style={{ fontSize: 12, color: 'var(--text-muted, #71717a)' }}>
@@ -216,15 +216,15 @@ export default function ScoutUserProfileDrawer({ userId, onClose, onRefreshList 
                   </div>
 
                   {/* Entity Breakdown Cards */}
-                  <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: 12 }}>
+                  <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 140px), 1fr))', gap: 12 }}>
                     {[
-                      { label: 'New People', val: profile?.contributions?.people_created, color: 'var(--text-primary, #e4e4e7)' },
-                      { label: 'People Enriched', val: profile?.contributions?.people_enriched, color: '#ffffff' },
-                      { label: 'Companies', val: profile?.contributions?.companies_discovered, color: '#d4d4d8' },
-                      { label: 'Contacts (Emails/Phones)', val: profile?.contributions?.contacts_discovered, color: 'var(--text-secondary, #a1a1aa)' },
+                      { label: 'New People', val: profile?.contributions?.people_created, color: 'var(--text-primary)' },
+                      { label: 'People Enriched', val: profile?.contributions?.people_enriched, color: 'var(--good)' },
+                      { label: 'Companies', val: profile?.contributions?.companies_discovered, color: 'var(--tone-sky-ink)' },
+                      { label: 'Contacts (Emails/Phones)', val: profile?.contributions?.contacts_discovered, color: 'var(--text-secondary)' },
                     ].map((card, i) => (
-                      <div key={i} style={{ padding: '14px 16px', background: 'var(--card-bg, #161618)', border: '1px solid var(--card-border, #232326)', borderRadius: 10 }}>
-                        <div style={{ fontSize: 11, color: 'var(--text-muted, #71717a)', fontWeight: 600 }}>{card.label}</div>
+                      <div key={i} style={{ padding: '14px 16px', background: 'var(--well)', border: '1px solid var(--card-border)', borderRadius: 10 }}>
+                        <div style={{ fontSize: 11, color: 'var(--text-muted)', fontWeight: 600 }}>{card.label}</div>
                         <div style={{ fontSize: 20, fontWeight: 800, color: card.color, marginTop: 4 }}>
                           +{card.val || 0}
                         </div>
@@ -233,26 +233,26 @@ export default function ScoutUserProfileDrawer({ userId, onClose, onRefreshList 
                   </div>
 
                   {/* Specific Fields Discovered */}
-                  <div style={{ background: 'var(--card-bg, #161618)', border: '1px solid var(--card-border, #232326)', borderRadius: 12, padding: '18px 20px' }}>
-                    <div style={{ fontSize: 13, fontWeight: 700, color: 'var(--text-primary, #d4d4d8)', marginBottom: 14 }}>
+                  <div style={{ background: 'var(--well)', border: '1px solid var(--card-border)', borderRadius: 12, padding: '18px 20px' }}>
+                    <div style={{ fontSize: 13, fontWeight: 700, color: 'var(--text-primary)', marginBottom: 14 }}>
                       Verified Field Discoveries
                     </div>
-                    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 14 }}>
+                    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 140px), 1fr))', gap: 14 }}>
                       <div>
-                        <div style={{ fontSize: 11, color: 'var(--text-muted, #71717a)' }}>Direct Emails</div>
-                        <div style={{ fontSize: 16, fontWeight: 800, color: 'var(--text-primary, #fafafa)', marginTop: 2 }}>
+                        <div style={{ fontSize: 11, color: 'var(--text-muted)' }}>Direct Emails</div>
+                        <div style={{ fontSize: 16, fontWeight: 800, color: 'var(--text-primary)', marginTop: 2 }}>
                           {profile?.contributions?.emails_discovered || 0}
                         </div>
                       </div>
                       <div>
-                        <div style={{ fontSize: 11, color: 'var(--text-muted, #71717a)' }}>Phone Numbers</div>
-                        <div style={{ fontSize: 16, fontWeight: 800, color: 'var(--text-primary, #fafafa)', marginTop: 2 }}>
+                        <div style={{ fontSize: 11, color: 'var(--text-muted)' }}>Phone Numbers</div>
+                        <div style={{ fontSize: 16, fontWeight: 800, color: 'var(--text-primary)', marginTop: 2 }}>
                           {profile?.contributions?.phones_discovered || 0}
                         </div>
                       </div>
                       <div>
-                        <div style={{ fontSize: 11, color: 'var(--text-muted, #71717a)' }}>LinkedIn Profiles</div>
-                        <div style={{ fontSize: 16, fontWeight: 800, color: 'var(--text-primary, #fafafa)', marginTop: 2 }}>
+                        <div style={{ fontSize: 11, color: 'var(--text-muted)' }}>LinkedIn Profiles</div>
+                        <div style={{ fontSize: 16, fontWeight: 800, color: 'var(--text-primary)', marginTop: 2 }}>
                           {profile?.contributions?.linkedin_profiles || 0}
                         </div>
                       </div>
@@ -260,7 +260,7 @@ export default function ScoutUserProfileDrawer({ userId, onClose, onRefreshList 
                   </div>
 
                   {/* 14-Day Timeline Preview */}
-                  <div style={{ background: 'var(--card-bg, #161618)', border: '1px solid var(--card-border, #232326)', borderRadius: 12, padding: '18px 20px' }}>
+                  <div style={{ background: 'var(--well)', border: '1px solid var(--card-border)', borderRadius: 12, padding: '18px 20px' }}>
                     <div style={{ fontSize: 13, fontWeight: 700, color: 'var(--text-primary, #d4d4d8)', marginBottom: 12 }}>
                       14-Day Contribution Timeline
                     </div>
@@ -268,7 +268,7 @@ export default function ScoutUserProfileDrawer({ userId, onClose, onRefreshList 
                       {(profile?.timeline || []).slice(-7).map((t, idx) => (
                         <div key={idx} style={{ display: 'flex', justifyContent: 'space-between', padding: '6px 0', borderBottom: '1px solid var(--card-border, #232326)', fontSize: 12 }}>
                           <span style={{ color: 'var(--text-secondary, #a1a1aa)' }}>{t.date}</span>
-                          <span style={{ color: '#ffffff', fontWeight: 700 }}>+{t.people} people</span>
+                          <span style={{ color: 'var(--good)', fontWeight: 700 }}>+{t.people} people</span>
                           <span style={{ color: 'var(--text-primary, #e4e4e7)' }}>+{t.companies} companies</span>
                           <span style={{ color: 'var(--text-secondary, #a1a1aa)' }}>+{t.contacts} contacts</span>
                         </div>
@@ -282,7 +282,7 @@ export default function ScoutUserProfileDrawer({ userId, onClose, onRefreshList 
               {activeTab === 'quality' && (
                 <div style={{ display: 'flex', flexDirection: 'column', gap: 20 }}>
                   {/* Quality Radar Scorecards */}
-                  <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 12 }}>
+                  <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 155px), 1fr))', gap: 12 }}>
                     {[
                       { label: 'Volume Score', val: profile?.quality_scores?.volume_score, desc: 'Logarithmic scale of useful discoveries' },
                       { label: 'Quality Score', val: profile?.quality_scores?.quality_score, desc: 'Accepted vs rejected ratio' },
@@ -293,57 +293,57 @@ export default function ScoutUserProfileDrawer({ userId, onClose, onRefreshList 
                     ].map((q, i) => (
                       <div key={i} style={{
                         padding: '16px 18px', borderRadius: 10,
-                        background: q.highlight ? 'rgba(255, 255, 255, 0.08)' : 'var(--card-bg, #161618)',
-                        border: `1px solid ${q.highlight ? 'rgba(255, 255, 255, 0.08)' : 'var(--card-border, #232326)'}`
+                        background: q.highlight ? 'var(--brand-bg)' : 'var(--well)',
+                        border: `1px solid ${q.highlight ? 'var(--brand-border)' : 'var(--card-border)'}`
                       }}>
-                        <div style={{ fontSize: 11, color: q.highlight ? '#ffffff' : 'var(--text-muted, #71717a)', fontWeight: 700 }}>{q.label}</div>
-                        <div style={{ fontSize: 24, fontWeight: 900, color: q.highlight ? '#ffffff' : 'var(--text-primary, #fafafa)', margin: '4px 0' }}>
+                        <div style={{ fontSize: 11, color: q.highlight ? 'var(--brand)' : 'var(--text-muted)', fontWeight: 700 }}>{q.label}</div>
+                        <div style={{ fontSize: 24, fontWeight: 900, color: q.highlight ? 'var(--brand)' : 'var(--text-primary)', margin: '4px 0' }}>
                           {q.val || 0}%
                         </div>
-                        <div style={{ fontSize: 10, color: 'var(--text-muted, #71717a)', lineHeight: 1.4 }}>{q.desc}</div>
+                        <div style={{ fontSize: 10, color: 'var(--text-muted)', lineHeight: 1.4 }}>{q.desc}</div>
                       </div>
                     ))}
                   </div>
 
                   {/* Downstream Impact Details */}
-                  <div style={{ background: 'var(--card-bg, #161618)', border: '1px solid var(--card-border, #232326)', borderRadius: 12, padding: '20px' }}>
-                    <div style={{ fontSize: 14, fontWeight: 700, color: 'var(--text-primary, #d4d4d8)', marginBottom: 16 }}>
+                  <div style={{ background: 'var(--well)', border: '1px solid var(--card-border)', borderRadius: 12, padding: '20px' }}>
+                    <div style={{ fontSize: 14, fontWeight: 700, color: 'var(--text-primary)', marginBottom: 16 }}>
                       Canonical Master Database Impact
                     </div>
-                    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 16 }}>
+                    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 155px), 1fr))', gap: 16 }}>
                       <div>
-                        <div style={{ fontSize: 11, color: 'var(--text-muted, #71717a)' }}>Canonical Entities Created</div>
-                        <div style={{ fontSize: 18, fontWeight: 800, color: 'var(--text-primary, #e4e4e7)', marginTop: 2 }}>
+                        <div style={{ fontSize: 11, color: 'var(--text-muted)' }}>Canonical Entities Created</div>
+                        <div style={{ fontSize: 18, fontWeight: 800, color: 'var(--text-primary)', marginTop: 2 }}>
                           {profile?.data_quality_impact?.canonical_entities_created || 0}
                         </div>
                       </div>
                       <div>
-                        <div style={{ fontSize: 11, color: 'var(--text-muted, #71717a)' }}>Existing Entities Enriched</div>
-                        <div style={{ fontSize: 18, fontWeight: 800, color: '#ffffff', marginTop: 2 }}>
+                        <div style={{ fontSize: 11, color: 'var(--text-muted)' }}>Existing Entities Enriched</div>
+                        <div style={{ fontSize: 18, fontWeight: 800, color: 'var(--good)', marginTop: 2 }}>
                           {profile?.data_quality_impact?.existing_entities_enriched || 0}
                         </div>
                       </div>
                       <div>
-                        <div style={{ fontSize: 11, color: 'var(--text-muted, #71717a)' }}>Corrections Proposed / Accepted</div>
-                        <div style={{ fontSize: 18, fontWeight: 800, color: '#d4d4d8', marginTop: 2 }}>
+                        <div style={{ fontSize: 11, color: 'var(--text-muted)' }}>Corrections Proposed / Accepted</div>
+                        <div style={{ fontSize: 18, fontWeight: 800, color: 'var(--tone-sky-ink)', marginTop: 2 }}>
                           {profile?.data_quality_impact?.corrections_accepted || 0}
                         </div>
                       </div>
                       <div>
-                        <div style={{ fontSize: 11, color: 'var(--text-muted, #71717a)' }}>Duplicates Prevented</div>
-                        <div style={{ fontSize: 18, fontWeight: 800, color: 'var(--text-secondary, #a1a1aa)', marginTop: 2 }}>
+                        <div style={{ fontSize: 11, color: 'var(--text-muted)' }}>Duplicates Prevented</div>
+                        <div style={{ fontSize: 18, fontWeight: 800, color: 'var(--text-secondary)', marginTop: 2 }}>
                           {profile?.data_quality_impact?.duplicates_detected || 0}
                         </div>
                       </div>
                       <div>
-                        <div style={{ fontSize: 11, color: 'var(--text-muted, #71717a)' }}>Quarantined for Review</div>
-                        <div style={{ fontSize: 18, fontWeight: 800, color: '#d4d4d8', marginTop: 2 }}>
+                        <div style={{ fontSize: 11, color: 'var(--text-muted)' }}>Quarantined for Review</div>
+                        <div style={{ fontSize: 18, fontWeight: 800, color: 'var(--tone-sand-ink)', marginTop: 2 }}>
                           {profile?.data_quality_impact?.quarantined_observations || 0}
                         </div>
                       </div>
                       <div>
-                        <div style={{ fontSize: 11, color: 'var(--text-muted, #71717a)' }}>Low Confidence Rejections</div>
-                        <div style={{ fontSize: 18, fontWeight: 800, color: '#e41937', marginTop: 2 }}>
+                        <div style={{ fontSize: 11, color: 'var(--text-muted)' }}>Low Confidence Rejections</div>
+                        <div style={{ fontSize: 18, fontWeight: 800, color: 'var(--bad)', marginTop: 2 }}>
                           {profile?.data_quality_impact?.rejected_observations || 0}
                         </div>
                       </div>
@@ -362,19 +362,20 @@ export default function ScoutUserProfileDrawer({ userId, onClose, onRefreshList 
                   ) : (
                     (profile?.devices || []).map((dev, idx) => (
                       <div key={idx} style={{
-                        background: 'var(--card-bg, #161618)', border: '1px solid var(--card-border, #232326)', borderRadius: 12, padding: '18px 20px',
+                        background: 'var(--well)', border: '1px solid var(--card-border)', borderRadius: 14, padding: '18px 20px',
                         display: 'flex', justifyContent: 'space-between', alignItems: 'center'
                       }}>
                         <div>
                           <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 4 }}>
-                            <Laptop size={16} color={dev.is_active ? '#ffffff' : '#e41937'} />
-                            <span style={{ fontSize: 14, fontWeight: 700, color: 'var(--text-primary, #fafafa)' }}>
+                            <Laptop size={16} color={dev.is_active ? 'var(--good)' : 'var(--bad)'} />
+                            <span style={{ fontSize: 14, fontWeight: 700, color: 'var(--text-primary)' }}>
                               {dev.device_name}
                             </span>
                             <span style={{
-                              fontSize: 10, fontWeight: 700, padding: '2px 6px', borderRadius: 4,
-                              background: dev.is_active ? 'rgba(255, 255, 255, 0.08)' : 'rgba(239,68,68,0.15)',
-                              color: dev.is_active ? '#ffffff' : '#e41937'
+                              fontSize: 10, fontWeight: 700, padding: '2px 7px', borderRadius: 999,
+                              background: dev.is_active ? 'var(--brand-bg)' : 'color-mix(in oklab, var(--coral) 16%, transparent)',
+                              color: dev.is_active ? 'var(--good)' : 'var(--bad)',
+                              border: `1px solid ${dev.is_active ? 'var(--brand-border)' : 'color-mix(in oklab, var(--coral) 36%, transparent)'}`
                             }}>
                               {dev.is_active ? 'ACTIVE' : 'REVOKED'}
                             </span>
@@ -383,14 +384,14 @@ export default function ScoutUserProfileDrawer({ userId, onClose, onRefreshList 
                                 SYNC NEEDS ATTENTION
                               </span>
                             )}
-                            <span style={{ fontSize: 11, color: 'var(--text-muted, #71717a)' }}>v{dev.scout_version}</span>
+                            <span style={{ fontSize: 11, color: 'var(--text-muted)' }}>v{dev.scout_version}</span>
                           </div>
 
-                          <div style={{ fontSize: 11, color: 'var(--text-muted, #71717a)', display: 'flex', gap: 14 }}>
-                            <span>Device ID: <strong style={{ color: 'var(--text-secondary, #a1a1aa)' }}>{dev.device_id}</strong></span>
-                            <span>OS: <strong style={{ color: 'var(--text-secondary, #a1a1aa)' }}>{dev.os}</strong></span>
-                            <span>Queue: <strong style={{ color: 'var(--text-secondary, #a1a1aa)' }}>{dev.queue_size} items</strong></span>
-                            <span>Last Seen: <strong style={{ color: 'var(--text-secondary, #a1a1aa)' }}>{dev.last_seen ? dev.last_seen.slice(0, 16).replace('T', ' ') : '—'}</strong></span>
+                          <div style={{ fontSize: 11, color: 'var(--text-muted)', display: 'flex', gap: 14, flexWrap: 'wrap' }}>
+                            <span>Device ID: <strong style={{ color: 'var(--text-secondary)' }}>{dev.device_id}</strong></span>
+                            <span>OS: <strong style={{ color: 'var(--text-secondary)' }}>{dev.os}</strong></span>
+                            <span>Queue: <strong style={{ color: 'var(--text-secondary)' }}>{dev.queue_size} items</strong></span>
+                            <span>Last Seen: <strong style={{ color: 'var(--text-secondary)' }}>{dev.last_seen ? dev.last_seen.slice(0, 16).replace('T', ' ') : '—'}</strong></span>
                             {dev.sync_attention && <span style={{ color: '#f59e0b' }}>{dev.sync_message || 'Some items need sync review'}</span>}
                           </div>
                         </div>
@@ -399,10 +400,7 @@ export default function ScoutUserProfileDrawer({ userId, onClose, onRefreshList 
                           <button
                             onClick={() => handleForceUpdate(dev.device_id)}
                             disabled={actionLoading === dev.device_id}
-                            style={{
-                              padding: '6px 12px', background: 'var(--panel-bg, #232326)', color: 'var(--text-primary, #e4e4e7)',
-                              border: '1px solid var(--card-border, #27272a)', borderRadius: 6, fontSize: 11, fontWeight: 700, cursor: 'pointer'
-                            }}
+                            className="sylva-btn sylva-btn--glass sylva-btn--sm"
                           >
                             Force Update
                           </button>
@@ -410,10 +408,7 @@ export default function ScoutUserProfileDrawer({ userId, onClose, onRefreshList 
                             <button
                               onClick={() => handleRevokeDevice(dev.device_id)}
                               disabled={actionLoading === dev.device_id}
-                              style={{
-                                padding: '6px 12px', background: 'rgba(239,68,68,0.15)', color: '#e41937',
-                                border: '1px solid rgba(239,68,68,0.3)', borderRadius: 6, fontSize: 11, fontWeight: 700, cursor: 'pointer'
-                              }}
+                              className="sylva-btn sylva-btn--danger sylva-btn--sm"
                             >
                               Revoke
                             </button>
@@ -422,8 +417,8 @@ export default function ScoutUserProfileDrawer({ userId, onClose, onRefreshList 
                               onClick={() => handleEnableDevice(dev.device_id)}
                               disabled={actionLoading === dev.device_id}
                               style={{
-                                padding: '6px 12px', background: 'rgba(255, 255, 255, 0.08)', color: '#ffffff',
-                                border: '1px solid rgba(255, 255, 255, 0.08)', borderRadius: 6, fontSize: 11, fontWeight: 700, cursor: 'pointer'
+                                padding: '6px 12px', background: 'var(--brand-bg)', color: 'var(--good)',
+                                border: '1px solid var(--brand-border)', borderRadius: 999, fontSize: 11, fontWeight: 700, cursor: 'pointer'
                               }}
                             >
                               Enable
@@ -439,51 +434,51 @@ export default function ScoutUserProfileDrawer({ userId, onClose, onRefreshList 
               {/* TAB 4: SOURCE ATTRIBUTION */}
               {activeTab === 'sources' && (
                 <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
-                  <div style={{ fontSize: 13, color: 'var(--text-secondary, #a1a1aa)', marginBottom: 6 }}>
+                  <div style={{ fontSize: 13, color: 'var(--text-secondary)', marginBottom: 6 }}>
                     Breakdown of verified discoveries across authorized integration sources:
                   </div>
                   {Object.entries(profile?.source_breakdown || {}).map(([src, count], idx) => {
-                    let srcColor = '#ffffff';
-                    let srcBg = 'rgba(255, 255, 255, 0.08)';
-                    if (src === 'ZoomInfo') { srcColor = '#ffffff'; srcBg = 'rgba(255, 255, 255, 0.08)'; }
-                    else if (src === 'LinkedIn') { srcColor = '#ffffff'; srcBg = 'rgba(255, 255, 255, 0.08)'; }
-                    else if (src === 'Apollo') { srcColor = '#e4e4e7'; srcBg = 'rgba(255, 255, 255, 0.08)'; }
-                    else if (src === 'Microsoft Teams' || src === 'TEAMS' || src === 'teams_uia_background') { srcColor = '#d4d4d8'; srcBg = 'rgba(255, 255, 255, 0.06)'; }
-                    else if (src === 'Google Chat' || src === 'GOOGLE_CHAT') { srcColor = '#ffffff'; srcBg = 'rgba(255, 255, 255, 0.08)'; }
-                    else if (src === 'Slack' || src === 'SLACK') { srcColor = '#e4e4e7'; srcBg = 'rgba(255, 255, 255, 0.08)'; }
-                    else if (src === 'Indeed') { srcColor = '#e4e4e7'; srcBg = 'rgba(255, 255, 255, 0.06)'; }
-                    else if (src === 'SimplyHired' || src === 'SIMPLYHIRED') { srcColor = '#d4d4d8'; srcBg = 'rgba(255, 255, 255, 0.06)'; }
-                    else if (src === 'Jobright AI' || src === 'JOBRIGHT') { srcColor = '#d4d4d8'; srcBg = 'rgba(255, 255, 255, 0.06)'; }
-                    else if (src === 'Glassdoor' || src === 'GLASSDOOR') { srcColor = '#e4e4e7'; srcBg = 'rgba(255, 255, 255, 0.06)'; }
-                    else if (src === 'ZipRecruiter' || src === 'ZIPRECRUITER') { srcColor = '#ffffff'; srcBg = 'rgba(255, 255, 255, 0.08)'; }
-                    else if (src === 'Greenhouse') { srcColor = '#ffffff'; srcBg = 'rgba(255, 255, 255, 0.08)'; }
-                    else if (src === 'Ashby') { srcColor = '#e4e4e7'; srcBg = 'rgba(255, 255, 255, 0.08)'; }
-                    else if (src === 'Workday') { srcColor = '#d4d4d8'; srcBg = 'rgba(255, 255, 255, 0.05)'; }
-                    else if (src === 'Lever') { srcColor = '#d4d4d8'; srcBg = 'rgba(255, 255, 255, 0.06)'; }
-                    else if (src === 'Recruitment Agency' || src === 'RECRUITMENT_AGENCY') { srcColor = '#d4d4d8'; srcBg = 'rgba(255, 255, 255, 0.05)'; }
-                    else if (src === 'GitHub') { srcColor = '#ffffff'; srcBg = 'rgba(255, 255, 255, 0.08)'; }
-                    else if (src === 'WhatsApp' || src === 'WHATSAPP') { srcColor = '#e4e4e7'; srcBg = 'rgba(255, 255, 255, 0.08)'; }
-                    else if (src === 'Telegram' || src === 'TELEGRAM') { srcColor = '#d4d4d8'; srcBg = 'rgba(255, 255, 255, 0.06)'; }
-                    else if (src === 'Gmail' || src === 'GMAIL') { srcColor = '#e41937'; srcBg = 'rgba(239, 68, 68, 0.15)'; }
-                    else if (src === 'Outlook' || src === 'OUTLOOK') { srcColor = '#ffffff'; srcBg = 'rgba(255, 255, 255, 0.08)'; }
-                    else if (src === 'WebHarvest' || src === 'web_harvest' || src === 'WEB_HARVEST') { srcColor = '#ffffff'; srcBg = 'rgba(255, 255, 255, 0.06)'; }
+                    let srcColor = 'var(--text-primary)';
+                    let srcBg = 'var(--well-2)';
+                    if (src === 'ZoomInfo') { srcColor = 'var(--sky)'; srcBg = 'color-mix(in oklab, var(--sky) 16%, transparent)'; }
+                    else if (src === 'LinkedIn') { srcColor = 'var(--sky)'; srcBg = 'color-mix(in oklab, var(--sky) 16%, transparent)'; }
+                    else if (src === 'Apollo') { srcColor = 'var(--warning)'; srcBg = 'color-mix(in oklab, var(--sand) 20%, transparent)'; }
+                    else if (src === 'Microsoft Teams' || src === 'TEAMS' || src === 'teams_uia_background') { srcColor = 'var(--violet)'; srcBg = 'color-mix(in oklab, var(--violet) 18%, transparent)'; }
+                    else if (src === 'Google Chat' || src === 'GOOGLE_CHAT') { srcColor = 'var(--good)'; srcBg = 'var(--brand-bg)'; }
+                    else if (src === 'Slack' || src === 'SLACK') { srcColor = 'var(--violet)'; srcBg = 'color-mix(in oklab, var(--violet) 18%, transparent)'; }
+                    else if (src === 'Indeed') { srcColor = 'var(--sky)'; srcBg = 'color-mix(in oklab, var(--sky) 16%, transparent)'; }
+                    else if (src === 'SimplyHired' || src === 'SIMPLYHIRED') { srcColor = 'var(--violet)'; srcBg = 'color-mix(in oklab, var(--violet) 16%, transparent)'; }
+                    else if (src === 'Jobright AI' || src === 'JOBRIGHT') { srcColor = 'var(--brand)'; srcBg = 'var(--brand-bg)'; }
+                    else if (src === 'Glassdoor' || src === 'GLASSDOOR') { srcColor = 'var(--good)'; srcBg = 'var(--brand-bg)'; }
+                    else if (src === 'ZipRecruiter' || src === 'ZIPRECRUITER') { srcColor = 'var(--good)'; srcBg = 'var(--brand-bg)'; }
+                    else if (src === 'Greenhouse') { srcColor = 'var(--good)'; srcBg = 'var(--brand-bg)'; }
+                    else if (src === 'Ashby') { srcColor = 'var(--violet)'; srcBg = 'color-mix(in oklab, var(--violet) 18%, transparent)'; }
+                    else if (src === 'Workday') { srcColor = 'var(--sky)'; srcBg = 'color-mix(in oklab, var(--sky) 16%, transparent)'; }
+                    else if (src === 'Lever') { srcColor = 'var(--text-secondary)'; srcBg = 'var(--well-2)'; }
+                    else if (src === 'Recruitment Agency' || src === 'RECRUITMENT_AGENCY') { srcColor = 'var(--warning)'; srcBg = 'color-mix(in oklab, var(--sand) 20%, transparent)'; }
+                    else if (src === 'GitHub') { srcColor = 'var(--text-primary)'; srcBg = 'var(--well-2)'; }
+                    else if (src === 'WhatsApp' || src === 'WHATSAPP') { srcColor = 'var(--good)'; srcBg = 'var(--brand-bg)'; }
+                    else if (src === 'Telegram' || src === 'TELEGRAM') { srcColor = 'var(--sky)'; srcBg = 'color-mix(in oklab, var(--sky) 16%, transparent)'; }
+                    else if (src === 'Gmail' || src === 'GMAIL') { srcColor = 'var(--bad)'; srcBg = 'color-mix(in oklab, var(--coral) 18%, transparent)'; }
+                    else if (src === 'Outlook' || src === 'OUTLOOK') { srcColor = 'var(--sky)'; srcBg = 'color-mix(in oklab, var(--sky) 16%, transparent)'; }
+                    else if (src === 'WebHarvest' || src === 'web_harvest' || src === 'WEB_HARVEST') { srcColor = 'var(--good)'; srcBg = 'var(--brand-bg)'; }
                     return (
                       <div key={idx} style={{
-                        padding: '14px 18px', background: 'var(--card-bg, #161618)', border: '1px solid var(--card-border, #232326)', borderRadius: 10,
+                        padding: '14px 18px', background: 'var(--well)', border: '1px solid var(--card-border)', borderRadius: 12,
                         display: 'flex', justifyContent: 'space-between', alignItems: 'center'
                       }}>
                         <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
                           <span style={{
-                            padding: '4px 8px', borderRadius: 6, fontSize: 11, fontWeight: 800,
-                            background: srcBg, color: srcColor
+                            padding: '4px 9px', borderRadius: 999, fontSize: 11, fontWeight: 800,
+                            background: srcBg, color: srcColor, border: '1px solid var(--card-border)'
                           }}>
                             {src}
                           </span>
-                          <span style={{ fontSize: 13, color: 'var(--text-secondary, #a1a1aa)' }}>
+                          <span style={{ fontSize: 13, color: 'var(--text-secondary)' }}>
                             {src === 'ZoomInfo' ? 'B2B Org & Contact Intelligence' : src === 'LinkedIn' ? 'Candidate Profiles & Recruiter' : src === 'Apollo' ? 'Direct Sourcing & Leads' : (src === 'Greenhouse' || src === 'Ashby' || src === 'Workday' || src === 'Lever') ? 'Enterprise ATS Ingestion' : 'Collaboration Stream'}
                           </span>
                         </div>
-                        <span style={{ fontSize: 16, fontWeight: 900, color: '#ffffff' }}>
+                        <span style={{ fontSize: 16, fontWeight: 900, color: 'var(--text-primary)' }}>
                           {count} observations
                         </span>
                       </div>
@@ -500,11 +495,11 @@ export default function ScoutUserProfileDrawer({ userId, onClose, onRefreshList 
                         const total = Object.values(profile.geo_distribution).reduce((a, b) => a + b, 0);
                         const pct = total > 0 ? Math.round((count / total) * 100) : 0;
                         const colors = {
-                          NORTH_AMERICA: '#e4e4e7',
-                          UK: '#d4d4d8',
-                          SOUTH_AMERICA: '#d4d4d8',
-                          OTHER: '#e41937',
-                          UNKNOWN: '#6b7280',
+                          NORTH_AMERICA: 'var(--good)',
+                          UK: 'var(--tone-sky-ink)',
+                          SOUTH_AMERICA: 'var(--violet)',
+                          OTHER: 'var(--bad)',
+                          UNKNOWN: 'var(--text-muted)',
                         };
                         const labels = {
                           NORTH_AMERICA: 'North America',
@@ -516,15 +511,15 @@ export default function ScoutUserProfileDrawer({ userId, onClose, onRefreshList 
                         return (
                           <div key={region} style={{ marginBottom: '8px' }}>
                             <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '4px' }}>
-                              <span style={{ fontSize: '12px', color: colors[region] || '#6b7280' }}>
+                              <span style={{ fontSize: '12px', color: colors[region] || 'var(--text-muted)' }}>
                                 {labels[region] || region}
                               </span>
-                              <span style={{ fontSize: '12px', color: 'var(--text-secondary, #a1a1aa)' }}>
+                              <span style={{ fontSize: '12px', color: 'var(--text-secondary)' }}>
                                 {count} ({pct}%)
                               </span>
                             </div>
-                            <div style={{ height: '4px', borderRadius: '2px', background: 'rgba(255,255,255,0.1)' }}>
-                              <div style={{ height: '100%', borderRadius: '2px', background: colors[region] || '#6b7280', width: `${pct}%`, transition: 'width 0.3s ease' }} />
+                            <div style={{ height: '4px', borderRadius: '2px', background: 'var(--well-2)' }}>
+                              <div style={{ height: '100%', borderRadius: '2px', background: colors[region] || 'var(--text-muted)', width: `${pct}%`, transition: 'width 0.3s ease' }} />
                             </div>
                           </div>
                         );
@@ -542,7 +537,7 @@ export default function ScoutUserProfileDrawer({ userId, onClose, onRefreshList 
                   </div>
                   {(profile?.provenance_trail || []).map((p, idx) => (
                     <div key={idx} style={{
-                      padding: '12px 16px', background: 'var(--card-bg, #161618)', border: '1px solid var(--card-border, #232326)', borderRadius: 8,
+                      padding: '12px 16px', background: 'var(--well)', border: '1px solid var(--card-border)', borderRadius: 8,
                       display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: 12
                     }}>
                       <div>
@@ -554,7 +549,7 @@ export default function ScoutUserProfileDrawer({ userId, onClose, onRefreshList 
                               href={p.canonical_profile_url}
                               target="_blank"
                               rel="noreferrer"
-                              style={{ color: '#ffffff', fontSize: 11, textDecoration: 'none', fontWeight: 600 }}
+                              style={{ color: 'var(--brand)', fontSize: 11, textDecoration: 'none', fontWeight: 600 }}
                             >
                               [Open ↗]
                             </a>
@@ -570,7 +565,7 @@ export default function ScoutUserProfileDrawer({ userId, onClose, onRefreshList 
                                 key={ci}
                                 style={{
                                   fontSize: 10, fontWeight: 700, padding: '1px 6px', borderRadius: 4,
-                                  background: 'rgba(255, 255, 255, 0.08)', color: '#ffffff', border: '1px solid rgba(255, 255, 255, 0.08)'
+                                  background: 'var(--brand-bg)', color: 'var(--good)', border: '1px solid var(--brand-border)'
                                 }}
                               >
                                 ✓ {chk}
@@ -584,7 +579,7 @@ export default function ScoutUserProfileDrawer({ userId, onClose, onRefreshList 
                         <span style={{
                           fontSize: 10, fontWeight: 800, padding: '2px 6px', borderRadius: 4,
                           background: p.decision === 'ENRICHED' ? 'rgba(255, 255, 255, 0.08)' : 'rgba(228, 228, 231,0.15)',
-                          color: p.decision === 'ENRICHED' ? '#ffffff' : 'var(--text-primary, #e4e4e7)'
+                          color: p.decision === 'ENRICHED' ? 'var(--good)' : 'var(--text-primary)'
                         }}>
                           {p.decision}
                         </span>
@@ -600,7 +595,7 @@ export default function ScoutUserProfileDrawer({ userId, onClose, onRefreshList 
               {/* TAB 6: ADMIN CONTROLS */}
               {activeTab === 'actions' && (
                 <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
-                  <div style={{ padding: '16px 20px', background: 'var(--card-bg, #161618)', border: '1px solid var(--card-border, #232326)', borderRadius: 12 }}>
+                  <div style={{ padding: '16px 20px', background: 'var(--well)', border: '1px solid var(--card-border)', borderRadius: 12 }}>
                     <div style={{ fontSize: 14, fontWeight: 700, color: 'var(--text-primary, #fafafa)', marginBottom: 4 }}>
                       Reset User Pairing & Clear Credentials
                     </div>
@@ -611,7 +606,7 @@ export default function ScoutUserProfileDrawer({ userId, onClose, onRefreshList 
                       onClick={handleResetPairing}
                       disabled={actionLoading === 'pairing'}
                       style={{
-                        padding: '8px 16px', background: 'rgba(239,68,68,0.15)', color: '#e41937',
+                        padding: '8px 16px', background: 'color-mix(in oklab, var(--coral) 16%, transparent)', color: 'var(--bad)',
                         border: '1px solid rgba(239,68,68,0.3)', borderRadius: 8, fontSize: 12, fontWeight: 700, cursor: 'pointer'
                       }}
                     >

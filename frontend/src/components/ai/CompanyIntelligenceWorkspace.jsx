@@ -1,17 +1,14 @@
 import React from 'react'
+import { Building2, Flame, Star, Zap, Phone } from 'lucide-react'
 import EvidenceBadge from './EvidenceBadge'
+import { SylvaDialog, SylvaBadge } from '../sylva'
 
 /**
  * Company Intelligence Workspace
- * Comprehensive organizational situational briefing:
- * - Hiring momentum & growth velocity
- * - Technology stack adoption signals
- * - Decision makers & executive moves
- * - Temporal intelligence timeline
  */
 export default function CompanyIntelligenceWorkspace({ company, onClose }) {
   const [priorityLeaders, setPriorityLeaders] = React.useState([])
-  const [loadingLeaders, setLoadingLeaders] = React.useState(false)
+  const [, setLoadingLeaders] = React.useState(false)
 
   React.useEffect(() => {
     const compId = company?.company_id || company?.id
@@ -19,8 +16,8 @@ export default function CompanyIntelligenceWorkspace({ company, onClose }) {
     let active = true
     setLoadingLeaders(true)
     fetch(`/api/campaigns/priority-intelligence/company/${compId}/leaders`)
-      .then(res => res.json())
-      .then(data => {
+      .then((res) => res.json())
+      .then((data) => {
         if (active && data.priority_leaders) {
           setPriorityLeaders(data.priority_leaders)
         }
@@ -29,7 +26,9 @@ export default function CompanyIntelligenceWorkspace({ company, onClose }) {
       .finally(() => {
         if (active) setLoadingLeaders(false)
       })
-    return () => { active = false }
+    return () => {
+      active = false
+    }
   }, [company?.company_id, company?.id])
 
   if (!company) return null
@@ -42,117 +41,73 @@ export default function CompanyIntelligenceWorkspace({ company, onClose }) {
     { name: 'dbt', category: 'Transformation', confidence: 0.92, provenance: 'OBSERVED' },
     { name: 'AWS (EKS & S3)', category: 'Infrastructure', confidence: 0.95, provenance: 'VERIFIED' },
     { name: 'Python & FastAPI', category: 'Backend', confidence: 0.89, provenance: 'OBSERVED' },
-    { name: 'React & Tailwind', category: 'Frontend', confidence: 0.94, provenance: 'OBSERVED' }
+    { name: 'React & Tailwind', category: 'Frontend', confidence: 0.94, provenance: 'OBSERVED' },
   ]
 
   const leadershipSignals = [
     { role: 'VP of Data Engineering', status: 'Hiring Urgently', date: '3 days ago' },
     { role: 'Head of Talent Operations', status: 'Recently Appointed', date: '2 weeks ago' },
-    { role: 'Principal AI Architect', status: 'Active Candidate Sourced', date: 'Yesterday' }
+    { role: 'Principal AI Architect', status: 'Active Candidate Sourced', date: 'Yesterday' },
   ]
 
   return (
-    <div
-      style={{
-        position: 'fixed',
-        top: 0,
-        left: 0,
-        right: 0,
-        bottom: 0,
-        backgroundColor: 'rgba(5, 8, 15, 0.85)',
-        backdropFilter: 'blur(6px)',
-        zIndex: 9999,
-        display: 'flex',
-        alignItems: 'center',
-        justifyContent: 'center',
-        padding: '20px'
-      }}
-      onClick={onClose}
-    >
-      <div
-        style={{
-          width: '100%',
-          maxWidth: '780px',
-          maxHeight: '88vh',
-          overflowY: 'auto',
-          backgroundColor: 'var(--bg-card, #121214)',
-          border: '1px solid var(--border-ai, rgba(161, 161, 170, 0.35))',
-          borderRadius: '12px',
-          padding: '24px',
-          display: 'flex',
-          flexDirection: 'column',
-          gap: '20px',
-          boxShadow: '0 25px 50px -12px rgba(0, 0, 0, 0.8), 0 0 30px rgba(161, 161, 170, 0.15)'
-        }}
-        onClick={(e) => e.stopPropagation()}
-      >
-        {/* Header */}
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', borderBottom: '1px solid var(--border, #232326)', paddingBottom: '14px' }}>
-          <div>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '4px' }}>
-              <span style={{ fontSize: '13px', color: '#e4e4e7' }}>🏢</span>
-              <span style={{ fontSize: '11px', fontWeight: 800, textTransform: 'uppercase', color: '#e4e4e7', letterSpacing: '0.08em' }}>
-                Company Situational Briefing
-              </span>
-              <EvidenceBadge status="VERIFIED" confidence={0.94} size="sm" />
-            </div>
-            <h1 style={{ fontSize: '22px', fontWeight: 900, margin: 0, color: 'var(--text-primary)' }}>
-              {name}
-            </h1>
-            <div style={{ fontSize: '12px', color: 'var(--text-secondary)', marginTop: '2px' }}>
-              Domain: {domain} • Industry: Technology & Enterprise Services
-            </div>
-          </div>
-          <button onClick={onClose} style={{ background: 'transparent', border: 'none', color: 'var(--text-secondary)', fontSize: '20px', cursor: 'pointer' }}>
-            ✕
-          </button>
+    <SylvaDialog
+      isOpen={Boolean(company)}
+      onClose={onClose}
+      maxWidth={780}
+      title={
+        <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
+          <Building2 size={18} style={{ color: 'var(--tone-sky-ink)' }} />
+          <span>{name}</span>
+          <EvidenceBadge status="VERIFIED" confidence={0.94} size="sm" />
         </div>
-
-        {/* Growth Velocity & Hiring Momentum */}
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '12px' }}>
-          <div style={{ background: 'var(--bg-base, #0b0b0c)', border: '1px solid var(--border, #232326)', borderRadius: '8px', padding: '12px' }}>
-            <div style={{ fontSize: '11px', color: 'var(--text-secondary)', fontWeight: 600, textTransform: 'uppercase' }}>
+      }
+      subtitle={`Domain: ${domain} • Industry: Technology & Enterprise Services`}
+    >
+      <div style={{ display: 'flex', flexDirection: 'column', gap: 18 }}>
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: 12 }}>
+          <div style={{ background: 'var(--bg-elevated)', border: '1px solid var(--card-border)', borderRadius: 'var(--radius-sm)', padding: 12 }}>
+            <div style={{ fontSize: 11, color: 'var(--text-muted)', fontWeight: 600, textTransform: 'uppercase' }}>
               Hiring Momentum
             </div>
-            <div style={{ fontSize: '22px', fontWeight: 900, color: '#ffffff', marginTop: '2px' }}>
-              🔥 Accelerating
+            <div style={{ fontSize: 19, fontWeight: 700, color: 'var(--tone-lime-ink)', marginTop: 4, display: 'flex', alignItems: 'center', gap: 6 }}>
+              <Flame size={17} /> Accelerating
             </div>
-            <div style={{ fontSize: '10px', color: 'var(--text-secondary)', marginTop: '2px' }}>
+            <div style={{ fontSize: 11, color: 'var(--text-muted)', marginTop: 2 }}>
               +24 engineering positions posted this month
             </div>
           </div>
 
-          <div style={{ background: 'var(--bg-base, #0b0b0c)', border: '1px solid var(--border, #232326)', borderRadius: '8px', padding: '12px' }}>
-            <div style={{ fontSize: '11px', color: 'var(--text-secondary)', fontWeight: 600, textTransform: 'uppercase' }}>
+          <div style={{ background: 'var(--bg-elevated)', border: '1px solid var(--card-border)', borderRadius: 'var(--radius-sm)', padding: 12 }}>
+            <div style={{ fontSize: 11, color: 'var(--text-muted)', fontWeight: 600, textTransform: 'uppercase' }}>
               Estimated Team Size
             </div>
-            <div style={{ fontSize: '22px', fontWeight: 900, color: '#e4e4e7', marginTop: '2px' }}>
+            <div style={{ fontSize: 19, fontWeight: 700, color: 'var(--text-primary)', marginTop: 4 }}>
               450 – 1,200
             </div>
-            <div style={{ fontSize: '10px', color: 'var(--text-secondary)', marginTop: '2px' }}>
+            <div style={{ fontSize: 11, color: 'var(--text-muted)', marginTop: 2 }}>
               Calibrated from LinkedIn & Scout nodes
             </div>
           </div>
 
-          <div style={{ background: 'var(--bg-base, #0b0b0c)', border: '1px solid var(--border, #232326)', borderRadius: '8px', padding: '12px' }}>
-            <div style={{ fontSize: '11px', color: 'var(--text-secondary)', fontWeight: 600, textTransform: 'uppercase' }}>
+          <div style={{ background: 'var(--bg-elevated)', border: '1px solid var(--card-border)', borderRadius: 'var(--radius-sm)', padding: 12 }}>
+            <div style={{ fontSize: 11, color: 'var(--text-muted)', fontWeight: 600, textTransform: 'uppercase' }}>
               Scout Intelligence
             </div>
-            <div style={{ fontSize: '22px', fontWeight: 900, color: '#a1a1aa', marginTop: '2px' }}>
+            <div style={{ fontSize: 19, fontWeight: 700, color: 'var(--tone-sky-ink)', marginTop: 4 }}>
               18 Profiles
             </div>
-            <div style={{ fontSize: '10px', color: 'var(--text-secondary)', marginTop: '2px' }}>
+            <div style={{ fontSize: 11, color: 'var(--text-muted)', marginTop: 2 }}>
               Captured in TalentOps Master DB
             </div>
           </div>
         </div>
 
-        {/* Technology Stack Footprint */}
         <div>
-          <div style={{ fontSize: '12px', fontWeight: 800, textTransform: 'uppercase', color: 'var(--text-secondary)', marginBottom: '10px' }}>
-            Technology Stack Signals & Infrastructure:
+          <div style={{ fontSize: 11.5, fontWeight: 700, textTransform: 'uppercase', color: 'var(--text-muted)', marginBottom: 10 }}>
+            Technology Stack Signals & Infrastructure
           </div>
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(200px, 1fr))', gap: '8px' }}>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(210px, 1fr))', gap: 8 }}>
             {techStack.map((tech) => (
               <div
                 key={tech.name}
@@ -160,15 +115,15 @@ export default function CompanyIntelligenceWorkspace({ company, onClose }) {
                   display: 'flex',
                   justifyContent: 'space-between',
                   alignItems: 'center',
-                  backgroundColor: 'var(--bg-base, #0b0b0c)',
-                  border: '1px solid var(--border, #232326)',
-                  borderRadius: '6px',
-                  padding: '8px 12px'
+                  background: 'var(--bg-elevated)',
+                  border: '1px solid var(--card-border)',
+                  borderRadius: 'var(--radius-sm)',
+                  padding: '8px 12px',
                 }}
               >
                 <div>
-                  <div style={{ fontSize: '12px', fontWeight: 700, color: 'var(--text-primary)' }}>{tech.name}</div>
-                  <div style={{ fontSize: '10px', color: 'var(--text-secondary)' }}>{tech.category}</div>
+                  <div style={{ fontSize: 12.5, fontWeight: 700, color: 'var(--text-primary)' }}>{tech.name}</div>
+                  <div style={{ fontSize: 10.5, color: 'var(--text-muted)' }}>{tech.category}</div>
                 </div>
                 <EvidenceBadge status={tech.provenance} confidence={tech.confidence} size="sm" />
               </div>
@@ -176,37 +131,40 @@ export default function CompanyIntelligenceWorkspace({ company, onClose }) {
           </div>
         </div>
 
-        {/* Campaign Priority Decision Makers & Company Leaders */}
         {priorityLeaders.length > 0 && (
           <div>
-            <div style={{ fontSize: '12px', fontWeight: 800, textTransform: 'uppercase', color: '#eab308', marginBottom: '10px', display: 'flex', alignItems: 'center', gap: '6px' }}>
-              <span>⭐</span> Verified Key Priority Decision Makers & Campaign Contacts ({priorityLeaders.length}):
+            <div style={{ fontSize: 11.5, fontWeight: 700, textTransform: 'uppercase', color: 'var(--tone-sand-ink)', marginBottom: 10, display: 'flex', alignItems: 'center', gap: 6 }}>
+              <Star size={13} /> Verified Key Priority Decision Makers ({priorityLeaders.length})
             </div>
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(260px, 1fr))', gap: '10px' }}>
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(250px, 1fr))', gap: 10 }}>
               {priorityLeaders.map((ldr, i) => (
                 <div
                   key={i}
                   style={{
-                    backgroundColor: 'rgba(234, 179, 8, 0.05)',
-                    border: '1px solid rgba(234, 179, 8, 0.25)',
-                    borderRadius: '8px',
-                    padding: '12px',
+                    background: 'var(--tone-sand-bg)',
+                    border: '1px solid color-mix(in srgb, var(--sand) 38%, transparent)',
+                    borderRadius: 'var(--radius-sm)',
+                    padding: 12,
                     display: 'flex',
                     flexDirection: 'column',
-                    gap: '6px'
+                    gap: 6,
                   }}
                 >
-                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                    <div style={{ fontWeight: 700, fontSize: '13px', color: 'var(--text-primary)' }}>{ldr.name}</div>
-                    <span style={{ fontSize: '10px', fontWeight: 800, padding: '2px 6px', borderRadius: '4px', background: 'rgba(234, 179, 8, 0.2)', color: '#eab308' }}>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
+                    <div style={{ fontWeight: 700, fontSize: 13, color: 'var(--text-primary)' }}>{ldr.name}</div>
+                    <SylvaBadge tone="sand">
                       {ldr.priority_tier === 'TOP_DECISION_MAKER' ? 'TOP DECISION MAKER' : 'LEADER'}
-                    </span>
+                    </SylvaBadge>
                   </div>
-                  <div style={{ fontSize: '11px', color: 'var(--text-secondary)' }}>{ldr.title || 'Talent Acquisition Leader'}</div>
-                  <div style={{ fontSize: '11px', color: '#38bdf8', fontFamily: 'monospace' }}>{ldr.email}</div>
-                  <div style={{ fontSize: '10px', color: 'var(--text-muted)', marginTop: '2px', display: 'flex', justifyContent: 'space-between' }}>
+                  <div style={{ fontSize: 11.5, color: 'var(--text-secondary)' }}>{ldr.title || 'Talent Acquisition Leader'}</div>
+                  <div style={{ fontSize: 11.5, color: 'var(--tone-sky-ink)', fontFamily: 'monospace' }}>{ldr.email}</div>
+                  <div style={{ fontSize: 10.5, color: 'var(--text-muted)', marginTop: 2, display: 'flex', justifyContent: 'space-between' }}>
                     <span>Outreach: {ldr.campaign_sent_count || 1} emails</span>
-                    {ldr.has_phone && <span>📞 Phone Verified</span>}
+                    {ldr.has_phone && (
+                      <span style={{ display: 'inline-flex', alignItems: 'center', gap: 3 }}>
+                        <Phone size={11} /> Phone Verified
+                      </span>
+                    )}
                   </div>
                 </div>
               ))}
@@ -214,12 +172,11 @@ export default function CompanyIntelligenceWorkspace({ company, onClose }) {
           </div>
         )}
 
-        {/* Leadership & Executive Moves */}
         <div>
-          <div style={{ fontSize: '12px', fontWeight: 800, textTransform: 'uppercase', color: 'var(--text-secondary)', marginBottom: '10px' }}>
-            Key Sourcing Signals & Leadership Activity:
+          <div style={{ fontSize: 11.5, fontWeight: 700, textTransform: 'uppercase', color: 'var(--text-muted)', marginBottom: 10 }}>
+            Key Sourcing Signals & Leadership Activity
           </div>
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
             {leadershipSignals.map((sig, i) => (
               <div
                 key={i}
@@ -227,26 +184,28 @@ export default function CompanyIntelligenceWorkspace({ company, onClose }) {
                   display: 'flex',
                   justifyContent: 'space-between',
                   alignItems: 'center',
-                  backgroundColor: 'var(--bg-base, #0b0b0c)',
-                  border: '1px solid var(--border, #232326)',
-                  borderRadius: '6px',
+                  flexWrap: 'wrap',
+                  gap: 8,
+                  background: 'var(--bg-elevated)',
+                  border: '1px solid var(--card-border)',
+                  borderRadius: 'var(--radius-sm)',
                   padding: '10px 14px',
-                  fontSize: '12px'
+                  fontSize: 12.5,
                 }}
               >
-                <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                  <span style={{ color: '#e4e4e7' }}>⚡</span>
+                <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                  <Zap size={13} style={{ color: 'var(--tone-lime-ink)' }} />
                   <span style={{ fontWeight: 700, color: 'var(--text-primary)' }}>{sig.role}</span>
                 </div>
-                <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-                  <span style={{ color: '#ffffff', fontWeight: 600 }}>{sig.status}</span>
-                  <span style={{ color: 'var(--text-secondary)', fontSize: '11px' }}>{sig.date}</span>
+                <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+                  <SylvaBadge tone="lime">{sig.status}</SylvaBadge>
+                  <span style={{ color: 'var(--text-muted)', fontSize: 11.5 }}>{sig.date}</span>
                 </div>
               </div>
             ))}
           </div>
         </div>
       </div>
-    </div>
+    </SylvaDialog>
   )
 }

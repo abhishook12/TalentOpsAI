@@ -1,0 +1,1574 @@
+/**
+ * TalentOpsAI — Sylva Shell, Atmospheric Depth, Glass Surfaces, Tables & Responsive Primitives
+ */
+
+/* ============================================================================
+   1. PRE-BLURRED ATMOSPHERIC BACKDROP (Zero heavy per-card blur cost)
+   ============================================================================ */
+.sylva-backdrop {
+  position: fixed;
+  inset: -4%;
+  width: 108%;
+  height: 108%;
+  z-index: 0;
+  pointer-events: none;
+  overflow: hidden;
+  background-color: var(--bg);
+  transition: background-color 0.35s var(--ease);
+}
+
+.sylva-backdrop__mesh {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  background:
+    radial-gradient(62% 54% at 14% 16%, rgba(164, 204, 86, 0.24) 0%, transparent 65%),
+    radial-gradient(55% 50% at 86% 20%, rgba(92, 152, 198, 0.20) 0%, transparent 65%),
+    radial-gradient(60% 56% at 62% 84%, rgba(130, 158, 120, 0.22) 0%, transparent 70%),
+    radial-gradient(45% 42% at 22% 78%, rgba(212, 174, 122, 0.14) 0%, transparent 68%);
+  filter: blur(44px);
+  transform: translateZ(0);
+}
+
+html[data-theme='light'] .sylva-backdrop__mesh {
+  background:
+    radial-gradient(60% 54% at 14% 14%, rgba(164, 208, 92, 0.34) 0%, transparent 65%),
+    radial-gradient(56% 50% at 88% 18%, rgba(110, 174, 232, 0.28) 0%, transparent 65%),
+    radial-gradient(64% 58% at 60% 86%, rgba(146, 174, 134, 0.30) 0%, transparent 72%),
+    radial-gradient(48% 45% at 20% 80%, rgba(232, 188, 126, 0.24) 0%, transparent 68%);
+}
+
+.sylva-backdrop::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: var(--wash);
+  transition: background 0.35s var(--ease);
+}
+
+/* ============================================================================
+   2. APPLICATION SHELL & LAYOUT ARCHITECTURE
+   ============================================================================ */
+.sylva-app {
+  position: relative;
+  z-index: 1;
+  min-height: 100dvh;
+  display: flex;
+  color: var(--text);
+  --left-space: var(--left-open);
+}
+
+.sylva-app[data-sidebar='collapsed'] {
+  --left-space: var(--left-shut);
+}
+
+/* Main scrolling stage offsets smoothly away from floating sidebar / dock */
+.sylva-main {
+  flex: 1;
+  min-width: 0;
+  min-height: 100dvh;
+  padding-left: var(--left-space);
+  display: flex;
+  flex-direction: column;
+  transition: padding-left 0.38s var(--ease);
+}
+
+.sylva-content {
+  flex: 1 0 auto;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.sylva-page-body {
+  flex: 1;
+  min-width: 0;
+  padding: 6px 28px 86px 12px;
+  display: flex;
+  flex-direction: column;
+}
+
+/* ============================================================================
+   3. FLOATING TRANSLUCENT SIDEBAR (EXPANDED)
+   ============================================================================ */
+.sylva-side {
+  position: fixed;
+  top: var(--gut);
+  left: var(--gut);
+  bottom: var(--gut);
+  width: var(--side-w);
+  z-index: 40;
+  display: flex;
+  flex-direction: column;
+  border-radius: var(--r-side);
+  background: var(--side);
+  border: 1px solid var(--rim);
+  box-shadow: var(--shadow);
+  backdrop-filter: blur(22px) saturate(145%);
+  -webkit-backdrop-filter: blur(22px) saturate(145%);
+  overflow: hidden;
+  transition:
+    transform 0.36s var(--ease),
+    opacity 0.28s var(--ease);
+}
+
+.sylva-side__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 18px 16px 12px 18px;
+  flex-shrink: 0;
+}
+
+.sylva-brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  text-decoration: none;
+  color: var(--text);
+}
+
+.sylva-brand__tile {
+  width: 34px;
+  height: 34px;
+  border-radius: 11px;
+  background: var(--accent);
+  color: var(--on-accent);
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.55), 0 6px 14px -6px rgba(196, 239, 79, 0.55);
+  overflow: hidden;
+}
+
+.sylva-brand__word {
+  font-family: var(--font-display);
+  font-size: 18px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  line-height: 1.05;
+  color: var(--text);
+}
+
+.sylva-brand__tag {
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--faint);
+  letter-spacing: 0.02em;
+}
+
+.sylva-side__toggle {
+  width: 34px;
+  height: 34px;
+  border-radius: var(--r-pill);
+  border: 1px solid var(--line);
+  background: var(--glass-2);
+  color: var(--muted);
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: background 0.18s var(--ease), color 0.18s var(--ease), transform 0.18s var(--ease);
+}
+
+.sylva-side__toggle:hover {
+  background: var(--glass-3);
+  color: var(--text);
+}
+
+/* Workspace switcher block inside expanded sidebar */
+.sylva-spaces {
+  padding: 2px 12px 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  flex-shrink: 0;
+}
+
+.sylva-eyebrow {
+  padding: 6px 10px 4px;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--faint);
+}
+
+.sylva-space-btn {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 8px;
+  border-radius: 15px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--text);
+  cursor: pointer;
+  text-align: left;
+  transition: background 0.18s var(--ease), border-color 0.18s var(--ease);
+}
+
+.sylva-space-btn:hover {
+  background: var(--well);
+}
+
+.sylva-space-btn.is-active {
+  background: var(--glass-3);
+  border-color: var(--rim);
+  box-shadow: inset 0 1px 0 var(--rim), 0 8px 18px -12px rgba(0, 0, 0, 0.35);
+}
+
+.sylva-space-tile {
+  width: 36px;
+  height: 36px;
+  border-radius: 11px;
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  color: #13171a;
+  font-weight: 700;
+}
+
+.sylva-space-tile--sky { background: var(--sky); }
+.sylva-space-tile--lime { background: var(--accent); }
+.sylva-space-tile--coral { background: var(--coral); }
+
+.sylva-space-meta {
+  min-width: 0;
+  flex: 1;
+}
+
+.sylva-space-name {
+  font-size: 13.5px;
+  font-weight: 650;
+  color: var(--text);
+  line-height: 1.2;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.sylva-space-sub {
+  font-size: 11.5px;
+  color: var(--faint);
+  line-height: 1.25;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* Scrollable nav list */
+.sylva-side__nav {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  overflow-x: hidden;
+  padding: 4px 12px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  scrollbar-width: thin;
+}
+
+.sylva-nav-group {
+  margin-top: 12px;
+  padding: 6px 10px 4px;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--faint);
+}
+
+.sylva-nav-group:first-child {
+  margin-top: 2px;
+}
+
+.sylva-nav-item {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  min-height: 40px;
+  padding: 7px 12px;
+  border-radius: 15px;
+  color: var(--muted);
+  font-size: 13.5px;
+  font-weight: 500;
+  text-decoration: none;
+  border: 1px solid transparent;
+  transition:
+    background 0.18s var(--ease),
+    color 0.18s var(--ease),
+    border-color 0.18s var(--ease),
+    transform 0.16s var(--ease);
+}
+
+.sylva-nav-item:hover {
+  background: var(--well);
+  color: var(--text);
+}
+
+.sylva-nav-item.is-active {
+  background: var(--glass-3);
+  border-color: var(--rim);
+  color: var(--text);
+  font-weight: 600;
+  box-shadow: inset 0 1px 0 var(--rim), 0 8px 18px -12px rgba(0, 0, 0, 0.25);
+}
+
+.sylva-nav-item__icon {
+  flex-shrink: 0;
+  color: var(--muted);
+  transition: color 0.18s var(--ease);
+}
+
+.sylva-nav-item.is-active .sylva-nav-item__icon {
+  color: var(--brand);
+}
+
+.sylva-nav-item__label {
+  flex: 1;
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.sylva-nav-item__dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 999px;
+  background: var(--accent);
+  box-shadow: 0 0 8px rgba(196, 239, 79, 0.6);
+  flex-shrink: 0;
+}
+
+.sylva-nav-item__badge {
+  font-size: 11px;
+  font-weight: 700;
+  padding: 2px 7px;
+  border-radius: 999px;
+  line-height: 1.25;
+  flex-shrink: 0;
+  font-variant-numeric: tabular-nums;
+}
+
+.sylva-nav-item__badge--neutral {
+  background: var(--well);
+  color: var(--muted);
+}
+
+.sylva-nav-item__badge--accent {
+  background: var(--brand-bg);
+  color: var(--brand);
+  border: 1px solid var(--brand-border);
+}
+
+.sylva-nav-item__badge--coral {
+  background: color-mix(in oklab, var(--coral) 20%, transparent);
+  color: var(--coral);
+  border: 1px solid color-mix(in oklab, var(--coral) 38%, transparent);
+}
+
+/* Sidebar Footer */
+.sylva-side__foot {
+  flex-shrink: 0;
+  padding: 10px 12px 14px;
+  border-top: 1px solid var(--line);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.sylva-theme-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 6px 12px;
+  border-radius: 14px;
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 500;
+  cursor: pointer;
+  background: transparent;
+  border: none;
+  width: 100%;
+  transition: background 0.16s var(--ease), color 0.16s var(--ease);
+}
+
+.sylva-theme-row:hover {
+  background: var(--well);
+  color: var(--text);
+}
+
+/* Pill Switch (38x22) */
+.sylva-switch {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  width: 38px;
+  height: 22px;
+  padding: 2px;
+  border-radius: var(--r-pill);
+  background: var(--well-2);
+  border: 1px solid var(--line);
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: background 0.25s var(--ease), border-color 0.25s var(--ease);
+}
+
+.sylva-switch[aria-checked='true'] {
+  background: var(--accent);
+  border-color: transparent;
+}
+
+.sylva-switch__thumb {
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: var(--float);
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.28);
+  transition: transform 0.35s var(--spring), background 0.2s var(--ease);
+}
+
+.sylva-switch[aria-checked='true'] .sylva-switch__thumb {
+  transform: translateX(16px);
+  background: var(--on-accent);
+}
+
+.sylva-profile-card {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 10px;
+  border-radius: 16px;
+  background: var(--glass-2);
+  border: 1px solid var(--line);
+  text-decoration: none;
+  color: var(--text);
+  transition: background 0.18s var(--ease), border-color 0.18s var(--ease);
+}
+
+.sylva-profile-card:hover {
+  background: var(--glass-3);
+  border-color: var(--rim);
+}
+
+.sylva-avatar {
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  background: var(--well-2);
+  border: 1px solid var(--line-2);
+  display: grid;
+  place-items: center;
+  font-weight: 700;
+  font-size: 13px;
+  color: var(--text);
+  object-fit: cover;
+  flex-shrink: 0;
+}
+
+/* ============================================================================
+   4. COLLAPSED VERTICAL CAPSULE DOCK
+   ============================================================================ */
+.sylva-dock {
+  position: fixed;
+  top: 50%;
+  left: var(--gut);
+  transform: translateY(-50%);
+  width: var(--dock-w);
+  max-height: calc(100dvh - 32px);
+  z-index: 40;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 9px 0;
+  border-radius: var(--r-pill);
+  background: var(--dock);
+  border: 1px solid var(--rim);
+  box-shadow: var(--shadow);
+  backdrop-filter: blur(22px) saturate(145%);
+  -webkit-backdrop-filter: blur(22px) saturate(145%);
+}
+
+.sylva-dock__scroll {
+  width: 100%;
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  overflow-x: visible;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 0;
+  scrollbar-width: none;
+}
+
+.sylva-dock__scroll::-webkit-scrollbar {
+  display: none;
+}
+
+.sylva-dock__sep {
+  width: 26px;
+  height: 1px;
+  background: var(--line);
+  margin: 4px 0;
+  flex-shrink: 0;
+}
+
+.sylva-dock__btn {
+  position: relative;
+  width: 46px;
+  height: 46px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  color: var(--muted);
+  background: transparent;
+  border: 1px solid transparent;
+  cursor: pointer;
+  text-decoration: none;
+  flex-shrink: 0;
+  transition: background 0.18s var(--ease), color 0.18s var(--ease), border-color 0.18s var(--ease), transform 0.16s var(--ease);
+}
+
+.sylva-dock__btn:hover,
+.sylva-dock__btn:focus-visible {
+  background: var(--glass-2);
+  color: var(--text);
+  transform: scale(1.04);
+}
+
+.sylva-dock__btn.is-active {
+  background: var(--glass-3);
+  border-color: var(--rim);
+  color: var(--brand);
+  box-shadow: inset 0 1px 0 var(--rim), 0 6px 14px -8px rgba(0, 0, 0, 0.35);
+}
+
+.sylva-dock__dot {
+  position: absolute;
+  top: 9px;
+  right: 9px;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--coral);
+  box-shadow: 0 0 0 2px var(--solid);
+}
+
+.sylva-dock__tip {
+  position: fixed;
+  left: calc(var(--gut) + var(--dock-w) + 12px);
+  padding: 7px 12px;
+  border-radius: 12px;
+  background: var(--float);
+  border: 1px solid var(--line-2);
+  box-shadow: var(--shadow-pop);
+  color: var(--text);
+  font-size: 12.5px;
+  font-weight: 600;
+  white-space: nowrap;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  pointer-events: none;
+  z-index: 90;
+  animation: sylvaTipIn 0.14s var(--ease) both;
+}
+
+@keyframes sylvaTipIn {
+  from { opacity: 0; transform: translateX(-6px); }
+  to { opacity: 1; transform: translateX(0); }
+}
+
+.sylva-kbd {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 20px;
+  height: 20px;
+  padding: 0 5px;
+  border-radius: 6px;
+  background: var(--well);
+  border: 1px solid var(--line);
+  font-family: var(--mono);
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--muted);
+}
+
+/* ============================================================================
+   5. LIGHTWEIGHT TOP HEADER (TOPBAR)
+   ============================================================================ */
+.sylva-topbar {
+  position: sticky;
+  top: 0;
+  z-index: 30;
+  min-height: var(--topbar-h);
+  padding: 14px 28px 10px 12px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  background: transparent;
+}
+
+.sylva-topbar__left {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+}
+
+.sylva-mobile-menu {
+  display: none;
+  width: 42px;
+  height: 42px;
+  border-radius: 50%;
+  background: var(--glass-2);
+  border: 1px solid var(--rim);
+  box-shadow: var(--shadow);
+  color: var(--text);
+  place-items: center;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+
+.sylva-stack-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  height: 42px;
+  padding: 0 12px 0 8px;
+  border-radius: var(--r-pill);
+  background: var(--glass);
+  border: 1px solid var(--rim);
+  box-shadow: var(--shadow);
+  cursor: pointer;
+  color: var(--text);
+  flex-shrink: 0;
+  transition: background 0.18s var(--ease);
+}
+
+.sylva-stack-pill:hover {
+  background: var(--glass-2);
+}
+
+.sylva-stack-tiles {
+  display: inline-flex;
+  align-items: center;
+}
+
+.sylva-stack-tiles > span {
+  width: 24px;
+  height: 24px;
+  border-radius: 8px;
+  display: grid;
+  place-items: center;
+  color: #13171a;
+  border: 2px solid var(--solid);
+  margin-left: -7px;
+}
+
+.sylva-stack-tiles > span:first-child {
+  margin-left: 0;
+}
+
+.sylva-crumb {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13.5px;
+  font-weight: 500;
+  color: var(--on-photo-muted);
+  min-width: 0;
+}
+
+.sylva-crumb__space {
+  color: var(--faint);
+  white-space: nowrap;
+}
+
+.sylva-crumb__sep {
+  color: var(--faint);
+  opacity: 0.6;
+}
+
+.sylva-crumb__page {
+  color: var(--on-photo);
+  font-weight: 600;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.sylva-topbar__right {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+.sylva-search-trigger {
+  height: 42px;
+  width: 256px;
+  padding: 0 10px 0 14px;
+  border-radius: var(--r-pill);
+  background: var(--glass);
+  border: 1px solid var(--rim);
+  box-shadow: var(--shadow);
+  color: var(--muted);
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  font-size: 13px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: background 0.18s var(--ease), border-color 0.18s var(--ease), color 0.18s var(--ease), width 0.25s var(--ease);
+}
+
+.sylva-search-trigger:hover {
+  background: var(--glass-2);
+  color: var(--text);
+}
+
+.sylva-search-trigger__text {
+  flex: 1;
+  text-align: left;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.sylva-pill-btn {
+  height: 42px;
+  padding: 0 14px;
+  border-radius: var(--r-pill);
+  background: var(--glass);
+  border: 1px solid var(--rim);
+  box-shadow: var(--shadow);
+  color: var(--text);
+  font-size: 13px;
+  font-weight: 600;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background 0.18s var(--ease), transform 0.16s var(--ease);
+}
+
+.sylva-pill-btn:hover {
+  background: var(--glass-2);
+}
+
+.sylva-pill-btn--accent {
+  background: var(--accent);
+  color: var(--on-accent);
+  border-color: transparent;
+}
+
+.sylva-pill-btn--accent:hover {
+  background: var(--accent-hover);
+}
+
+.sylva-circle-btn {
+  position: relative;
+  width: 42px;
+  height: 42px;
+  border-radius: 50%;
+  background: var(--glass);
+  border: 1px solid var(--rim);
+  box-shadow: var(--shadow);
+  color: var(--muted);
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: background 0.18s var(--ease), color 0.18s var(--ease), transform 0.16s var(--ease);
+}
+
+.sylva-circle-btn:hover {
+  background: var(--glass-2);
+  color: var(--text);
+}
+
+.sylva-circle-btn.is-active {
+  background: var(--glass-3);
+  color: var(--brand);
+}
+
+/* ============================================================================
+   6. PAGE HEADER & HIGHLIGHT UNDERLINE
+   ============================================================================ */
+.sylva-phead {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 16px;
+  margin-bottom: 20px;
+}
+
+.sylva-phead__title {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: clamp(26px, 2.4vw, 36px);
+  font-weight: 600;
+  line-height: 1.08;
+  letter-spacing: -0.025em;
+  color: var(--on-photo);
+}
+
+.sylva-phead__mark-wrap {
+  position: relative;
+  display: inline-block;
+  z-index: 1;
+}
+
+.sylva-phead__mark {
+  position: absolute;
+  left: -2px;
+  right: -2px;
+  bottom: var(--mark-bottom);
+  height: var(--mark-h);
+  border-radius: 999px;
+  background: var(--mark-lime);
+  z-index: -1;
+  transform-origin: left center;
+}
+
+.sylva-phead__mark--sky { background: var(--mark-sky); }
+.sylva-phead__mark--amber { background: var(--mark-amber); }
+.sylva-phead__mark--teal { background: var(--mark-teal); }
+
+.sylva-phead__sub {
+  margin: 6px 0 0;
+  font-size: 13.5px;
+  color: var(--on-photo-muted);
+  line-height: 1.45;
+}
+
+.sylva-phead__actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+/* ============================================================================
+   7. SYLVA CARDS, METRIC TILES & GLASS CONTAINERS
+   ============================================================================ */
+.sylva-card {
+  background: var(--glass);
+  border: 1px solid var(--rim);
+  border-radius: var(--r-card);
+  box-shadow: var(--shadow);
+  padding: 20px;
+  transition: border-color 0.2s var(--ease), background 0.2s var(--ease);
+}
+
+.sylva-card--solid {
+  background: var(--solid);
+  border-color: var(--line);
+}
+
+.sylva-card__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 14px;
+}
+
+.sylva-card__title {
+  margin: 0;
+  font-size: var(--fs-lg);
+  font-weight: 600;
+  letter-spacing: -0.005em;
+  color: var(--text);
+}
+
+.sylva-metric {
+  position: relative;
+  background: var(--glass);
+  border: 1px solid var(--rim);
+  border-radius: var(--r-card);
+  box-shadow: var(--shadow);
+  padding: 18px 20px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 10px;
+  min-width: 0;
+  transition: transform 0.2s var(--ease), border-color 0.2s var(--ease);
+}
+
+.sylva-metric:hover {
+  transform: translateY(-2px);
+  border-color: var(--line-2);
+}
+
+.sylva-metric--sky {
+  background: color-mix(in oklab, var(--sky) var(--tint), var(--glass));
+}
+
+.sylva-metric--lime {
+  background: color-mix(in oklab, var(--lime) var(--tint), var(--glass));
+}
+
+.sylva-metric--coral {
+  background: color-mix(in oklab, var(--coral) var(--tint), var(--glass));
+}
+
+.sylva-metric--sand {
+  background: color-mix(in oklab, var(--sand) var(--tint), var(--glass));
+}
+
+.sylva-metric__label {
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--muted);
+}
+
+.sylva-metric__val {
+  font-family: var(--font-display);
+  font-size: clamp(24px, 2.2vw, 32px);
+  font-weight: 700;
+  letter-spacing: -0.025em;
+  line-height: 1.05;
+  color: var(--text);
+  font-variant-numeric: tabular-nums;
+}
+
+.sylva-meter {
+  width: 100%;
+  height: 7px;
+  border-radius: var(--r-pill);
+  background: var(--well);
+  overflow: hidden;
+}
+
+.sylva-meter__fill {
+  height: 100%;
+  border-radius: inherit;
+  background: var(--brand);
+  transform-origin: left center;
+  transition: width 0.45s var(--ease);
+}
+
+/* ============================================================================
+   8. SEGMENTED TABS & SEGMENTED CONTROLS (Sliding Pill Aesthetic)
+   ============================================================================ */
+.sylva-tabs,
+.sylva-seg {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 2px;
+  padding: 4px;
+  border-radius: var(--r-pill);
+  background: var(--glass);
+  border: 1px solid var(--rim);
+  box-shadow: var(--shadow);
+}
+
+.sylva-tabs__btn,
+.sylva-seg__btn {
+  position: relative;
+  z-index: 1;
+  height: 34px;
+  padding: 0 14px;
+  border-radius: var(--r-pill);
+  border: none;
+  background: transparent;
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  white-space: nowrap;
+  transition: color 0.2s var(--ease), background 0.2s var(--ease);
+}
+
+.sylva-tabs__btn:hover,
+.sylva-seg__btn:hover {
+  color: var(--text);
+}
+
+.sylva-tabs__btn.is-active {
+  color: var(--text);
+  background: var(--glass-3);
+  box-shadow: inset 0 1px 0 var(--rim), 0 4px 12px -4px rgba(0, 0, 0, 0.22);
+}
+
+.sylva-seg__btn.is-active {
+  color: var(--bg);
+  background: var(--text);
+}
+
+/* ============================================================================
+   9. BUTTONS, BADGES & INPUTS
+   ============================================================================ */
+.sylva-btn {
+  height: 38px;
+  padding: 0 16px;
+  border-radius: var(--r-pill);
+  border: 1px solid transparent;
+  font-size: 13.5px;
+  font-weight: 600;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background 0.18s var(--ease), color 0.18s var(--ease), border-color 0.18s var(--ease), transform 0.14s var(--ease);
+}
+
+.sylva-btn--sm {
+  height: 32px;
+  padding: 0 12px;
+  font-size: 12.5px;
+}
+
+.sylva-btn--primary {
+  background: var(--accent);
+  color: var(--on-accent);
+  box-shadow: 0 4px 16px -6px rgba(196, 239, 79, 0.45);
+}
+
+.sylva-btn--primary:hover:not(:disabled) {
+  background: var(--accent-hover);
+  transform: translateY(-1px);
+}
+
+.sylva-btn--glass {
+  background: var(--glass-2);
+  color: var(--text);
+  border-color: var(--rim);
+}
+
+.sylva-btn--glass:hover:not(:disabled) {
+  background: var(--glass-3);
+}
+
+.sylva-btn--ghost {
+  background: transparent;
+  color: var(--muted);
+  border-color: var(--line);
+}
+
+.sylva-btn--ghost:hover:not(:disabled) {
+  background: var(--well);
+  color: var(--text);
+}
+
+.sylva-btn--danger {
+  background: color-mix(in oklab, var(--coral) 18%, transparent);
+  color: var(--bad);
+  border-color: color-mix(in oklab, var(--coral) 38%, transparent);
+}
+
+.sylva-btn--danger:hover:not(:disabled) {
+  background: color-mix(in oklab, var(--coral) 28%, transparent);
+}
+
+.sylva-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 9px;
+  border-radius: var(--r-pill);
+  font-size: 11.5px;
+  font-weight: 650;
+  line-height: 1.25;
+  white-space: nowrap;
+  background: var(--well);
+  color: var(--muted);
+  border: 1px solid var(--line);
+}
+
+.sylva-badge--lime {
+  background: var(--brand-bg);
+  color: var(--brand);
+  border-color: var(--brand-border);
+}
+
+.sylva-badge--sky {
+  background: color-mix(in oklab, var(--sky) 18%, transparent);
+  color: var(--sky);
+  border-color: color-mix(in oklab, var(--sky) 35%, transparent);
+}
+
+html[data-theme='light'] .sylva-badge--sky {
+  color: #16599c;
+}
+
+.sylva-badge--coral {
+  background: color-mix(in oklab, var(--coral) 18%, transparent);
+  color: var(--bad);
+  border-color: color-mix(in oklab, var(--coral) 35%, transparent);
+}
+
+.sylva-badge--sand {
+  background: color-mix(in oklab, var(--sand) 22%, transparent);
+  color: var(--warning);
+  border-color: color-mix(in oklab, var(--sand) 40%, transparent);
+}
+
+.sylva-field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.sylva-field__label {
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--muted);
+}
+
+.sylva-field__error {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--bad);
+}
+
+.sylva-field.is-bad input,
+.sylva-field.is-bad select,
+.sylva-field.is-bad textarea {
+  border-color: var(--bad) !important;
+  box-shadow: 0 0 0 2px color-mix(in oklab, var(--bad) 22%, transparent);
+}
+
+/* ============================================================================
+   10. FLOATING INSET DRAWERS & MODALS (Desktop 460px Inset / Mobile Bottom Sheet)
+   ============================================================================ */
+.sylva-scrim {
+  position: fixed;
+  inset: 0;
+  z-index: 80;
+  background: var(--scrim);
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
+  animation: sylvaFadeIn 0.2s var(--ease) both;
+}
+
+@keyframes sylvaFadeIn {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+.sylva-drawer {
+  position: fixed;
+  top: 12px;
+  right: 12px;
+  bottom: 12px;
+  width: min(480px, calc(100vw - 24px));
+  z-index: 81;
+  border-radius: var(--r-drawer);
+  background: var(--float);
+  border: 1px solid var(--line-2);
+  box-shadow: var(--shadow-pop);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  animation: sylvaDrawerIn 0.28s var(--ease) both;
+}
+
+.sylva-drawer--wide {
+  width: min(680px, calc(100vw - 24px));
+}
+
+@keyframes sylvaDrawerIn {
+  from { opacity: 0; transform: translateX(26px) scale(0.985); }
+  to { opacity: 1; transform: translateX(0) scale(1); }
+}
+
+.sylva-modal {
+  position: fixed;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  width: min(560px, calc(100vw - 32px));
+  max-height: calc(100dvh - 48px);
+  z-index: 85;
+  border-radius: var(--r-drawer);
+  background: var(--float);
+  border: 1px solid var(--line-2);
+  box-shadow: var(--shadow-pop);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  animation: sylvaModalIn 0.22s var(--ease) both;
+}
+
+@keyframes sylvaModalIn {
+  from { opacity: 0; transform: translate(-50%, -48%) scale(0.96); }
+  to { opacity: 1; transform: translate(-50%, -50%) scale(1); }
+}
+
+/* Finder / Command Palette */
+.sylva-finder {
+  position: fixed;
+  top: 12vh;
+  left: 50%;
+  transform: translateX(-50%);
+  width: min(540px, calc(100vw - 24px));
+  z-index: 95;
+  border-radius: var(--r-drawer);
+  background: var(--float);
+  border: 1px solid var(--line-2);
+  box-shadow: var(--shadow-pop);
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  animation: sylvaFinderIn 0.2s var(--ease) both;
+}
+
+@keyframes sylvaFinderIn {
+  from { opacity: 0; transform: translate(-50%, -10px) scale(0.97); }
+  to { opacity: 1; transform: translate(-50%, 0) scale(1); }
+}
+
+/* Subtle Footer aligned with sidebar state */
+.sylva-footer {
+  position: fixed;
+  bottom: 0;
+  left: var(--left-space);
+  right: 0;
+  z-index: 20;
+  padding: 10px 28px 10px 12px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  font-size: 12px;
+  color: var(--faint);
+  background: color-mix(in oklab, var(--bg) 72%, transparent);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  border-top: 1px solid var(--line);
+  transition: left 0.38s var(--ease);
+}
+
+/* ============================================================================
+   11. TABLES — DENSE, SCANNABLE, RESPONSIVE
+   ============================================================================ */
+.sylva-table-wrap {
+  width: 100%;
+  overflow-x: auto;
+  border-radius: var(--r-card);
+  background: var(--glass);
+  border: 1px solid var(--rim);
+  box-shadow: var(--shadow);
+}
+
+.sylva-table {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.sylva-table thead th {
+  padding: 12px 16px;
+  font-size: 11.5px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--faint);
+  background: var(--table-header-bg);
+  border-bottom: 1px solid var(--line);
+  white-space: nowrap;
+}
+
+.sylva-table tbody td {
+  padding: 12px 16px;
+  border-bottom: 1px solid var(--line);
+  font-size: 13.5px;
+  color: var(--text);
+  vertical-align: middle;
+}
+
+.sylva-table tbody tr:last-child td {
+  border-bottom: none;
+}
+
+.sylva-table tbody tr:hover td {
+  background: var(--hover-bg);
+}
+
+/* ============================================================================
+   12. RESPONSIVE BREAKPOINTS (Sylva Parity: 1180, 1080, 980, 820, 760)
+   ============================================================================ */
+@media (max-width: 1180px) {
+  .sylva-search-trigger {
+    width: 204px;
+  }
+}
+
+@media (max-width: 980px) {
+  .sylva-search-trigger {
+    width: 42px;
+    padding: 0;
+    justify-content: center;
+  }
+  .sylva-search-trigger__text,
+  .sylva-search-trigger__kbd {
+    display: none;
+  }
+}
+
+@media (max-width: 820px) {
+  .sylva-dock {
+    display: none !important;
+  }
+  .sylva-stack-pill {
+    display: none !important;
+  }
+  .sylva-main {
+    padding-left: 0 !important;
+  }
+  .sylva-page-body {
+    padding: 4px 16px 84px;
+  }
+  .sylva-topbar {
+    padding: 10px 14px;
+    gap: 8px;
+  }
+  .sylva-topbar__left {
+    flex: 1 1 auto;
+    min-width: 0;
+    position: relative;
+    z-index: 2;
+  }
+  .sylva-topbar__right {
+    gap: 6px;
+    flex-shrink: 0;
+    max-width: 100%;
+  }
+  .sylva-footer {
+    left: 0 !important;
+    padding: 10px 16px;
+  }
+  .sylva-mobile-menu {
+    display: grid;
+  }
+  .sylva-side {
+    top: 10px;
+    bottom: 10px;
+    left: 10px;
+    backdrop-filter: blur(26px) saturate(150%);
+    -webkit-backdrop-filter: blur(26px) saturate(150%);
+    background: color-mix(in oklab, var(--bg) 84%, transparent);
+    transform: translateX(-115%);
+    opacity: 0;
+    pointer-events: none;
+  }
+  .sylva-side.is-mobile-open {
+    transform: translateX(0);
+    opacity: 1;
+    pointer-events: auto;
+  }
+}
+
+@media (max-width: 640px) {
+  .sylva-topbar {
+    padding: 8px 12px;
+    gap: 6px;
+  }
+  .sylva-topbar__right {
+    gap: 5px;
+  }
+  .sylva-crumb__space,
+  .sylva-crumb__sep {
+    display: none;
+  }
+  .sylva-circle-btn,
+  .sylva-mobile-menu,
+  .sylva-search-trigger {
+    width: 36px;
+    height: 36px;
+  }
+  .sylva-pill-btn {
+    height: 36px;
+    padding: 0 10px;
+    font-size: 12px;
+  }
+  .sylva-topbar__right > .sylva-pill-btn:not(.sylva-pill-btn--accent) {
+    display: none;
+  }
+}
+
+@media (max-width: 480px) {
+  .sylva-topbar .sylva-pill-btn--accent {
+    width: 36px;
+    padding: 0;
+    justify-content: center;
+  }
+  .sylva-topbar .sylva-pill-btn--accent span {
+    display: none;
+  }
+}
+
+@media (max-width: 760px) {
+  input:not([type='checkbox']):not([type='radio']),
+  select,
+  textarea {
+    font-size: 16px !important;
+  }
+  .sylva-drawer,
+  .sylva-drawer--wide {
+    top: auto;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    width: 100%;
+    max-height: 90dvh;
+    border-radius: 26px 26px 0 0;
+  }
+  .sylva-modal {
+    top: auto;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    transform: none;
+    width: 100%;
+    max-height: 90dvh;
+    border-radius: 26px 26px 0 0;
+  }
+  .sylva-finder {
+    top: auto;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    transform: none;
+    width: 100%;
+    max-height: 82dvh;
+    border-radius: 26px 26px 0 0;
+  }
+  /* Stacked card transformation when opted-in via .sylva-table--stack */
+  .sylva-table--stack thead {
+    display: none;
+  }
+  .sylva-table--stack tbody,
+  .sylva-table--stack tr,
+  .sylva-table--stack td {
+    display: block;
+    width: 100%;
+  }
+  .sylva-table--stack tr {
+    padding: 12px 14px;
+    border-bottom: 1px solid var(--line);
+  }
+  .sylva-table--stack td {
+    padding: 5px 0;
+    border: none;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 12px;
+    text-align: right;
+  }
+  .sylva-table--stack td::before {
+    content: attr(data-label);
+    font-size: 11px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    color: var(--faint);
+    text-align: left;
+  }
+}
+
+/* ============================================================================
+   11. RESPONSIVE WORKSPACE SPLIT GRIDS (Directory / Search / Filters)
+   ============================================================================ */
+.sylva-split-directory {
+  display: grid;
+  grid-template-columns: minmax(290px, 360px) minmax(230px, 270px) 1fr;
+  gap: 14px;
+  flex: 1;
+  min-height: 0;
+  align-items: stretch;
+}
+
+.sylva-split-search {
+  --search-cols: 1.25fr 1.15fr 0.85fr 1.1fr 0.6fr;
+  display: grid;
+  grid-template-columns: 1.65fr 1fr;
+  gap: 14px;
+  height: calc(100vh - 260px);
+  min-height: 520px;
+}
+
+.sylva-search-head,
+.sylva-search-row {
+  display: grid;
+  grid-template-columns: var(--search-cols, 1.25fr 1.15fr 0.85fr 1.1fr 0.6fr);
+  gap: 12px;
+  align-items: center;
+}
+
+.sylva-search-row-btn:hover {
+  background: var(--hover-bg) !important;
+}
+
+.sylva-search-row-btn[data-active='true']:hover {
+  background: var(--tone-lime-bg) !important;
+}
+
+.sylva-filter-sidebar {
+  width: 296px;
+  flex-shrink: 0;
+  position: sticky;
+  top: 24px;
+}
+
+@media (max-width: 1120px) {
+  .sylva-split-directory {
+    grid-template-columns: 1fr;
+    height: auto !important;
+  }
+  .sylva-split-search {
+    grid-template-columns: 1fr;
+    height: auto;
+    min-height: 0;
+  }
+  .sylva-filter-sidebar {
+    width: 100%;
+    position: static;
+  }
+}
+
+@media (max-width: 760px) {
+  .sylva-search-head {
+    display: none;
+  }
+  .sylva-search-row {
+    grid-template-columns: 1fr !important;
+    gap: 8px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}

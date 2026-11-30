@@ -166,9 +166,9 @@ const ConnectOutlookModal = ({ isOpen, onClose, onSuccess }) => {
   if (!isOpen) return null;
 
   return (
-    <div className="modal-backdrop fixed inset-0 z-[100] flex items-center justify-center p-4">
+    <div className="fixed inset-0 z-[100] flex items-center justify-center p-4">
       <div 
-        className="absolute inset-0 bg-black/75 backdrop-blur-sm"
+        className="sylva-scrim"
         onClick={status !== 'connecting' && status !== 'verifying' ? onClose : undefined}
       />
       
@@ -177,19 +177,20 @@ const ConnectOutlookModal = ({ isOpen, onClose, onSuccess }) => {
         role="dialog"
         aria-modal="true"
         aria-labelledby="connect-outlook-title"
-        className="relative glass-panel modal-enter w-full max-w-lg overflow-hidden flex flex-col z-10 border border-[var(--outline)] bg-[var(--bg-surface,#18181b)] shadow-2xl rounded-2xl"
+        className="relative sylva-card w-full max-w-lg overflow-hidden flex flex-col z-10 p-0"
+        style={{ background: 'var(--float)' }}
       >
         {/* Header */}
-        <div className="px-6 py-4 border-b border-[var(--outline)] flex items-center justify-between bg-white/[0.02]">
+        <div className="px-6 py-4 border-b border-[var(--card-border)] flex items-center justify-between">
           <div className="flex items-center gap-2.5">
-            <div className="w-8 h-8 rounded-lg bg-[#0078d4]/20 border border-[#0078d4]/40 flex items-center justify-center text-[#28a8ea]">
+            <div className="w-8 h-8 rounded-lg flex items-center justify-center" style={{ background: 'var(--tone-sky-bg)', color: 'var(--tone-sky-ink)' }}>
               <Mail size={18} />
             </div>
             <div>
-              <h2 id="connect-outlook-title" className="text-base font-semibold text-[var(--text-primary,#ffffff)]">
+              <h2 id="connect-outlook-title" className="text-base font-bold text-[var(--text-primary)]">
                 Connect Outlook Account
               </h2>
-              <p className="text-xs text-[var(--text-secondary,#a1a1aa)]">
+              <p className="text-xs text-[var(--text-secondary)]">
                 Microsoft 365, Outlook.com, and Corporate Exchange
               </p>
             </div>
@@ -197,24 +198,24 @@ const ConnectOutlookModal = ({ isOpen, onClose, onSuccess }) => {
           {status !== 'connecting' && status !== 'verifying' && (
             <button 
               onClick={onClose}
-              className="text-[var(--text-secondary,#a1a1aa)] hover:text-white transition-colors p-1.5 rounded-lg hover:bg-white/10"
+              className="sylva-icon-btn"
               aria-label="Close"
             >
-              <X size={18} />
+              <X size={16} />
             </button>
           )}
         </div>
 
-        {/* Tab Navigation (Disabled during active connection) */}
+        {/* Tab Navigation */}
         {status !== 'connecting' && status !== 'verifying' && status !== 'success' && (
-          <div className="flex border-b border-[var(--outline)] bg-black/20 p-1.5 gap-1.5 text-xs font-medium">
+          <div className="flex border-b border-[var(--card-border)] p-1.5 gap-1.5 text-xs font-medium" style={{ background: 'var(--pill-bg)' }}>
             <button
               type="button"
               onClick={() => { setActiveTab('direct'); setErrorMessage(''); }}
-              className={`flex-1 flex items-center justify-center gap-1.5 py-2 px-3 rounded-lg transition-all ${
+              className={`flex-1 flex items-center justify-center gap-1.5 py-2 px-3 rounded-lg transition-all cursor-pointer ${
                 activeTab === 'direct'
-                  ? 'bg-white/15 text-white font-semibold shadow-sm'
-                  : 'text-[var(--text-secondary,#a1a1aa)] hover:text-white hover:bg-white/5'
+                  ? 'bg-[var(--bg-elevated)] text-[var(--text-primary)] font-semibold shadow-sm border border-[var(--card-border)]'
+                  : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
               }`}
             >
               <Key size={14} />
@@ -223,10 +224,10 @@ const ConnectOutlookModal = ({ isOpen, onClose, onSuccess }) => {
             <button
               type="button"
               onClick={() => { setActiveTab('desktop'); setErrorMessage(''); }}
-              className={`flex-1 flex items-center justify-center gap-1.5 py-2 px-3 rounded-lg transition-all ${
+              className={`flex-1 flex items-center justify-center gap-1.5 py-2 px-3 rounded-lg transition-all cursor-pointer ${
                 activeTab === 'desktop'
-                  ? 'bg-white/15 text-white font-semibold shadow-sm'
-                  : 'text-[var(--text-secondary,#a1a1aa)] hover:text-white hover:bg-white/5'
+                  ? 'bg-[var(--bg-elevated)] text-[var(--text-primary)] font-semibold shadow-sm border border-[var(--card-border)]'
+                  : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
               }`}
             >
               <Laptop size={14} />
@@ -235,10 +236,10 @@ const ConnectOutlookModal = ({ isOpen, onClose, onSuccess }) => {
             <button
               type="button"
               onClick={() => { setActiveTab('oauth'); setErrorMessage(''); }}
-              className={`flex-1 flex items-center justify-center gap-1.5 py-2 px-3 rounded-lg transition-all ${
+              className={`flex-1 flex items-center justify-center gap-1.5 py-2 px-3 rounded-lg transition-all cursor-pointer ${
                 activeTab === 'oauth'
-                  ? 'bg-white/15 text-white font-semibold shadow-sm'
-                  : 'text-[var(--text-secondary,#a1a1aa)] hover:text-white hover:bg-white/5'
+                  ? 'bg-[var(--bg-elevated)] text-[var(--text-primary)] font-semibold shadow-sm border border-[var(--card-border)]'
+                  : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
               }`}
             >
               <Cloud size={14} />
@@ -250,14 +251,13 @@ const ConnectOutlookModal = ({ isOpen, onClose, onSuccess }) => {
         {/* Body Content */}
         <div className="p-6">
           
-          {/* Active Connecting / Spinner State */}
           {(status === 'connecting' || status === 'verifying') && (
             <div className="py-10 flex flex-col items-center text-center">
-              <Loader2 className="w-12 h-12 text-[#28a8ea] animate-spin mb-4" />
-              <h3 className="text-base font-semibold text-white mb-1.5">
+              <Loader2 className="w-12 h-12 animate-spin mb-4" style={{ color: 'var(--tone-sky-ink)' }} />
+              <h3 className="text-base font-semibold text-[var(--text-primary)] mb-1.5">
                 {status === 'verifying' ? 'Authenticating with Microsoft...' : 'Verifying Outlook Connection...'}
               </h3>
-              <p className="text-xs text-[var(--text-secondary,#a1a1aa)] max-w-sm">
+              <p className="text-xs text-[var(--text-secondary)] max-w-sm">
                 {status === 'verifying'
                   ? 'Please complete the Microsoft sign-in popup. Detecting authentication confirmation...'
                   : 'Validating credentials with Outlook mail server and synchronizing bridge...'}
@@ -265,33 +265,30 @@ const ConnectOutlookModal = ({ isOpen, onClose, onSuccess }) => {
             </div>
           )}
 
-          {/* Success State */}
           {status === 'success' && (
             <div className="py-10 flex flex-col items-center text-center">
-              <div className="w-14 h-14 rounded-full bg-emerald-500/15 border border-emerald-500/30 text-emerald-400 flex items-center justify-center mb-4 animate-in zoom-in-90 duration-300">
+              <div className="w-14 h-14 rounded-full flex items-center justify-center mb-4" style={{ background: 'var(--tone-lime-bg)', color: 'var(--tone-lime-ink)' }}>
                 <CheckCircle2 size={30} />
               </div>
-              <h3 className="text-base font-semibold text-white mb-1.5">
+              <h3 className="text-base font-semibold text-[var(--text-primary)] mb-1.5">
                 Outlook Connected Successfully!
               </h3>
-              <p className="text-xs text-[var(--text-secondary,#a1a1aa)] max-w-sm">
-                Sending account <strong className="text-white">{successInfo}</strong> is linked and active.
+              <p className="text-xs text-[var(--text-secondary)] max-w-sm">
+                Sending account <strong className="text-[var(--text-primary)]">{successInfo}</strong> is linked and active.
               </p>
             </div>
           )}
 
-          {/* Idle / Form State */}
           {status === 'idle' && (
             <>
-              {/* TAB 1: DIRECT / ANY SYSTEM (RECOMMENDED) */}
               {activeTab === 'direct' && (
                 <form onSubmit={handleDirectConnect} className="space-y-4">
-                  <div className="text-xs text-[var(--text-secondary,#a1a1aa)] leading-relaxed bg-[#0078d4]/10 border border-[#0078d4]/20 p-3 rounded-lg">
-                    <span className="font-semibold text-[#28a8ea]">Universal Connection:</span> Connects directly via Outlook/Office 365 secure mail gateway. Works seamlessly across any workstation, remote system, Mac, Linux, or PC without Azure AD tenant admin consent blocks.
+                  <div className="text-xs text-[var(--text-secondary)] leading-relaxed p-3 rounded-lg border border-[var(--card-border)]" style={{ background: 'var(--tone-sky-bg)' }}>
+                    <span className="font-semibold" style={{ color: 'var(--tone-sky-ink)' }}>Universal Connection:</span> Connects directly via Outlook/Office 365 secure mail gateway across any OS without tenant admin consent blocks.
                   </div>
 
                   <div className="space-y-1.5">
-                    <label className="text-xs font-semibold text-[var(--text-secondary,#a1a1aa)]">
+                    <label className="text-xs font-semibold text-[var(--text-secondary)]">
                       Outlook or Microsoft 365 Email
                     </label>
                     <input
@@ -300,16 +297,15 @@ const ConnectOutlookModal = ({ isOpen, onClose, onSuccess }) => {
                       placeholder="you@company.com or you@outlook.com"
                       value={directEmail}
                       onChange={(e) => handleEmailChange(e.target.value)}
-                      className="w-full px-3.5 py-2.5 rounded-lg border border-[var(--outline)] bg-black/40 text-sm text-white placeholder-zinc-500 focus:outline-none focus:border-[#28a8ea]"
                     />
                   </div>
 
                   <div className="space-y-1.5">
                     <div className="flex items-center justify-between">
-                      <label className="text-xs font-semibold text-[var(--text-secondary,#a1a1aa)]">
+                      <label className="text-xs font-semibold text-[var(--text-secondary)]">
                         Password or App Password
                       </label>
-                      <span className="text-[10px] text-zinc-400">
+                      <span className="text-[10px] text-[var(--text-muted)]">
                         (M365 App Password if 2FA active)
                       </span>
                     </div>
@@ -319,39 +315,35 @@ const ConnectOutlookModal = ({ isOpen, onClose, onSuccess }) => {
                       placeholder="••••••••••••"
                       value={directPassword}
                       onChange={(e) => setDirectPassword(e.target.value)}
-                      className="w-full px-3.5 py-2.5 rounded-lg border border-[var(--outline)] bg-black/40 text-sm text-white placeholder-zinc-500 focus:outline-none focus:border-[#28a8ea]"
                     />
                   </div>
 
-                  {/* Advanced Settings Toggle */}
                   <div className="pt-1">
                     <button
                       type="button"
                       onClick={() => setShowAdvanced(!showAdvanced)}
-                      className="text-[11px] text-[var(--text-secondary,#a1a1aa)] hover:text-white flex items-center gap-1 transition-colors"
+                      className="text-[11px] text-[var(--text-secondary)] hover:text-[var(--text-primary)] flex items-center gap-1 transition-colors cursor-pointer"
                     >
                       <span>{showAdvanced ? '− Hide Server Settings' : '+ Advanced Server Settings'}</span>
-                      <span className="text-zinc-500">({directHost}:{directPort})</span>
+                      <span className="text-[var(--text-muted)]">({directHost}:{directPort})</span>
                     </button>
                     
                     {showAdvanced && (
                       <div className="grid grid-cols-3 gap-2 pt-2.5">
                         <div className="col-span-2 space-y-1">
-                          <label className="text-[10px] uppercase font-bold text-zinc-400">SMTP Host</label>
+                          <label className="text-[10px] uppercase font-bold text-[var(--text-muted)]">SMTP Host</label>
                           <input
                             type="text"
                             value={directHost}
                             onChange={(e) => setDirectHost(e.target.value)}
-                            className="w-full px-2.5 py-1.5 rounded-md border border-[var(--outline)] bg-black/40 text-xs text-white"
                           />
                         </div>
                         <div className="space-y-1">
-                          <label className="text-[10px] uppercase font-bold text-zinc-400">Port</label>
+                          <label className="text-[10px] uppercase font-bold text-[var(--text-muted)]">Port</label>
                           <input
                             type="text"
                             value={directPort}
                             onChange={(e) => setDirectPort(e.target.value)}
-                            className="w-full px-2.5 py-1.5 rounded-md border border-[var(--outline)] bg-black/40 text-xs text-white"
                           />
                         </div>
                       </div>
@@ -360,23 +352,22 @@ const ConnectOutlookModal = ({ isOpen, onClose, onSuccess }) => {
 
                   <button
                     type="submit"
-                    className="w-full mt-2 bg-[#0078d4] hover:bg-[#006cbd] text-white px-4 py-2.5 rounded-lg font-medium text-sm transition-all flex items-center justify-center gap-2 shadow-lg shadow-[#0078d4]/20"
+                    className="sylva-btn sylva-btn--primary w-full justify-center mt-2"
                   >
-                    <span>Connect & Verify Account</span>
+                    <span>Connect &amp; Verify Account</span>
                     <ArrowRight size={16} />
                   </button>
                 </form>
               )}
 
-              {/* TAB 2: 1-CLICK LOCAL DESKTOP OUTLOOK */}
               {activeTab === 'desktop' && (
                 <div className="space-y-4">
-                  <div className="text-xs text-[var(--text-secondary,#a1a1aa)] leading-relaxed bg-white/5 border border-[var(--outline)] p-3 rounded-lg">
-                    <span className="font-semibold text-white">Local Workstation Integration:</span> Auto-detects and connects directly to the Microsoft Outlook desktop client running on this PC. All emails sent will appear in your local Sent Items in real-time.
+                  <div className="text-xs text-[var(--text-secondary)] leading-relaxed p-3 rounded-lg border border-[var(--card-border)]" style={{ background: 'var(--bg-elevated)' }}>
+                    <span className="font-semibold text-[var(--text-primary)]">Local Workstation Integration:</span> Auto-detects and connects directly to the Microsoft Outlook desktop client running on this PC.
                   </div>
 
                   <div className="space-y-1.5">
-                    <label className="text-xs font-semibold text-[var(--text-secondary,#a1a1aa)]">
+                    <label className="text-xs font-semibold text-[var(--text-secondary)]">
                       Target Outlook Email (Optional)
                     </label>
                     <input
@@ -384,9 +375,8 @@ const ConnectOutlookModal = ({ isOpen, onClose, onSuccess }) => {
                       placeholder="Leave blank to auto-detect active profile"
                       value={desktopEmail}
                       onChange={(e) => setDesktopEmail(e.target.value)}
-                      className="w-full px-3.5 py-2.5 rounded-lg border border-[var(--outline)] bg-black/40 text-sm text-white placeholder-zinc-500 focus:outline-none focus:border-[#28a8ea]"
                     />
-                    <p className="text-[11px] text-zinc-400">
+                    <p className="text-[11px] text-[var(--text-muted)]">
                       If you have multiple Outlook profiles, enter the specific email you want to send from.
                     </p>
                   </div>
@@ -394,7 +384,7 @@ const ConnectOutlookModal = ({ isOpen, onClose, onSuccess }) => {
                   <button
                     type="button"
                     onClick={handleDesktopConnect}
-                    className="w-full bg-[#0078d4] hover:bg-[#006cbd] text-white px-4 py-2.5 rounded-lg font-medium text-sm transition-all flex items-center justify-center gap-2 shadow-lg shadow-[#0078d4]/20"
+                    className="sylva-btn sylva-btn--primary w-full justify-center"
                   >
                     <Laptop size={16} />
                     <span>Connect Local Desktop Outlook</span>
@@ -402,29 +392,28 @@ const ConnectOutlookModal = ({ isOpen, onClose, onSuccess }) => {
                 </div>
               )}
 
-              {/* TAB 3: CLOUD OAUTH POPUP */}
               {activeTab === 'oauth' && (
                 <div className="space-y-4 text-center py-2">
-                  <div className="w-12 h-12 mx-auto rounded-full bg-[#0078d4]/10 border border-[#0078d4]/30 text-[#28a8ea] flex items-center justify-center">
+                  <div className="w-12 h-12 mx-auto rounded-full flex items-center justify-center" style={{ background: 'var(--tone-sky-bg)', color: 'var(--tone-sky-ink)' }}>
                     <Cloud size={24} />
                   </div>
                   <div>
-                    <h4 className="text-sm font-semibold text-white mb-1">
+                    <h4 className="text-sm font-semibold text-[var(--text-primary)] mb-1">
                       Microsoft 365 Cloud OAuth
                     </h4>
-                    <p className="text-xs text-[var(--text-secondary,#a1a1aa)] max-w-sm mx-auto">
-                      Authorize TalentOps via Microsoft's official cloud login popup.
+                    <p className="text-xs text-[var(--text-secondary)] max-w-sm mx-auto">
+                      Authorize TalentOps via Microsoft&apos;s official cloud login popup.
                     </p>
                   </div>
 
-                  <div className="text-left text-[11px] text-zinc-400 bg-amber-500/10 border border-amber-500/20 p-2.5 rounded-lg">
-                    <strong className="text-amber-300">Note:</strong> If your organization restricts third-party OAuth apps or requires IT admin approval, use the <strong>Direct / Any System</strong> tab for instant connection.
+                  <div className="text-left text-[11px] p-2.5 rounded-lg border border-[var(--card-border)]" style={{ background: 'var(--tone-sand-bg)', color: 'var(--tone-sand-ink)' }}>
+                    <strong>Note:</strong> If your organization restricts third-party OAuth apps, use the <strong>Direct / Any System</strong> tab for instant connection.
                   </div>
 
                   <button
                     type="button"
                     onClick={handleOAuthConnect}
-                    className="w-full bg-white hover:bg-zinc-200 text-black px-4 py-2.5 rounded-lg font-medium text-sm transition-all flex items-center justify-center gap-2"
+                    className="sylva-btn sylva-btn--primary w-full justify-center"
                   >
                     <Cloud size={16} />
                     <span>Sign in with Microsoft</span>

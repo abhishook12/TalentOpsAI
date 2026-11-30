@@ -694,7 +694,10 @@ class AutonomousProfileSweeper:
         try:
             df = con.execute(query).fetchdf()
         except Exception as e:
-            logger.error("Error querying parquet batch in sweeper: %s", e)
+            if any(k in str(e).lower() for k in ["being used by another process", "1224", "user-mapped"]):
+                logger.warning("Parquet dataset temporarily locked during sweeper query; deferring batch to next cycle.")
+            else:
+                logger.warning("Error querying parquet batch in sweeper (non-fatal): %s", e)
             con.close()
             return {"count": 0, "repaired": 0, "duration": round(time.time() - t0, 3)}
             
@@ -787,7 +790,10 @@ class AutonomousProfileSweeper:
                         # No dirty or unscanned records remaining in dataset; idle for 30s
                         await asyncio.sleep(30.0)
                 except Exception as e:
-                    logger.error("Error in autonomous sweeper loop: %s", e)
+                    if any(k in str(e).lower() for k in ["being used by another process", "1224", "user-mapped"]):
+                        logger.warning("Transient file lock in autonomous sweeper loop: %s; pausing 10s.", e)
+                    else:
+                        logger.error("Error in autonomous sweeper loop: %s", e)
                     await asyncio.sleep(10.0)
             else:
                 # Outside active window (e.g. daytime 04:00 - 18:00): sleep 60s and check again

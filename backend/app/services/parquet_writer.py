@@ -5,6 +5,7 @@ import threading
 import shutil
 import urllib.request
 import urllib.error
+import gc
 import duckdb
 import pandas as pd
 from typing import List, Dict, Any
@@ -15,6 +16,37 @@ except ImportError:
     from ..services.recruiter_store import PARQUET_FILE, recruiter_store, safe_duckdb_connect
 
 logger = logging.getLogger("parquet_writer")
+
+
+def safe_replace_parquet(temp_path: str, target_path: str, max_retries: int = 5, retry_delay: float = 0.5) -> bool:
+    """Safely replaces a parquet file on Windows, gracefully handling DuckDB memory-mapped locks
+    (WinError 1224) and file-sharing contention (WinError 32).
+    """
+    try:
+        recruiter_store.release_connection()
+    except Exception:
+        pass
+
+    gc.collect()
+
+    for attempt in range(max_retries):
+        try:
+            os.replace(temp_path, target_path)
+            return True
+        except (OSError, PermissionError) as e:
+            winerror = getattr(e, "winerror", None)
+            if winerror in (1224, 32, 5) or "user-mapped" in str(e) or "being used by another process" in str(e):
+                gc.collect()
+                time.sleep(retry_delay * (attempt + 1))
+            else:
+                raise
+
+    try:
+        shutil.move(temp_path, target_path)
+        return True
+    except Exception as e:
+        logger.warning("safe_replace_parquet could not replace file after %d attempts: %s", max_retries, e)
+        return False
 
 SUPABASE_URL = "https://dcqvsvgrdsrgnbwwssup.supabase.co"
 # Supabase storage API for uploads usually requires authentication.
@@ -105,8 +137,8 @@ class ParquetWriter:
                         ) TO '{tmp_file.replace(os.sep, '/')}' (FORMAT PARQUET)
                     """)
                     
-                # Atomic swap
-                shutil.move(tmp_file, PARQUET_FILE)
+                # Atomic swap with Windows mmap collision resilience
+                safe_replace_parquet(tmp_file, PARQUET_FILE)
                 logger.info(f"Appended {len(records)} records to Parquet in {time.time() - start_time:.2f}s")
                 
                 # Reload the read replica
@@ -177,8 +209,8 @@ class ParquetWriter:
                 """)
                 con.close()
                 
-                # Atomic swap
-                shutil.move(tmp_file, PARQUET_FILE)
+                # Atomic swap with Windows mmap collision resilience
+                safe_replace_parquet(tmp_file, PARQUET_FILE)
                 logger.info(f"Updated {len(valid_updates)} records in Parquet via DuckDB in {time.time() - start_time:.2f}s")
                 
                 # Reload the read replica

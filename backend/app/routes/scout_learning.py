@@ -16,6 +16,8 @@ from sqlalchemy.orm import Session
 
 from ..database import get_db
 from ..services.autonomous_teacher_service import AutonomousTeacherService
+from ..services.auth_service import get_current_user_from_request
+from ..models.auth_models import User
 
 logger = logging.getLogger("talentops.routes.scout_learning")
 
@@ -48,6 +50,7 @@ class InstantAdjudicationPayload(BaseModel):
 def ingest_ambiguities(
     payload: IngestAmbiguitiesPayload,
     db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user_from_request),
 ):
     """
     Ingests batches of ambiguous observations buffered by Desktop Scout instances.
@@ -58,12 +61,12 @@ def ingest_ambiguities(
     if not obs_dicts:
         return {"status": "SUCCESS", "adjudicated": 0, "results": []}
 
-    logger.info("Received shadow learning batch of %d items from %s", len(obs_dicts), payload.device_id)
+    logger.info("Received shadow learning batch of %d items from %s by user %s", len(obs_dicts), payload.device_id, current_user.id)
 
     # Process adjudication
     results = AutonomousTeacherService.process_batch(
         observations=obs_dicts,
-        owner_user_id=1,  # Default system administrator
+        owner_user_id=current_user.id,
         db=db,
     )
 
@@ -82,6 +85,7 @@ def sync_knowledge(
     device_id: Optional[str] = Query(None, description="Requesting device identifier"),
     limit: int = Query(100, description="Max entities to return"),
     db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user_from_request),
 ):
     """
     Serves incremental knowledge updates to Desktop Scout instances.
@@ -107,6 +111,7 @@ def sync_knowledge(
 def adjudicate_instant(
     payload: InstantAdjudicationPayload,
     db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user_from_request),
 ):
     """
     Direct synchronous adjudication endpoint. Used for immediate diagnostic validation,
@@ -117,7 +122,7 @@ def adjudicate_instant(
         context_lines=payload.context_lines,
         source_url=payload.source_url,
         window_title=payload.window_title,
-        owner_user_id=1,
+        owner_user_id=current_user.id,
         db=db,
     )
 

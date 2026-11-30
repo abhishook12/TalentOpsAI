@@ -142,61 +142,38 @@ export default function StagingPipeline() {
       {/* Header */}
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: 28 }}>
         <div>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 6 }}>
-            <div style={{ padding: 8, background: 'rgba(212, 212, 216, 0.15)', borderRadius: 8, color: '#d4d4d8' }}>
-              <Layers size={24} />
+          <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap', marginBottom: 6 }}>
+            <div style={{ padding: 8, background: 'var(--brand-bg)', border: '1px solid var(--brand-border)', borderRadius: 10, color: 'var(--brand)' }}>
+              <Layers size={22} />
             </div>
-            <h1 style={{ fontSize: 24, fontWeight: 700, margin: 0, letterSpacing: '-0.02em' }}>
-              Discovery Staging & Intelligence Pipeline
+            <h1 style={{ fontSize: 22, fontWeight: 750, margin: 0, letterSpacing: '-0.02em', color: 'var(--text)' }}>
+              Discovery Staging &amp; Intelligence Pipeline
             </h1>
-            <span style={{ fontSize: 11, padding: '2px 8px', borderRadius: 12, background: 'rgba(255, 255, 255, 0.08)', color: '#ffffff', fontWeight: 600 }}>
+            <span className="sylva-badge sylva-badge--lime" style={{ fontSize: 10.5 }}>
               MEDALLION ARCHITECTURE
             </span>
           </div>
-          <p style={{ margin: 0, fontSize: 14, color: 'var(--text-secondary)' }}>
+          <p style={{ margin: 0, fontSize: 13.5, color: 'var(--muted)' }}>
             Raw scraper observations &rarr; Staging bucket &rarr; Batch identity resolution &rarr; Master database
           </p>
         </div>
 
-        <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
           <button
+            type="button"
             onClick={fetchData}
             disabled={loading}
-            style={{
-              display: 'flex',
-              alignItems: 'center',
-              gap: 6,
-              padding: '8px 14px',
-              borderRadius: 8,
-              border: '1px solid var(--border)',
-              background: 'var(--card-bg)',
-              color: 'var(--text-primary)',
-              cursor: 'pointer',
-              fontSize: 13,
-              fontWeight: 500,
-            }}
+            className="sylva-btn sylva-btn--sm sylva-btn--glass"
           >
-            <RefreshCw size={14} className={loading ? 'spin' : ''} />
+            <RefreshCw size={14} className={loading ? 'animate-spin' : ''} />
             Refresh
           </button>
 
           <button
+            type="button"
             onClick={handleProcessNow}
             disabled={processing}
-            style={{
-              display: 'flex',
-              alignItems: 'center',
-              gap: 8,
-              padding: '8px 18px',
-              borderRadius: 8,
-              border: 'none',
-              background: 'linear-gradient(135deg, #e4e4e7, #d4d4d8)',
-              color: '#fff',
-              cursor: processing ? 'not-allowed' : 'pointer',
-              fontSize: 13,
-              fontWeight: 600,
-              boxShadow: '0 2px 8px rgba(228, 228, 231, 0.3)',
-            }}
+            className="sylva-btn sylva-btn--sm sylva-btn--primary"
           >
             <Play size={14} />
             {processing ? 'Processing Batch...' : 'Process Staging Batch'}
@@ -205,106 +182,107 @@ export default function StagingPipeline() {
       </div>
 
       {/* Medallion Architecture Cards */}
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 20, marginBottom: 28 }}>
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))', gap: 16, marginBottom: 24 }}>
         {/* Bronze: Raw Staging */}
-        <div style={{ background: 'var(--card-bg)', border: '1px solid var(--border)', borderRadius: 12, padding: 20, position: 'relative', overflow: 'hidden' }}>
-          <div style={{ position: 'absolute', top: 0, left: 0, right: 0, height: 4, background: '#d4d4d8' }} />
+        <div className="sylva-card" style={{ padding: 20, position: 'relative', overflow: 'hidden' }}>
+          <div style={{ position: 'absolute', top: 0, left: 0, right: 0, height: 4, background: 'var(--sand)' }} />
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: 12 }}>
             <div>
-              <div style={{ fontSize: 12, fontWeight: 700, color: '#d4d4d8', textTransform: 'uppercase', letterSpacing: '0.05em' }}>
+              <div style={{ fontSize: 11.5, fontWeight: 700, color: 'var(--sand)', textTransform: 'uppercase', letterSpacing: '0.06em' }}>
                 Bronze Layer
               </div>
-              <div style={{ fontSize: 16, fontWeight: 600 }}>Raw Discovery Staging</div>
+              <div style={{ fontSize: 15.5, fontWeight: 650, color: 'var(--text)' }}>Raw Discovery Staging</div>
             </div>
-            <div style={{ padding: 6, background: 'rgba(255, 255, 255, 0.05)', borderRadius: 6, color: '#d4d4d8' }}>
-              <Database size={18} />
+            <div style={{ padding: 7, background: 'var(--well)', border: '1px solid var(--line)', borderRadius: 8, color: 'var(--sand)' }}>
+              <Database size={17} />
             </div>
           </div>
-          <div style={{ fontSize: 32, fontWeight: 700, marginBottom: 4 }}>
+          <div style={{ fontSize: 30, fontWeight: 750, marginBottom: 4, color: 'var(--text)' }}>
             {(summary?.pending || 0) + (summary?.batched || 0)}
           </div>
-          <div style={{ fontSize: 13, color: 'var(--text-secondary)' }}>
+          <div style={{ fontSize: 12.5, color: 'var(--muted)' }}>
             Unprocessed scraper observations waiting in buffer
           </div>
         </div>
 
         {/* Silver: Resolution & Validation */}
-        <div style={{ background: 'var(--card-bg)', border: '1px solid var(--border)', borderRadius: 12, padding: 20, position: 'relative', overflow: 'hidden' }}>
-          <div style={{ position: 'absolute', top: 0, left: 0, right: 0, height: 4, background: '#d4d4d8' }} />
+        <div className="sylva-card" style={{ padding: 20, position: 'relative', overflow: 'hidden' }}>
+          <div style={{ position: 'absolute', top: 0, left: 0, right: 0, height: 4, background: 'var(--sky)' }} />
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: 12 }}>
             <div>
-              <div style={{ fontSize: 12, fontWeight: 700, color: '#d4d4d8', textTransform: 'uppercase', letterSpacing: '0.05em' }}>
+              <div style={{ fontSize: 11.5, fontWeight: 700, color: 'var(--sky)', textTransform: 'uppercase', letterSpacing: '0.06em' }}>
                 Silver Layer
               </div>
-              <div style={{ fontSize: 16, fontWeight: 600 }}>Resolved Entity Clusters</div>
+              <div style={{ fontSize: 15.5, fontWeight: 650, color: 'var(--text)' }}>Resolved Entity Clusters</div>
             </div>
-            <div style={{ padding: 6, background: 'rgba(212, 212, 216, 0.15)', borderRadius: 6, color: '#d4d4d8' }}>
-              <UserCheck size={18} />
+            <div style={{ padding: 7, background: 'var(--well)', border: '1px solid var(--line)', borderRadius: 8, color: 'var(--sky)' }}>
+              <UserCheck size={17} />
             </div>
           </div>
-          <div style={{ fontSize: 32, fontWeight: 700, marginBottom: 4 }}>
+          <div style={{ fontSize: 30, fontWeight: 750, marginBottom: 4, color: 'var(--text)' }}>
             {summary?.resolved_persons || 0}
           </div>
-          <div style={{ fontSize: 13, color: 'var(--text-secondary)' }}>
+          <div style={{ fontSize: 12.5, color: 'var(--muted)' }}>
             Consolidated individuals resolved across observations
           </div>
         </div>
 
         {/* Gold: Master Database */}
-        <div style={{ background: 'var(--card-bg)', border: '1px solid var(--border)', borderRadius: 12, padding: 20, position: 'relative', overflow: 'hidden' }}>
-          <div style={{ position: 'absolute', top: 0, left: 0, right: 0, height: 4, background: '#ffffff' }} />
+        <div className="sylva-card" style={{ padding: 20, position: 'relative', overflow: 'hidden' }}>
+          <div style={{ position: 'absolute', top: 0, left: 0, right: 0, height: 4, background: 'var(--brand)' }} />
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: 12 }}>
             <div>
-              <div style={{ fontSize: 12, fontWeight: 700, color: '#ffffff', textTransform: 'uppercase', letterSpacing: '0.05em' }}>
+              <div style={{ fontSize: 11.5, fontWeight: 700, color: 'var(--brand)', textTransform: 'uppercase', letterSpacing: '0.06em' }}>
                 Gold Layer
               </div>
-              <div style={{ fontSize: 16, fontWeight: 600 }}>Committed Master Entities</div>
+              <div style={{ fontSize: 15.5, fontWeight: 650, color: 'var(--text)' }}>Committed Master Entities</div>
             </div>
-            <div style={{ padding: 6, background: 'rgba(255, 255, 255, 0.08)', borderRadius: 6, color: '#ffffff' }}>
-              <CheckCircle2 size={18} />
+            <div style={{ padding: 7, background: 'var(--brand-bg)', border: '1px solid var(--brand-border)', borderRadius: 8, color: 'var(--brand)' }}>
+              <CheckCircle2 size={17} />
             </div>
           </div>
-          <div style={{ fontSize: 32, fontWeight: 700, marginBottom: 4 }}>
+          <div style={{ fontSize: 30, fontWeight: 750, marginBottom: 4, color: 'var(--text)' }}>
             {summary?.committed || 0}
           </div>
-          <div style={{ fontSize: 13, color: 'var(--text-secondary)' }}>
+          <div style={{ fontSize: 12.5, color: 'var(--muted)' }}>
             Verified candidates promoted to master directory
           </div>
         </div>
       </div>
 
       {/* Decision Distribution Bar */}
-      <div style={{ background: 'var(--card-bg)', border: '1px solid var(--border)', borderRadius: 12, padding: '16px 20px', marginBottom: 28 }}>
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 }}>
-          <div style={{ fontSize: 13, fontWeight: 600, color: 'var(--text-secondary)' }}>
+      <div className="sylva-card" style={{ padding: '16px 20px', marginBottom: 24 }}>
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 8, marginBottom: 12 }}>
+          <div style={{ fontSize: 12.5, fontWeight: 700, color: 'var(--faint)', letterSpacing: '0.05em' }}>
             DECISION ENGINE METRICS
           </div>
-          <div style={{ fontSize: 12, color: 'var(--text-secondary)' }}>
+          <div style={{ fontSize: 12, color: 'var(--muted)' }}>
             Last Batch Run: {summary?.last_processed_at ? new Date(summary.last_processed_at).toLocaleTimeString() : 'Awaiting triggers'}
           </div>
         </div>
 
-        <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap' }}>
+        <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
           {distribution.map((d) => {
             const colors = {
-              NEW: { bg: 'rgba(255, 255, 255, 0.08)', text: '#ffffff' },
-              ENRICH: { bg: 'rgba(212, 212, 216, 0.15)', text: '#d4d4d8' },
-              DUPLICATE: { bg: 'rgba(107, 114, 128, 0.15)', text: '#9ca3af' },
-              REVIEW: { bg: 'rgba(255, 255, 255, 0.05)', text: '#d4d4d8' },
-              CONFLICT: { bg: 'rgba(239, 68, 68, 0.15)', text: '#e41937' },
-              IGNORE: { bg: 'rgba(156, 163, 175, 0.15)', text: '#6b7280' },
+              NEW: { bg: 'var(--brand-bg)', text: 'var(--brand)' },
+              ENRICH: { bg: 'color-mix(in srgb, var(--sky) 14%, transparent)', text: 'var(--sky)' },
+              DUPLICATE: { bg: 'var(--well)', text: 'var(--muted)' },
+              REVIEW: { bg: 'color-mix(in srgb, var(--warning) 14%, transparent)', text: 'var(--warning)' },
+              CONFLICT: { bg: 'color-mix(in srgb, var(--bad) 14%, transparent)', text: 'var(--bad)' },
+              IGNORE: { bg: 'var(--well)', text: 'var(--faint)' },
             }
-            const c = colors[d.decision] || { bg: 'rgba(107, 114, 128, 0.15)', text: '#9ca3af' }
+            const c = colors[d.decision] || { bg: 'var(--well)', text: 'var(--muted)' }
             return (
               <div
                 key={d.decision}
                 style={{
                   padding: '6px 14px',
-                  borderRadius: 8,
+                  borderRadius: 10,
                   background: c.bg,
                   color: c.text,
-                  fontSize: 13,
-                  fontWeight: 600,
+                  border: '1px solid var(--line)',
+                  fontSize: 12.5,
+                  fontWeight: 650,
                   display: 'flex',
                   alignItems: 'center',
                   gap: 8,
@@ -321,57 +299,63 @@ export default function StagingPipeline() {
       </div>
 
       {/* Tabs */}
-      <div style={{ display: 'flex', gap: 8, borderBottom: '1px solid var(--border)', marginBottom: 20 }}>
+      <div style={{ display: 'flex', gap: 8, borderBottom: '1px solid var(--line)', marginBottom: 20, overflowX: 'auto' }}>
         <button
+          type="button"
           onClick={() => setActiveTab('pipeline')}
           style={{
-            padding: '10px 18px',
+            padding: '10px 16px',
             border: 'none',
             background: 'none',
-            color: activeTab === 'pipeline' ? 'var(--text-primary)' : 'var(--text-secondary)',
-            fontWeight: activeTab === 'pipeline' ? 600 : 500,
-            borderBottom: activeTab === 'pipeline' ? '2px solid var(--accent-primary)' : '2px solid transparent',
+            color: activeTab === 'pipeline' ? 'var(--brand)' : 'var(--muted)',
+            fontWeight: activeTab === 'pipeline' ? 650 : 500,
+            borderBottom: activeTab === 'pipeline' ? '2px solid var(--brand)' : '2px solid transparent',
             cursor: 'pointer',
-            fontSize: 14,
+            fontSize: 13.5,
+            whiteSpace: 'nowrap',
           }}
         >
           Recent Staging Records ({records.length})
         </button>
 
         <button
+          type="button"
           onClick={() => setActiveTab('graph')}
           style={{
-            padding: '10px 18px',
+            padding: '10px 16px',
             border: 'none',
             background: 'none',
-            color: activeTab === 'graph' ? 'var(--text-primary)' : 'var(--text-secondary)',
-            fontWeight: activeTab === 'graph' ? 600 : 500,
-            borderBottom: activeTab === 'graph' ? '2px solid var(--accent-primary)' : '2px solid transparent',
+            color: activeTab === 'graph' ? 'var(--brand)' : 'var(--muted)',
+            fontWeight: activeTab === 'graph' ? 650 : 500,
+            borderBottom: activeTab === 'graph' ? '2px solid var(--brand)' : '2px solid transparent',
             cursor: 'pointer',
-            fontSize: 14,
+            fontSize: 13.5,
             display: 'flex',
             alignItems: 'center',
             gap: 6,
+            whiteSpace: 'nowrap',
           }}
         >
           <Sparkles size={14} />
-          Knowledge Graph & Signals
+          Knowledge Graph &amp; Signals
         </button>
 
         <button
+          type="button"
           onClick={() => setActiveTab('nodes')}
           style={{
-            padding: '10px 18px',
+            padding: '10px 16px',
             border: 'none',
             background: 'none',
-            color: activeTab === 'nodes' ? 'var(--text-primary)' : 'var(--text-secondary)',
-            fontWeight: activeTab === 'nodes' ? 600 : 500,
-            borderBottom: activeTab === 'nodes' ? '2px solid var(--accent-primary)' : '2px solid transparent',
+            color: activeTab === 'nodes' ? 'var(--brand)' : 'var(--muted)',
+            fontWeight: activeTab === 'nodes' ? 650 : 500,
+            borderBottom: activeTab === 'nodes' ? '2px solid var(--brand)' : '2px solid transparent',
             cursor: 'pointer',
-            fontSize: 14,
+            fontSize: 13.5,
             display: 'flex',
             alignItems: 'center',
             gap: 6,
+            whiteSpace: 'nowrap',
           }}
         >
           <Radio size={14} />
@@ -379,33 +363,26 @@ export default function StagingPipeline() {
         </button>
 
         <button
+          type="button"
           onClick={() => setActiveTab('review')}
           style={{
-            padding: '10px 18px',
+            padding: '10px 16px',
             border: 'none',
             background: 'none',
-            color: activeTab === 'review' ? 'var(--text-primary)' : 'var(--text-secondary)',
-            fontWeight: activeTab === 'review' ? 600 : 500,
-            borderBottom: activeTab === 'review' ? '2px solid var(--accent-primary)' : '2px solid transparent',
+            color: activeTab === 'review' ? 'var(--brand)' : 'var(--muted)',
+            fontWeight: activeTab === 'review' ? 650 : 500,
+            borderBottom: activeTab === 'review' ? '2px solid var(--brand)' : '2px solid transparent',
             cursor: 'pointer',
-            fontSize: 14,
+            fontSize: 13.5,
             display: 'flex',
             alignItems: 'center',
             gap: 6,
+            whiteSpace: 'nowrap',
           }}
         >
           <span>Human Review Queue</span>
           {reviewQueue.length > 0 && (
-            <span
-              style={{
-                background: '#d4d4d8',
-                color: '#000',
-                padding: '1px 6px',
-                borderRadius: 10,
-                fontSize: 11,
-                fontWeight: 700,
-              }}
-            >
+            <span className="sylva-badge sylva-badge--sand" style={{ fontSize: 11 }}>
               {reviewQueue.length}
             </span>
           )}
@@ -414,22 +391,16 @@ export default function StagingPipeline() {
 
       {/* Tab: Recent Records Table */}
       {activeTab === 'pipeline' && (
-        <div style={{ background: 'var(--card-bg)', border: '1px solid var(--border)', borderRadius: 12, overflow: 'hidden' }}>
-          <div style={{ padding: '12px 20px', borderBottom: '1px solid var(--border)', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-            <div style={{ fontSize: 13, fontWeight: 600 }}>Staged Observations</div>
+        <div className="sylva-card" style={{ padding: 0, overflow: 'hidden' }}>
+          <div style={{ padding: '14px 20px', borderBottom: '1px solid var(--line)', display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 10 }}>
+            <div style={{ fontSize: 13.5, fontWeight: 650, color: 'var(--text)' }}>Staged Observations</div>
             <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-              <Filter size={14} color="var(--text-secondary)" />
+              <Filter size={14} style={{ color: 'var(--faint)' }} />
               <select
                 value={filterStatus}
                 onChange={(e) => setFilterStatus(e.target.value)}
-                style={{
-                  padding: '4px 8px',
-                  borderRadius: 6,
-                  border: '1px solid var(--border)',
-                  background: 'var(--bg)',
-                  color: 'var(--text-primary)',
-                  fontSize: 12,
-                }}
+                className="sylva-input"
+                style={{ padding: '4px 10px', height: 'auto', fontSize: 12.5, width: 'auto' }}
               >
                 <option value="ALL">All Statuses</option>
                 <option value="pending">Pending</option>
@@ -441,76 +412,64 @@ export default function StagingPipeline() {
             </div>
           </div>
 
+          <div style={{ overflowX: 'auto' }}>
           <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 13 }}>
             <thead>
-              <tr style={{ background: 'rgba(0,0,0,0.1)', textAlign: 'left', color: 'var(--text-secondary)' }}>
-                <th style={{ padding: '10px 16px' }}>Status</th>
-                <th style={{ padding: '10px 16px' }}>Candidate Name</th>
-                <th style={{ padding: '10px 16px' }}>Current Employer</th>
-                <th style={{ padding: '10px 16px' }}>Title</th>
-                <th style={{ padding: '10px 16px' }}>Decision</th>
-                <th style={{ padding: '10px 16px' }}>Confidence</th>
-                <th style={{ padding: '10px 16px' }}>Staged At</th>
+              <tr style={{ background: 'var(--well)', textAlign: 'left', color: 'var(--faint)' }}>
+                <th style={{ padding: '10px 16px', fontSize: 12 }}>Status</th>
+                <th style={{ padding: '10px 16px', fontSize: 12 }}>Candidate Name</th>
+                <th style={{ padding: '10px 16px', fontSize: 12 }}>Current Employer</th>
+                <th style={{ padding: '10px 16px', fontSize: 12 }}>Title</th>
+                <th style={{ padding: '10px 16px', fontSize: 12 }}>Decision</th>
+                <th style={{ padding: '10px 16px', fontSize: 12 }}>Confidence</th>
+                <th style={{ padding: '10px 16px', fontSize: 12 }}>Staged At</th>
               </tr>
             </thead>
             <tbody>
               {records.length === 0 ? (
                 <tr>
-                  <td colSpan={7} style={{ padding: 32, textAlign: 'center', color: 'var(--text-secondary)' }}>
+                  <td colSpan={7} style={{ padding: 32, textAlign: 'center', color: 'var(--muted)' }}>
                     No staged records found in buffer.
                   </td>
                 </tr>
               ) : (
                 records.map((r) => (
-                  <tr key={r.id} style={{ borderBottom: '1px solid var(--border)' }}>
+                  <tr key={r.id} style={{ borderBottom: '1px solid var(--line)' }}>
                     <td style={{ padding: '12px 16px' }}>
                       <span
-                        style={{
-                          padding: '2px 8px',
-                          borderRadius: 4,
-                          fontSize: 11,
-                          fontWeight: 600,
-                          textTransform: 'uppercase',
-                          background:
-                            r.processing_status === 'committed'
-                              ? 'rgba(255, 255, 255, 0.08)'
-                              : r.processing_status === 'review'
-                              ? 'rgba(255, 255, 255, 0.05)'
-                              : r.processing_status === 'pending'
-                              ? 'rgba(212, 212, 216, 0.15)'
-                              : 'rgba(107, 114, 128, 0.15)',
-                          color:
-                            r.processing_status === 'committed'
-                              ? '#ffffff'
-                              : r.processing_status === 'review'
-                              ? '#d4d4d8'
-                              : r.processing_status === 'pending'
-                              ? '#d4d4d8'
-                              : '#9ca3af',
-                        }}
+                        className={`sylva-badge ${
+                          r.processing_status === 'committed'
+                            ? 'sylva-badge--lime'
+                            : r.processing_status === 'review'
+                            ? 'sylva-badge--sand'
+                            : r.processing_status === 'pending'
+                            ? 'sylva-badge--sky'
+                            : ''
+                        }`}
+                        style={{ fontSize: 11, textTransform: 'uppercase' }}
                       >
                         {r.processing_status}
                       </span>
                     </td>
-                    <td style={{ padding: '12px 16px', fontWeight: 600 }}>
+                    <td style={{ padding: '12px 16px', fontWeight: 600, color: 'var(--text)' }}>
                       <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
                         <span>{r.raw_name || 'Anonymous Recruiter'}</span>
                         <SourceProvenanceBadge source={r.extraction_source || 'scout'} size="xs" />
                       </div>
                     </td>
-                    <td style={{ padding: '12px 16px' }}>{r.raw_company || '—'}</td>
-                    <td style={{ padding: '12px 16px', color: 'var(--text-secondary)' }}>{r.raw_title || '—'}</td>
+                    <td style={{ padding: '12px 16px', color: 'var(--text)' }}>{r.raw_company || '—'}</td>
+                    <td style={{ padding: '12px 16px', color: 'var(--muted)' }}>{r.raw_title || '—'}</td>
                     <td style={{ padding: '12px 16px' }}>
                       {r.decision ? (
-                        <span style={{ fontWeight: 600, fontSize: 12 }}>{r.decision}</span>
+                        <span style={{ fontWeight: 650, fontSize: 12, color: 'var(--text)' }}>{r.decision}</span>
                       ) : (
-                        <span style={{ color: 'var(--text-secondary)' }}>Pending Batch</span>
+                        <span style={{ color: 'var(--faint)' }}>Pending Batch</span>
                       )}
                     </td>
-                    <td style={{ padding: '12px 16px' }}>
+                    <td style={{ padding: '12px 16px', color: 'var(--text)' }}>
                       {Math.round((r.identity_confidence || 0) * 100)}%
                     </td>
-                    <td style={{ padding: '12px 16px', color: 'var(--text-secondary)', fontSize: 12 }}>
+                    <td style={{ padding: '12px 16px', color: 'var(--muted)', fontSize: 12 }}>
                       {r.created_at ? new Date(r.created_at).toLocaleTimeString() : '—'}
                     </td>
                   </tr>
@@ -518,78 +477,65 @@ export default function StagingPipeline() {
               )}
             </tbody>
           </table>
+          </div>
         </div>
       )}
 
       {/* Tab: Open Knowledge Graph & Signals */}
       {activeTab === 'graph' && (
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 24 }}>
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 20 }}>
           {/* Knowledge Graph Metrics Banner */}
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: 16 }}>
-            <div style={{ background: 'var(--card-bg)', border: '1px solid var(--border)', borderRadius: 10, padding: '16px 20px' }}>
-              <div style={{ fontSize: 12, color: 'var(--text-secondary)', marginBottom: 4 }}>TOTAL ENTITIES</div>
-              <div style={{ fontSize: 24, fontWeight: 700, color: '#d4d4d8' }}>{knowledgeStats?.total_entities || knowledgeEntities.length}</div>
-              <div style={{ fontSize: 11, color: 'var(--text-secondary)', marginTop: 4 }}>Persons, Companies, Jobs, Schools</div>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: 14 }}>
+            <div className="sylva-card" style={{ padding: '16px 20px' }}>
+              <div style={{ fontSize: 11.5, fontWeight: 650, color: 'var(--faint)', marginBottom: 4 }}>TOTAL ENTITIES</div>
+              <div style={{ fontSize: 24, fontWeight: 750, color: 'var(--sky)' }}>{knowledgeStats?.total_entities || knowledgeEntities.length}</div>
+              <div style={{ fontSize: 11.5, color: 'var(--muted)', marginTop: 4 }}>Persons, Companies, Jobs, Schools</div>
             </div>
-            <div style={{ background: 'var(--card-bg)', border: '1px solid var(--border)', borderRadius: 10, padding: '16px 20px' }}>
-              <div style={{ fontSize: 12, color: 'var(--text-secondary)', marginBottom: 4 }}>RELATIONSHIPS</div>
-              <div style={{ fontSize: 24, fontWeight: 700, color: '#ffffff' }}>{knowledgeStats?.total_relationships || 0}</div>
-              <div style={{ fontSize: 11, color: 'var(--text-secondary)', marginTop: 4 }}>Employed By, Posted By, Attended</div>
+            <div className="sylva-card" style={{ padding: '16px 20px' }}>
+              <div style={{ fontSize: 11.5, fontWeight: 650, color: 'var(--faint)', marginBottom: 4 }}>RELATIONSHIPS</div>
+              <div style={{ fontSize: 24, fontWeight: 750, color: 'var(--brand)' }}>{knowledgeStats?.total_relationships || 0}</div>
+              <div style={{ fontSize: 11.5, color: 'var(--muted)', marginTop: 4 }}>Employed By, Posted By, Attended</div>
             </div>
-            <div style={{ background: 'var(--card-bg)', border: '1px solid var(--border)', borderRadius: 10, padding: '16px 20px' }}>
-              <div style={{ fontSize: 12, color: 'var(--text-secondary)', marginBottom: 4 }}>STAFFING & HIRING SIGNALS</div>
-              <div style={{ fontSize: 24, fontWeight: 700, color: '#a1a1aa' }}>{knowledgeStats?.total_signals || knowledgeSignals.length}</div>
-              <div style={{ fontSize: 11, color: 'var(--text-secondary)', marginTop: 4 }}>Hiring Surges, Certifications, Capabilities</div>
+            <div className="sylva-card" style={{ padding: '16px 20px' }}>
+              <div style={{ fontSize: 11.5, fontWeight: 650, color: 'var(--faint)', marginBottom: 4 }}>STAFFING &amp; HIRING SIGNALS</div>
+              <div style={{ fontSize: 24, fontWeight: 750, color: 'var(--violet)' }}>{knowledgeStats?.total_signals || knowledgeSignals.length}</div>
+              <div style={{ fontSize: 11.5, color: 'var(--muted)', marginTop: 4 }}>Hiring Surges, Certifications, Capabilities</div>
             </div>
-            <div style={{ background: 'var(--card-bg)', border: '1px solid var(--border)', borderRadius: 10, padding: '16px 20px' }}>
-              <div style={{ fontSize: 12, color: 'var(--text-secondary)', marginBottom: 4 }}>EXTENSIBLE OBSERVATIONS</div>
-              <div style={{ fontSize: 24, fontWeight: 700, color: '#d4d4d8' }}>{knowledgeStats?.total_observations || knowledgeObservations.length}</div>
-              <div style={{ fontSize: 11, color: 'var(--text-secondary)', marginTop: 4 }}>Zero-Loss Typed Observation Triples</div>
+            <div className="sylva-card" style={{ padding: '16px 20px' }}>
+              <div style={{ fontSize: 11.5, fontWeight: 650, color: 'var(--faint)', marginBottom: 4 }}>EXTENSIBLE OBSERVATIONS</div>
+              <div style={{ fontSize: 24, fontWeight: 750, color: 'var(--sand)' }}>{knowledgeStats?.total_observations || knowledgeObservations.length}</div>
+              <div style={{ fontSize: 11.5, color: 'var(--muted)', marginTop: 4 }}>Zero-Loss Typed Observation Triples</div>
             </div>
           </div>
 
           {/* Active Knowledge Entities & Signals Grid */}
-          <div style={{ display: 'grid', gridTemplateColumns: '1.2fr 1fr', gap: 20 }}>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 300px), 1fr))', gap: 16 }}>
             {/* Entities List */}
-            <div style={{ background: 'var(--card-bg)', border: '1px solid var(--border)', borderRadius: 12, overflow: 'hidden' }}>
-              <div style={{ padding: '14px 20px', borderBottom: '1px solid var(--border)', fontWeight: 600, fontSize: 14 }}>
+            <div className="sylva-card" style={{ padding: 0, overflow: 'hidden' }}>
+              <div style={{ padding: '14px 20px', borderBottom: '1px solid var(--line)', fontWeight: 650, fontSize: 14, color: 'var(--text)' }}>
                 Canonical Knowledge Entities ({knowledgeEntities.length})
               </div>
               <div style={{ maxHeight: 400, overflowY: 'auto' }}>
                 {knowledgeEntities.length === 0 ? (
-                  <div style={{ padding: 32, textAlign: 'center', color: 'var(--text-secondary)', fontSize: 13 }}>
+                  <div style={{ padding: 32, textAlign: 'center', color: 'var(--muted)', fontSize: 13 }}>
                     No knowledge entities extracted yet.
                   </div>
                 ) : (
                   knowledgeEntities.map((e) => (
-                    <div key={e.id} style={{ padding: '12px 20px', borderBottom: '1px solid var(--border)', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                    <div key={e.id} style={{ padding: '12px 20px', borderBottom: '1px solid var(--line)', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                       <div>
-                        <div style={{ fontWeight: 600, fontSize: 13 }}>{e.canonical_name}</div>
-                        <div style={{ fontSize: 11, color: 'var(--text-secondary)' }}>{e.primary_identifier}</div>
+                        <div style={{ fontWeight: 650, fontSize: 13, color: 'var(--text)' }}>{e.canonical_name}</div>
+                        <div style={{ fontSize: 11.5, color: 'var(--faint)' }}>{e.primary_identifier}</div>
                       </div>
                       <span
-                        style={{
-                          padding: '2px 8px',
-                          borderRadius: 4,
-                          fontSize: 11,
-                          fontWeight: 700,
-                          background:
-                            e.entity_type === 'PERSON'
-                              ? 'rgba(212, 212, 216, 0.15)'
-                              : e.entity_type === 'COMPANY'
-                              ? 'rgba(255, 255, 255, 0.08)'
-                              : e.entity_type === 'JOB'
-                              ? 'rgba(161, 161, 170, 0.15)'
-                              : 'rgba(255, 255, 255, 0.05)',
-                          color:
-                            e.entity_type === 'PERSON'
-                              ? '#d4d4d8'
-                              : e.entity_type === 'COMPANY'
-                              ? '#ffffff'
-                              : e.entity_type === 'JOB'
-                              ? '#a1a1aa'
-                              : '#d4d4d8',
-                        }}
+                        className={`sylva-badge ${
+                          e.entity_type === 'PERSON'
+                            ? 'sylva-badge--sky'
+                            : e.entity_type === 'COMPANY'
+                            ? 'sylva-badge--lime'
+                            : 'sylva-badge--sand'
+                        }`}
+                        style={{ fontSize: 11 }}
                       >
                         {e.entity_type}
                       </span>
@@ -600,25 +546,25 @@ export default function StagingPipeline() {
             </div>
 
             {/* Staffing Signals & Capabilities */}
-            <div style={{ background: 'var(--card-bg)', border: '1px solid var(--border)', borderRadius: 12, overflow: 'hidden' }}>
-              <div style={{ padding: '14px 20px', borderBottom: '1px solid var(--border)', fontWeight: 600, fontSize: 14 }}>
-                Business & Staffing Signals ({knowledgeSignals.length})
+            <div className="sylva-card" style={{ padding: 0, overflow: 'hidden' }}>
+              <div style={{ padding: '14px 20px', borderBottom: '1px solid var(--line)', fontWeight: 650, fontSize: 14, color: 'var(--text)' }}>
+                Business &amp; Staffing Signals ({knowledgeSignals.length})
               </div>
               <div style={{ maxHeight: 400, overflowY: 'auto' }}>
                 {knowledgeSignals.length === 0 ? (
-                  <div style={{ padding: 32, textAlign: 'center', color: 'var(--text-secondary)', fontSize: 13 }}>
+                  <div style={{ padding: 32, textAlign: 'center', color: 'var(--muted)', fontSize: 13 }}>
                     No active hiring signals or certifications detected.
                   </div>
                 ) : (
                   knowledgeSignals.map((s) => (
-                    <div key={s.id} style={{ padding: '14px 20px', borderBottom: '1px solid var(--border)' }}>
+                    <div key={s.id} style={{ padding: '14px 20px', borderBottom: '1px solid var(--line)' }}>
                       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 4 }}>
-                        <span style={{ fontWeight: 600, fontSize: 13 }}>{s.title}</span>
-                        <span style={{ fontSize: 10, padding: '1px 6px', borderRadius: 4, background: 'rgba(161, 161, 170, 0.15)', color: '#a1a1aa', fontWeight: 700 }}>
+                        <span style={{ fontWeight: 650, fontSize: 13, color: 'var(--text)' }}>{s.title}</span>
+                        <span className="sylva-badge sylva-badge--sky" style={{ fontSize: 10 }}>
                           {s.signal_type}
                         </span>
                       </div>
-                      <div style={{ fontSize: 12, color: 'var(--text-secondary)' }}>{s.description}</div>
+                      <div style={{ fontSize: 12.5, color: 'var(--muted)' }}>{s.description}</div>
                     </div>
                   ))
                 )}
@@ -637,9 +583,9 @@ export default function StagingPipeline() {
       {activeTab === 'review' && (
         <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
           {reviewQueue.length === 0 ? (
-            <div style={{ background: 'var(--card-bg)', border: '1px solid var(--border)', borderRadius: 12, padding: 36, textAlign: 'center', color: 'var(--text-secondary)' }}>
-              <CheckCircle2 size={32} color="#ffffff" style={{ marginBottom: 12 }} />
-              <div style={{ fontSize: 16, fontWeight: 600, color: 'var(--text-primary)', marginBottom: 4 }}>
+            <div className="sylva-card" style={{ padding: 36, textAlign: 'center', color: 'var(--muted)' }}>
+              <CheckCircle2 size={32} style={{ margin: '0 auto 12px', color: 'var(--good)' }} />
+              <div style={{ fontSize: 16, fontWeight: 650, color: 'var(--text)', marginBottom: 4 }}>
                 Review Queue is Clean
               </div>
               <div>No conflict or ambiguous identity records requiring manual review.</div>
@@ -648,99 +594,66 @@ export default function StagingPipeline() {
             reviewQueue.map((item) => (
               <div
                 key={item.staging_id}
+                className="sylva-card"
                 style={{
-                  background: 'var(--card-bg)',
-                  border: '1px solid var(--border)',
-                  borderRadius: 12,
                   padding: 20,
                   display: 'flex',
                   flexDirection: 'column',
                   gap: 12,
                 }}
               >
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start' }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: 12 }}>
                   <div>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 6 }}>
-                      <span style={{ fontWeight: 700, fontSize: 16 }}>{item.raw_name || 'Anonymous Candidate'}</span>
-                      <span style={{ padding: '2px 8px', borderRadius: 4, background: 'rgba(239, 68, 68, 0.15)', color: '#e41937', fontSize: 11, fontWeight: 700 }}>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 6, flexWrap: 'wrap' }}>
+                      <span style={{ fontWeight: 700, fontSize: 16, color: 'var(--text)' }}>{item.raw_name || 'Anonymous Candidate'}</span>
+                      <span className="sylva-badge sylva-badge--coral" style={{ fontSize: 11 }}>
                         {item.decision || 'REVIEW_REQUIRED'}
                       </span>
                     </div>
-                    <div style={{ display: 'flex', gap: 16, fontSize: 12, color: 'var(--text-secondary)' }}>
-                      <span>Title: <strong>{item.raw_title || '—'}</strong></span>
-                      <span>Company: <strong>{item.raw_company || '—'}</strong></span>
-                      <span>Email: <strong>{item.raw_email || '—'}</strong></span>
-                      <span>LinkedIn: <strong>{item.raw_linkedin ? 'Present' : 'None'}</strong></span>
+                    <div style={{ display: 'flex', gap: 16, flexWrap: 'wrap', fontSize: 12.5, color: 'var(--muted)' }}>
+                      <span>Title: <strong style={{ color: 'var(--text)' }}>{item.raw_title || '—'}</strong></span>
+                      <span>Company: <strong style={{ color: 'var(--text)' }}>{item.raw_company || '—'}</strong></span>
+                      <span>Email: <strong style={{ color: 'var(--text)' }}>{item.raw_email || '—'}</strong></span>
+                      <span>LinkedIn: <strong style={{ color: 'var(--text)' }}>{item.raw_linkedin ? 'Present' : 'None'}</strong></span>
                     </div>
                   </div>
 
                   <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
                     <button
+                      type="button"
                       onClick={() => handleReject(item.staging_id)}
-                      style={{
-                        padding: '6px 12px',
-                        borderRadius: 6,
-                        border: '1px solid var(--border)',
-                        background: 'var(--bg)',
-                        color: '#e41937',
-                        cursor: 'pointer',
-                        fontSize: 12,
-                        fontWeight: 600,
-                      }}
+                      className="sylva-btn sylva-btn--sm sylva-btn--glass"
+                      style={{ color: 'var(--bad)' }}
                     >
                       Dismiss
                     </button>
                     <button
+                      type="button"
                       onClick={() => handleCorrect(item.staging_id, item)}
-                      style={{
-                        padding: '6px 12px',
-                        borderRadius: 6,
-                        border: '1px solid var(--border)',
-                        background: 'var(--card-bg)',
-                        color: 'var(--text-primary)',
-                        cursor: 'pointer',
-                        fontSize: 12,
-                        fontWeight: 600,
-                      }}
+                      className="sylva-btn sylva-btn--sm sylva-btn--glass"
                     >
-                      ✎ Correct
+                      Correct
                     </button>
                     <button
+                      type="button"
                       onClick={() => handleNeverAccept(item.staging_id, item.raw_company || item.raw_name)}
-                      style={{
-                        padding: '6px 12px',
-                        borderRadius: 6,
-                        border: '1px solid rgba(228, 25, 55, 0.35)',
-                        background: 'rgba(239, 68, 68, 0.08)',
-                        color: '#e41937',
-                        cursor: 'pointer',
-                        fontSize: 12,
-                        fontWeight: 600,
-                      }}
+                      className="sylva-btn sylva-btn--sm sylva-btn--danger"
                     >
-                      🚫 Never Accept Pattern
+                      Never Accept Pattern
                     </button>
                     <button
+                      type="button"
                       onClick={() => handleApprove(item.staging_id)}
-                      style={{
-                        padding: '6px 14px',
-                        borderRadius: 6,
-                        border: 'none',
-                        background: '#ffffff',
-                        color: '#fff',
-                        cursor: 'pointer',
-                        fontSize: 12,
-                        fontWeight: 600,
-                      }}
+                      className="sylva-btn sylva-btn--sm sylva-btn--primary"
                     >
-                      ✓ Approve
+                      Approve
                     </button>
                   </div>
                 </div>
 
                 {/* Why Was This Held? Forensic Panel */}
                 <div style={{ background: 'rgba(234, 179, 8, 0.06)', border: '1px solid rgba(234, 179, 8, 0.25)', borderRadius: 8, padding: '10px 14px' }}>
-                  <div style={{ fontSize: 11, fontWeight: 800, color: '#a1a1aa', textTransform: 'uppercase', letterSpacing: '0.05em', marginBottom: 4, display: 'flex', alignItems: 'center', gap: 6 }}>
+                  <div style={{ fontSize: 11, fontWeight: 800, color: 'var(--faint)', textTransform: 'uppercase', letterSpacing: '0.05em', marginBottom: 4, display: 'flex', alignItems: 'center', gap: 6 }}>
                     <span>🛡️ WHY WAS THIS HELD?</span>
                   </div>
                   <div style={{ fontSize: 13, color: 'var(--text-primary)', fontWeight: 500 }}>

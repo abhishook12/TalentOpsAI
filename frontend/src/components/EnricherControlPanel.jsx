@@ -1,4 +1,5 @@
 import { useState, useEffect } from 'react'
+import { Play, Pause, Square } from 'lucide-react'
 import { toast } from 'react-hot-toast'
 import api, { getErrorMessage } from '../services/api'
 import { SectionHeader, ShellCard, GhostButton, Badge, PrimaryButton } from './CommandCenter'
@@ -113,23 +114,23 @@ export default function EnricherControlPanel() {
         <GhostButton 
           disabled={loading || actionLoading || state?.status === 'running'} 
           onClick={() => handleControl('start')}
-          style={{ borderColor: 'rgba(255, 255, 255, 0.08)', color: 'var(--success)' }}
+          style={{ borderColor: 'var(--brand-border)', color: 'var(--good)' }}
         >
-          <i className="ti ti-player-play" /> Start
+          <Play size={14} /> Start
         </GhostButton>
         <GhostButton 
           disabled={loading || actionLoading || state?.status !== 'running'} 
           onClick={() => handleControl('pause')}
-          style={{ borderColor: 'rgba(234, 179, 8, 0.3)', color: 'var(--warning)' }}
+          style={{ borderColor: 'color-mix(in oklab, var(--sand) 40%, transparent)', color: 'var(--warning)' }}
         >
-          <i className="ti ti-player-pause" /> Pause
+          <Pause size={14} /> Pause
         </GhostButton>
         <GhostButton 
           disabled={loading || actionLoading || state?.status === 'stopped'} 
           onClick={() => handleControl('stop')}
-          style={{ borderColor: 'rgba(228, 25, 55, 0.35)', color: 'var(--danger)' }}
+          style={{ borderColor: 'color-mix(in oklab, var(--coral) 40%, transparent)', color: 'var(--bad)' }}
         >
-          <i className="ti ti-player-stop" /> Stop
+          <Square size={14} /> Stop
         </GhostButton>
       </div>
 

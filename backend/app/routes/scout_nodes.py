@@ -37,6 +37,7 @@ from ..models.extension_models import (
 from ..services.auth_service import (
     get_current_user_from_request,
     create_access_token,
+    require_admin,
     SECRET_KEY,
     ALGORITHM,
 )
@@ -44,6 +45,7 @@ from ..services.scout_node_service import (
     record_scout_heartbeat,
     get_all_scout_nodes_telemetry,
 )
+from ..config import PRIMARY_ADMIN_EMAIL, is_primary_admin
 
 logger = logging.getLogger("talentops.scout_nodes")
 router = APIRouter(prefix="/scout", tags=["Scout Node Telemetry"])
@@ -165,8 +167,8 @@ def generate_scout_activation_code(
     if req.target_user_email and req.target_user_email.strip():
         # Security hard-lock: only superadmin or admin can generate codes on behalf of others
         is_admin_user = (
-            (current_user.email or "").strip().lower() == "abhishekjadon824@gmail.com"
-            or (hasattr(current_user, "role") and getattr(current_user.role, "name", "") == "admin")
+            is_primary_admin(current_user.email)
+            or (hasattr(current_user, "role") and getattr(current_user.role, "name", "") in ("admin", "superadmin"))
         )
         if not is_admin_user:
             raise HTTPException(status_code=403, detail="Only administrators can generate activation codes for other users")
@@ -355,7 +357,7 @@ def init_device_flow(req: DeviceFlowInitRequest, db: Session = Depends(get_db)):
     })
 
     # Get a valid owner_user_id placeholder (admin) — will be reassigned on verify
-    admin = db.query(User).filter(User.email == "abhishekjadon824@gmail.com").first()
+    admin = db.query(User).filter(User.email == PRIMARY_ADMIN_EMAIL).first()
     placeholder_owner = admin.id if admin else 1
 
     code_record = ExtensionActivationCode(
@@ -496,8 +498,8 @@ def verify_device_flow_code(
     if req.target_user_email and req.target_user_email.strip():
         # Security hard-lock: only superadmin or admin can force-pair devices to other users
         is_admin_user = (
-            (current_user.email or "").strip().lower() == "abhishekjadon824@gmail.com"
-            or (hasattr(current_user, "role") and getattr(current_user.role, "name", "") == "admin")
+            is_primary_admin(current_user.email)
+            or (hasattr(current_user, "role") and getattr(current_user.role, "name", "") in ("admin", "superadmin"))
         )
         if not is_admin_user:
             raise HTTPException(status_code=403, detail="Only administrators can force-pair devices to other users")
@@ -642,8 +644,8 @@ def get_provisionable_users(
     and activation code provisioning. Accessible only by Administrators.
     """
     is_admin_user = (
-        (current_user.email or "").strip().lower() == "abhishekjadon824@gmail.com"
-        or (hasattr(current_user, "role") and getattr(current_user.role, "name", "") == "admin")
+        is_primary_admin(current_user.email)
+        or (hasattr(current_user, "role") and getattr(current_user.role, "name", "") in ("admin", "superadmin"))
     )
     if not is_admin_user:
         raise HTTPException(status_code=403, detail="Admin authorization required")
@@ -706,7 +708,7 @@ def revoke_scout_device(
     if not device:
         raise HTTPException(status_code=404, detail="Device not found")
 
-    is_admin = current_user.email.lower().strip() == "abhishekjadon824@gmail.com"
+    is_admin = is_primary_admin(current_user.email) or (hasattr(current_user, "role") and getattr(current_user.role, "name", "") in ("admin", "superadmin"))
     if not is_admin and device.owner_user_id != current_user.id:
         raise HTTPException(status_code=403, detail="Not authorized to revoke this device")
 
@@ -732,7 +734,7 @@ def rename_scout_device(
     if not device:
         raise HTTPException(status_code=404, detail="Device not found")
 
-    is_admin = current_user.email.lower().strip() == "abhishekjadon824@gmail.com"
+    is_admin = is_primary_admin(current_user.email) or (hasattr(current_user, "role") and getattr(current_user.role, "name", "") in ("admin", "superadmin"))
     if not is_admin and device.owner_user_id != current_user.id:
         raise HTTPException(status_code=403, detail="Not authorized to rename this device")
 
@@ -1106,7 +1108,7 @@ def get_fleet_operations_stats(
 def toggle_remote_killswitch(
     req: KillSwitchToggleRequest,
     db: Session = Depends(get_db),
-    current_user: User = Depends(get_current_user_from_request),
+    current_user: User = Depends(require_admin),
 ):
     """
     Toggle remote kill-switches (capture_engine_enabled, sync_enabled, ai_signals_enabled).

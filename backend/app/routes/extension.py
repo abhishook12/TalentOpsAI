@@ -48,6 +48,7 @@ from ..services.auth_service import (
     SECRET_KEY,
     ALGORITHM,
 )
+from ..config import PRIMARY_ADMIN_EMAIL, is_primary_admin
 from ..utils.normalizer import normalize_text, extract_domain, validate_human_name
 
 logger = logging.getLogger("talentops.extension")
@@ -162,7 +163,7 @@ class VisionAnalyzeRequest(BaseModel):
 def is_admin_user(user: User) -> bool:
     if not user:
         return False
-    return (user.email or "").lower().strip() == "abhishekjadon824@gmail.com"
+    return is_primary_admin(user.email) or (user.role and user.role.name.lower() in ("admin", "superadmin"))
 
 
 import jwt as _jwt
@@ -191,18 +192,22 @@ async def get_extension_user(
 @router.post("/auto-activate")
 def auto_activate_extension(
     req: Optional[dict] = None,
-    db: Session = Depends(get_db)
+    db: Session = Depends(get_db),
+    admin: User = Depends(require_role(["superadmin", "admin"]))
 ):
     """
-    Auto-activate extension silently without requiring any code entry.
-    Instantly registers the device and issues a 1-year scoped JWT.
+    Auto-activate extension endpoint (strictly restricted to administrators in dev; disabled in prod).
     """
+    from ..config import IS_PRODUCTION
+    if IS_PRODUCTION:
+        raise HTTPException(status_code=404, detail="Not found")
+
     device_id = (req or {}).get("device_id") if isinstance(req, dict) else None
     if not device_id:
         device_id = f"ext-{secrets.token_hex(6)}"
 
-    # Get admin owner — use the known admin email, then fallback to first user
-    admin = db.query(User).filter(User.email == "abhishekjadon824@gmail.com").first()
+    # Get admin owner — use configured primary admin email, then fallback to first user
+    admin = db.query(User).filter(User.email == PRIMARY_ADMIN_EMAIL).first()
     if not admin:
         admin = db.query(User).first()
     owner_id = admin.id if admin else 1
@@ -1356,7 +1361,7 @@ def download_extension_zip(
         except Exception:
             pass
     else:
-        admin = db.query(User).filter(User.email == "abhishekjadon824@gmail.com").first() or db.query(User).first()
+        admin = db.query(User).filter(User.email == PRIMARY_ADMIN_EMAIL).first() or db.query(User).first()
         if admin:
             user_id = admin.id
             user_email = admin.email

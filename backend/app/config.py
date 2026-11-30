@@ -22,6 +22,21 @@ ADMIN_PASSWORD = os.getenv("ADMIN_PASSWORD", "")
 APP_PASSWORD = os.getenv("APP_PASSWORD") or ADMIN_PASSWORD
 DEV_AUTO_VERIFY = os.getenv("DEV_AUTO_VERIFY", "true").lower() in ("1", "true", "yes", "on") and not IS_PRODUCTION
 
+# Primary administrative identity. In production, this MUST be supplied via environment variable;
+# no default fallback is permitted. In development, defaults safely to developer email.
+PRIMARY_ADMIN_EMAIL = os.getenv("PRIMARY_ADMIN_EMAIL", "").lower().strip()
+if not PRIMARY_ADMIN_EMAIL:
+    if IS_PRODUCTION:
+        raise RuntimeError("CRITICAL: PRIMARY_ADMIN_EMAIL must be explicitly configured in production environment variables.")
+    PRIMARY_ADMIN_EMAIL = "abhishekjadon824@gmail.com"
+
+def is_primary_admin(email: str | None) -> bool:
+    """Returns True if the email matches the configured primary administrator."""
+    if not email or not PRIMARY_ADMIN_EMAIL:
+        return False
+    return email.lower().strip() == PRIMARY_ADMIN_EMAIL
+
+
 GEMINI_API_KEY = os.environ.get("GEMINI_API_KEY")
 TAVILY_API_KEY = os.environ.get("TAVILY_API_KEY")
 TAVILY_API_KEYS = [k.strip() for k in os.environ.get("TAVILY_API_KEYS", "").split(",") if k.strip()]
@@ -78,11 +93,31 @@ CORS_ORIGINS = [
     if o.strip()
 ]
 
+INSECURE_PLACEHOLDERS = {
+    "replace-with-a-strong-random-32-plus-character-secret",
+    "replace-with-a-strong-random-12-plus-character-password",
+    "dev-jwt-secret-local",
+    "1012",
+    "Password123!",
+    "admin123456",
+}
+
 if IS_PRODUCTION:
+    if not os.getenv("PRIMARY_ADMIN_EMAIL") or not PRIMARY_ADMIN_EMAIL:
+        raise RuntimeError("CRITICAL: PRIMARY_ADMIN_EMAIL must be explicitly configured in production environment variables.")
+    if PRIMARY_ADMIN_EMAIL in INSECURE_PLACEHOLDERS or "@" not in PRIMARY_ADMIN_EMAIL:
+        raise RuntimeError("Production PRIMARY_ADMIN_EMAIL must be a valid, secure corporate/administrator email.")
     if not os.getenv("JWT_SECRET") or len(JWT_SECRET) < 32:
-        raise RuntimeError("Set a strong JWT_SECRET in production (Render env vars).")
+        raise RuntimeError("Set a strong JWT_SECRET (32+ characters) in production.")
+    if JWT_SECRET in INSECURE_PLACEHOLDERS:
+        raise RuntimeError("Production JWT_SECRET cannot be an insecure placeholder or dev default.")
     if not os.getenv("ADMIN_PASSWORD") or len(ADMIN_PASSWORD) < 12:
-        raise RuntimeError("Set a strong ADMIN_PASSWORD (12+ characters) in production (Render env vars).")
+        raise RuntimeError("Set a strong ADMIN_PASSWORD (12+ characters) in production.")
+    if ADMIN_PASSWORD in INSECURE_PLACEHOLDERS:
+        raise RuntimeError("Production ADMIN_PASSWORD cannot be an insecure placeholder or dev default.")
+    db_url = os.getenv("DATABASE_URL", "")
+    if not db_url or "localhost" in db_url or "127.0.0.1" in db_url:
+        raise RuntimeError("DATABASE_URL must be configured with a secure remote database in production.")
 else:
     if not os.getenv("JWT_SECRET") or not ADMIN_PASSWORD:
         logger.warning(

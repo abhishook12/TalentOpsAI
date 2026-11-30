@@ -2,6 +2,16 @@ function cx(...values) {
   return values.filter(Boolean).join(' ')
 }
 
+function renderIcon(icon, className, size = 16) {
+  if (!icon) return null
+  if (typeof icon === 'function' || (typeof icon === 'object' && icon.$$typeof && !icon.type)) {
+    const IconComp = icon
+    return <IconComp className={className} size={size} strokeWidth={2} />
+  }
+  if (typeof icon === 'object') return icon
+  return null
+}
+
 export function ShellCard({ children, className = '', style = {} }) {
   return (
     <div className={cx('cc-card', className)} style={style}>
@@ -16,7 +26,7 @@ export function SectionHeader({ title, subtitle, action, eyebrow, icon }) {
       <div style={{ minWidth: 0 }}>
         {eyebrow && <div className="cc-eyebrow">{eyebrow}</div>}
         <div className="cc-title-row">
-          {icon && <i className={`ti ${icon} cc-title-icon`} />}
+          {renderIcon(icon, 'cc-title-icon', 18)}
           <div style={{ minWidth: 0 }}>
             <h2 className="cc-section-title">{title}</h2>
             {subtitle && <p className="cc-section-subtitle">{subtitle}</p>}
@@ -33,7 +43,7 @@ export function MetricCard({ label, value, sublabel, tone = 'neutral', icon, con
     <div className={cx('cc-metric', contrast && 'cc-metric-contrast', tone && `cc-tone-${tone}`)}>
       <div className="cc-metric-top">
         <div className="cc-metric-label">{label}</div>
-        {icon && <i className={`ti ${icon} cc-metric-icon`} />}
+        {renderIcon(icon, 'cc-metric-icon', 17)}
       </div>
       <div className="cc-metric-value">{value ?? '—'}</div>
       {sublabel && <div className="cc-metric-sub">{sublabel}</div>}
@@ -72,7 +82,7 @@ export function ProgressBar({ value = 0, tone = 'accent' }) {
 export function EmptyState({ icon, title, description, action }) {
   return (
     <div className="cc-empty">
-      {icon && <i className={`ti ${icon} cc-empty-icon`} />}
+      {renderIcon(icon, 'cc-empty-icon', 24)}
       <div className="cc-empty-title">{title}</div>
       {description && <div className="cc-empty-desc">{description}</div>}
       {action && <div className="cc-empty-action">{action}</div>}
@@ -84,7 +94,7 @@ export function TimelineItem({ title, meta, description, tone = 'neutral', icon 
   return (
     <div className="cc-timeline-item">
       <div className={cx('cc-timeline-dot', `cc-tone-${tone}`)}>
-        {icon ? <i className={`ti ${icon}`} /> : null}
+        {renderIcon(icon, '', 14)}
       </div>
       <div style={{ minWidth: 0 }}>
         <div className="cc-timeline-title">{title}</div>

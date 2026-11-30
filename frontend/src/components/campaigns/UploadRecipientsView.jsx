@@ -157,7 +157,7 @@ export default function UploadRecipientsView({ onAddRecipients }) {
                           {!mapping.email ? (
                             <span className="text-[var(--text-muted)]">Pending map</span>
                           ) : isValid ? (
-                            <span className="text-white">Valid</span>
+                            <span style={{ color: 'var(--tone-lime-ink)' }} className="font-semibold">Valid</span>
                           ) : (
                             <span className="text-red-500 font-medium">Invalid Email</span>
                           )}
@@ -175,16 +175,16 @@ export default function UploadRecipientsView({ onAddRecipients }) {
           <div className="text-xs text-[var(--text-muted)]">
             {mapping.email && (
               <>
-                <span className="text-white font-medium">{data.filter(r => /^[a-zA-Z0-9_.+-]+@[a-zA-Z0-9-]+\.[a-zA-Z0-9-.]+$/.test(r[mapping.email]?.trim().toLowerCase())).length} Valid</span>
+                <span style={{ color: 'var(--tone-lime-ink)' }} className="font-semibold">{data.filter(r => /^[a-zA-Z0-9_.+-]+@[a-zA-Z0-9-]+\.[a-zA-Z0-9-.]+$/.test(r[mapping.email]?.trim().toLowerCase())).length} Valid</span>
                 {' • '}
-                <span className="text-red-500 font-medium">{data.filter(r => !/^[a-zA-Z0-9_.+-]+@[a-zA-Z0-9-]+\.[a-zA-Z0-9-.]+$/.test(r[mapping.email]?.trim().toLowerCase())).length} Invalid</span>
+                <span style={{ color: 'var(--tone-coral-ink)' }} className="font-semibold">{data.filter(r => !/^[a-zA-Z0-9_.+-]+@[a-zA-Z0-9-]+\.[a-zA-Z0-9-.]+$/.test(r[mapping.email]?.trim().toLowerCase())).length} Invalid</span>
               </>
             )}
           </div>
           <button 
             onClick={handleImport}
             disabled={!mapping.email}
-            className="px-4 py-2 bg-[var(--brand)] text-[var(--text-inverse)] text-sm font-medium rounded-lg shadow flex items-center gap-2 hover:bg-[var(--brand)]/90 disabled:opacity-50 transition-colors"
+            className="sylva-btn sylva-btn--primary"
           >
             Import Valid Rows <ArrowRight size={16} />
           </button>

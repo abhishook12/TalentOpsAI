@@ -181,7 +181,7 @@ export default function TrustedDevices() {
       }))
       
       // Reload devices from backend to reflect exact state
-      await loadDevices();
+      await fetchData(true);
       
       toast.success(`Successfully updated ${actionTargets.length} device${actionTargets.length > 1 ? 's' : ''}`)
       setSelectedIds(new Set())

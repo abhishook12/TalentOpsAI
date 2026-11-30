@@ -1,5 +1,39 @@
 import React, { useEffect, useMemo, useState, useCallback } from 'react'
 import { useNavigate } from '@tanstack/react-router'
+import {
+  Sparkles,
+  Code,
+  FolderPlus,
+  Share2,
+  Download,
+  Search,
+  Loader2,
+  SlidersHorizontal,
+  X,
+  AlertTriangle,
+  Columns3,
+  ArrowUpDown,
+  Target,
+  Pencil,
+  Copy,
+  UserSearch,
+  Building2,
+  MapPin,
+  Briefcase,
+  Send,
+  User,
+  Mail,
+  Phone,
+  ExternalLink,
+  Calendar,
+  BadgeCheck,
+  CheckCircle2,
+  Database,
+  FileText,
+  ChevronDown,
+  LockOpen,
+  Save,
+} from 'lucide-react'
 import { exportToExcel } from '../services/export'
 import api, { API, getErrorMessage, logAction } from '../services/api'
 import { CompanyIdentity } from '../components/CompanyIdentity'
@@ -8,10 +42,17 @@ import SaveToTalentPoolModal from '../components/talent_pools/SaveToTalentPoolMo
 import { useAuth } from '../context/AuthContext'
 import NaturalLanguageFilter from '../components/ai/NaturalLanguageFilter'
 import AIExplainabilityModal from '../components/ai/AIExplainabilityModal'
-import EvidenceBadge from '../components/ai/EvidenceBadge'
 import PersonIntelligenceWorkspace from '../components/ai/PersonIntelligenceWorkspace'
 import CompanyIntelligenceWorkspace from '../components/ai/CompanyIntelligenceWorkspace'
 import SourceProvenanceBadge from '../components/common/SourceProvenanceBadge'
+import {
+  SylvaPageHeader,
+  SylvaCard,
+  SylvaButton,
+  SylvaBadge,
+  SylvaDialog,
+  LinkedInIcon,
+} from '../components/sylva'
 
 function initials(name) {
   const parts = (name || '').trim().split(' ').filter(Boolean)
@@ -20,6 +61,7 @@ function initials(name) {
 }
 
 function matchTypeFor(rec, q) {
+  if (rec?.match_tier) return rec.match_tier === 'EXACT' ? 'Exact' : rec.match_tier
   const s = (q || '').trim().toLowerCase()
   if (!s) return 'Fuzzy'
   const name = (rec?.recruiter_name || '').toLowerCase()
@@ -44,8 +86,6 @@ function safe(v) {
   return v && String(v).trim() ? String(v).trim() : 'Not available'
 }
 
-const CONTACT_SLOT_COUNT = 3
-
 const EDIT_FORM_FIELDS = [
   ['Full name', 'recruiter_name'],
   ['Email', 'email'],
@@ -63,21 +103,40 @@ const EDIT_FORM_FIELDS = [
 
 function contactSlots(values, fallback) {
   const list = Array.isArray(values) && values.length
-    ? values.filter(v => v && String(v).trim())
+    ? values.filter((v) => v && String(v).trim())
     : fallback && String(fallback).trim()
       ? [String(fallback).trim()]
       : []
-  // Only return slots that have actual data; if none, return one empty slot so the UI renders
   return list.length ? list : ['']
 }
 
-function badgeForMatch(matchType) {
-  const exact = matchType === 'Exact'
+function emailStatusMeta(statusVal, isDeliverable) {
+  const s = String(statusVal || (isDeliverable ? 'verified' : 'unverified')).toLowerCase()
+  const bad = ['invalid', 'suspicious', 'domain_mismatch', 'bounced', 'undeliverable', 'rejected'].includes(s)
+  const good = isDeliverable === true || ['verified', 'valid', 'smtp_verified', 'mx_verified', 'deliverable', 'catchall_verified', 'pattern_verified', 'likely_deliverable'].includes(s)
   return {
-    label: exact ? 'EXACT' : 'FUZZY',
-    bg: exact ? 'rgba(255, 255, 255, 0.1)' : 'rgba(255, 255, 255, 0.05)',
-    fg: exact ? '#ffffff' : '#a1a1aa',
-    border: exact ? 'rgba(255, 255, 255, 0.2)' : 'rgba(255, 255, 255, 0.1)',
+    status: s,
+    label: s.replaceAll('_', ' '),
+    bad,
+    good,
+    tone: bad ? 'coral' : (good ? 'lime' : 'neutral'),
+    color: bad ? 'var(--tone-coral-ink, #dc2626)' : (good ? 'var(--tone-lime-ink)' : 'var(--text-muted)'),
+  }
+}
+
+function badgeForMatch(matchType, rec) {
+  const tier = rec?.match_tier
+    ? String(rec.match_tier).toUpperCase()
+    : (matchType === 'Exact' ? 'EXACT' : matchType === 'STRONG' ? 'STRONG' : 'FUZZY')
+  const fields = Array.isArray(rec?.matched_fields) && rec.matched_fields.length
+    ? rec.matched_fields.map((f) => String(f).replaceAll('_', ' ').toUpperCase())
+    : []
+  const label = fields.length ? `${tier} · ${fields.slice(0, 2).join(' + ')}` : tier
+  const tone = tier === 'EXACT' ? 'lime' : (tier === 'STRONG' ? 'sky' : 'neutral')
+  return {
+    label,
+    tone,
+    title: rec?.match_explanation || `${label} match`,
   }
 }
 
@@ -99,15 +158,10 @@ function parseLooseJson(value) {
 
 function flattenValue(value) {
   if (value == null) return []
-  if (Array.isArray(value)) {
-    return value.flatMap(flattenValue)
-  }
-  if (typeof value === 'object') {
-    return [JSON.stringify(value)]
-  }
+  if (Array.isArray(value)) return value.flatMap(flattenValue)
+  if (typeof value === 'object') return [JSON.stringify(value)]
   const text = String(value).trim()
-  if (!text) return []
-  return [text]
+  return text ? [text] : []
 }
 
 function dedupeValues(values, normalizer = (value) => value.toLowerCase()) {
@@ -143,20 +197,14 @@ function collectContactValues(record, matcher) {
     values.push(...flattenValue(value))
   }
 
-  buckets.forEach((bucket) => {
-    visit(bucket)
-  })
-
+  buckets.forEach((bucket) => visit(bucket))
   return values
 }
 
 function splitLooseList(value) {
   if (!value) return []
   if (Array.isArray(value)) return value.flatMap(splitLooseList)
-  return String(value)
-    .split(/[,\n;|]+/)
-    .map((item) => item.trim())
-    .filter(Boolean)
+  return String(value).split(/[,\n;|]+/).map((item) => item.trim()).filter(Boolean)
 }
 
 function collectTextValuesDeep(value) {
@@ -189,14 +237,38 @@ function extractPhonesFromText(values) {
   return dedupeValues(matches, (value) => value.replace(/[^\d+]/g, ''))
 }
 
-const SearchResultRow = React.memo(function SearchResultRow({ r, active, query, onClick }) {
+const SearchResultRow = React.memo(function SearchResultRow({ r, active, query, visibleCols, onClick }) {
   const mt = matchTypeFor(r, query)
-  const badge = badgeForMatch(mt)
-  
+  const badge = badgeForMatch(mt, r)
+  const emMeta = emailStatusMeta(r.email_status, r.is_deliverable)
+
+  const freeDoms = ['gmail.com', 'yahoo.com', 'hotmail.com', 'outlook.com', 'aol.com', 'icloud.com']
+  const emailDom = r.email && r.email.includes('@') && !freeDoms.includes(r.email.split('@')[1].trim().toLowerCase())
+    ? r.email.split('@')[1].trim().toLowerCase()
+    : null
+  const inferredName = emailDom
+    ? emailDom.split('.')[0].replace(/[-_]+/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase())
+    : null
+  const domain = (r.company && r.company.primary_domain) || r.company_domain || r.website || r.email_pattern || emailDom
+  const name = (r.company && (r.company.canonical_name || r.company.company_name)) || r.company_name || inferredName
+  const logo = (r.company && r.company.logo_url) || r.logo_url
+
+  const extraCount = [
+    r.email2,
+    r.email3,
+    r.email4,
+    ...(Array.isArray(r.all_emails) ? r.all_emails.filter((e) => e && e !== r.email) : []),
+  ].filter(Boolean).length
+
+  const cols = visibleCols || { email: true, phone: true, company: true, match: true }
+
   return (
     <button
+      className="sylva-search-row-btn"
       data-testid="search-result-row"
       data-recruiter-id={r.recruiter_id}
+      data-active={active ? 'true' : 'false'}
+      type="button"
       onClick={() => onClick(r.recruiter_id)}
       style={{
         width: '100%',
@@ -204,141 +276,104 @@ const SearchResultRow = React.memo(function SearchResultRow({ r, active, query, 
         textAlign: 'left',
         border: 'none',
         borderBottom: '1px solid var(--card-border)',
-        background: active ? 'rgba(184, 213, 160, 0.08)' : 'transparent',
+        background: active ? 'var(--tone-lime-bg)' : 'transparent',
         padding: 0,
         cursor: 'pointer',
-        transition: 'background 0.12s ease',
-      }}
-      onMouseEnter={(e) => {
-        if (!active) e.currentTarget.style.background = 'rgba(255, 255, 255, 0.025)';
-      }}
-      onMouseLeave={(e) => {
-        if (!active) e.currentTarget.style.background = 'transparent';
+        transition: 'background 0.14s ease',
       }}
     >
       {active && (
-        <div
-          style={{
-            position: 'absolute',
-            left: 0,
-            top: 0,
-            bottom: 0,
-            width: 3,
-            background: 'var(--brand)',
-            zIndex: 1,
-          }}
-        />
+        <div style={{ position: 'absolute', left: 0, top: 0, bottom: 0, width: 3, background: 'var(--accent)', zIndex: 1 }} />
       )}
       <div
+        className="sylva-search-row"
         style={{
-          display: 'grid',
-          gridTemplateColumns: '1.2fr 1.2fr 0.9fr 1.1fr 0.55fr',
-          gap: 12,
-          padding: '14px 16px',
-          alignItems: 'center',
+          padding: '12px 16px',
           fontSize: 13,
           color: 'var(--text-secondary)',
         }}
       >
-        <div style={{ color: 'var(--text-primary)', fontWeight: 700, display: 'flex', alignItems: 'center', gap: 10 }}>
+        <div style={{ color: 'var(--text-primary)', fontWeight: 700, display: 'flex', alignItems: 'center', gap: 10, minWidth: 0 }}>
           <div
             style={{
               width: 32,
               height: 32,
               borderRadius: '50%',
-              border: '1px solid rgba(255, 255, 255, 0.16)',
-              background: '#1c1c21',
+              border: '1px solid var(--card-border)',
+              background: 'var(--tone-lime-bg)',
+              color: 'var(--tone-lime-ink)',
               display: 'grid',
               placeItems: 'center',
               fontSize: 11,
-              fontWeight: 800,
-              color: '#ffffff',
+              fontWeight: 700,
               flexShrink: 0,
             }}
           >
             {initials(r.recruiter_name)}
           </div>
           <div style={{ minWidth: 0 }}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: 6, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', flexWrap: 'wrap' }}>
-              <span style={{ fontSize: 14, fontWeight: 600, color: 'var(--text-primary)' }}>{safe(r.recruiter_name)}</span>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
+              <span style={{ fontSize: 13.5, fontWeight: 650, color: 'var(--text-primary)' }}>{safe(r.recruiter_name)}</span>
+              {r.name_inferred && (
+                <span style={{ fontSize: 10, padding: '1px 5px', borderRadius: 4, background: 'var(--pill-bg)', color: 'var(--tone-sky-ink)', fontWeight: 600 }} title="Last name inferred from email">
+                  Inferred
+                </span>
+              )}
               <SourceProvenanceBadge source={r.data_source} size="xs" detailed={false} />
             </div>
-            <div style={{ marginTop: 2, fontSize: 12.5, color: 'var(--text-secondary)', display: 'flex', alignItems: 'center', gap: 6, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
-              <span>{r.specialization || r.title || 'General Talent Acquisition'}</span>
-              {r.timezone_code && (
-                <span style={{ fontSize: 11, color: 'var(--text-muted)' }}>• {r.timezone_code}</span>
-              )}
+            <div style={{ marginTop: 2, fontSize: 12, color: 'var(--text-secondary)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+              {r.title || r.specialization || 'Not available'}
+              {r.timezone_code ? ` • ${r.timezone_code}` : ''}
             </div>
-            <div style={{ marginTop: 2, fontSize: 12, color: 'var(--text-muted)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+            <div style={{ marginTop: 2, fontSize: 11.5, color: 'var(--text-muted)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
               {r.location || (r.city ? `${r.city}, ${r.state || ''}` : '') || r.state || (r.match_reason ? `Match: ${labelizeMatchReason(r.match_reason)}` : '')}
             </div>
           </div>
         </div>
-        <div style={{ whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', fontSize: 13 }}>
-          <div style={{ color: 'var(--text-primary)', fontWeight: 400 }}>{safe(r.email)}</div>
-          {(() => {
-            const extraCount = [
-              r.email2, r.email3, r.email4,
-              ...(Array.isArray(r.all_emails) ? r.all_emails.filter(e => e && e !== r.email) : [])
-            ].filter(Boolean).length;
-            if (extraCount > 0) {
-              return (
-                <div style={{ fontSize: 10, color: 'var(--text-muted)', marginTop: 2, display: 'flex', alignItems: 'center', gap: 2 }}>
-                  +{extraCount} More <i className="ti ti-chevron-down" style={{ fontSize: 9 }} />
-                </div>
-              );
-            }
-            return r.is_deliverable !== false ? (
-              <div style={{ fontSize: 10.5, color: 'var(--brand)', fontWeight: 500, marginTop: 2 }}>✓ MX Verified</div>
-            ) : null;
-          })()}
-        </div>
-        <div style={{ whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{safe(r.phone)}</div>
-        <div style={{ flex: 1, minWidth: 0, overflow: 'hidden' }}>
-          {(() => {
-            const freeDoms = ['gmail.com', 'yahoo.com', 'hotmail.com', 'outlook.com', 'aol.com', 'icloud.com'];
-            const emailDom = r.email && r.email.includes('@') && !freeDoms.includes(r.email.split('@')[1].trim().toLowerCase())
-              ? r.email.split('@')[1].trim().toLowerCase()
-              : null;
-            const inferredName = emailDom
-              ? emailDom.split('.')[0].replace(/[-_]+/g, ' ').replace(/\b\w/g, c => c.toUpperCase())
-              : null;
 
-            const domain = (r.company && r.company.primary_domain) || r.company_domain || r.website || r.email_pattern || emailDom;
-            const name = (r.company && (r.company.canonical_name || r.company.company_name)) || r.company_name || inferredName;
-            const logo = (r.company && r.company.logo_url) || r.logo_url;
+        {cols.email && (
+          <div style={{ whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', fontSize: 12.5 }}>
+            <div style={{ color: emMeta.bad ? 'var(--tone-coral-ink, #dc2626)' : 'var(--text-primary)' }}>{safe(r.email)}</div>
+            {extraCount > 0 ? (
+              <div style={{ fontSize: 10.5, color: 'var(--text-muted)', marginTop: 2, display: 'inline-flex', alignItems: 'center', gap: 2 }}>
+                +{extraCount} More <ChevronDown size={10} />
+              </div>
+            ) : r.email ? (
+              <div
+                style={{ fontSize: 10.5, color: emMeta.color, fontWeight: 600, marginTop: 2 }}
+                title={r.email_validation_reason || ''}
+              >
+                {emMeta.bad ? `⚠ ${emMeta.label}` : emMeta.label}
+              </div>
+            ) : null}
+          </div>
+        )}
 
-            return (
-              <CompanyIdentity 
-                domain={domain} 
-                name={name} 
-                logo_url={logo}
-                interactive={false}
-                size={36}
-                logoSize={24}
-                style={{ padding: 0 }}
-              />
-            );
-          })()}
-        </div>
-        <div>
-          <span
-            style={{
-              display: 'inline-flex',
-              alignItems: 'center',
-              padding: '3px 8px',
-              borderRadius: 999,
-              fontSize: 11,
-              fontWeight: 600,
-              letterSpacing: '0.03em',
-              background: badge.isExact ? 'rgba(184, 213, 160, 0.14)' : badge.bg,
-              color: badge.isExact ? 'var(--brand)' : badge.fg,
-              border: `1px solid ${badge.isExact ? 'rgba(184, 213, 160, 0.35)' : badge.border}`,
-            }}
-          >
-            {badge.label}
-          </span>
-        </div>
+        {cols.phone && (
+          <div style={{ whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', fontFamily: 'var(--mono)', fontSize: 12 }}>
+            {safe(r.phone)}
+          </div>
+        )}
+
+        {cols.company && (
+          <div style={{ flex: 1, minWidth: 0, overflow: 'hidden' }}>
+            <CompanyIdentity
+              domain={domain}
+              name={name}
+              logo_url={logo}
+              interactive={false}
+              size={34}
+              logoSize={22}
+              style={{ padding: 0 }}
+            />
+          </div>
+        )}
+
+        {cols.match && (
+          <div>
+            <SylvaBadge tone={badge.tone} title={badge.title}>{badge.label}</SylvaBadge>
+          </div>
+        )}
       </div>
     </button>
   )
@@ -346,7 +381,7 @@ const SearchResultRow = React.memo(function SearchResultRow({ r, active, query, 
 
 function looksLikeEmailKey(key) {
   const normalized = String(key || '').toLowerCase()
-  return /(email|e-mail|mail)/.test(normalized) && !/(domain|pattern|status|verified|quality)/.test(normalized)
+  return /(email|e-mail|mail)/.test(normalized) && !/(domain|pattern|status|verified|quality|suggested|validation|reason|raw_email)/.test(normalized)
 }
 
 function looksLikePhoneKey(key) {
@@ -357,14 +392,51 @@ function looksLikePhoneKey(key) {
 function mergeSelectedRecord(summary, detail) {
   if (!summary && !detail) return null
   if (summary && detail && summary.recruiter_id !== detail.recruiter_id) {
-    return summary
+    return {
+      ...detail,
+      match_tier: summary.match_tier,
+      matched_fields: summary.matched_fields,
+      match_explanation: summary.match_explanation,
+    }
   }
   return { ...(summary || {}), ...(detail || {}) }
 }
 
+function formatEvidenceEntries(evidence) {
+  if (!evidence) return []
+  if (typeof evidence === 'string') return [evidence.trim()].filter(Boolean)
+  if (Array.isArray(evidence)) {
+    return evidence
+      .map((item) => {
+        if (item == null) return null
+        if (typeof item === 'string') return item.trim()
+        if (typeof item === 'object') {
+          const src = item.source || item.field || item.label
+          const val = item.value || item.match || item.state || JSON.stringify(item)
+          return src ? `${src}: ${val}` : String(val)
+        }
+        return String(item)
+      })
+      .filter(Boolean)
+  }
+  if (typeof evidence === 'object') {
+    return Object.entries(evidence)
+      .filter(([, v]) => v != null && String(v).trim() !== '')
+      .map(([k, v]) => `${k.replace(/[_-]+/g, ' ')}: ${typeof v === 'object' ? JSON.stringify(v) : String(v)}`)
+  }
+  return [String(evidence)]
+}
+
 function buildRecruiterInsight(record) {
   if (!record) {
-    return { emails: [], phones: [], extras: [], createdAt: 'Not available', address: 'Not available' }
+    return {
+      emails: [],
+      phones: [],
+      extras: [],
+      createdAt: 'Not available',
+      address: 'Not available',
+      stateRecovery: { source: null, confidence: null, reason: null, evidenceList: [] },
+    }
   }
 
   const sourceTexts = collectTextValuesDeep(parseLooseJson(record.raw_data) || {}).concat(
@@ -394,15 +466,12 @@ function buildRecruiterInsight(record) {
   const emails = dedupeValues(
     emailValues
       .map((value) => String(value).trim())
-      .filter(val => {
-        if (!val || val.includes('missing.local')) return false
-        return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(val)
-      })
+      .filter((val) => val && !val.includes('missing.local') && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(val))
   )
   const phones = dedupeValues(
     phoneValues
       .map((value) => String(value).trim())
-      .filter(val => {
+      .filter((val) => {
         if (!val) return false
         const normalized = val.toLowerCase()
         if (normalized === 'false' || normalized === 'true' || normalized === 'null' || normalized === 'none') return false
@@ -420,7 +489,7 @@ function buildRecruiterInsight(record) {
     'phone', 'phone2', 'phone3', 'phone4', 'mobile', 'cell', 'contact', 'contact_number', 'telephone',
     'alternate_phones', 'all_phones', 'linkedin', 'specialization', 'title',
     'company', 'company_name', 'location', 'state', 'city', 'address', 'notes',
-    'created_at', 'updated_at', 'recruiter_id', 'company_id',
+    'created_at', 'updated_at', 'recruiter_id', 'company_id', 'suggested_email', 'email_validation_reason', 'email_domain', 'title_source',
   ])
 
   const extras = []
@@ -431,20 +500,19 @@ function buildRecruiterInsight(record) {
       return
     }
     if (typeof value === 'object') {
-      Object.entries(value).forEach(([key, child]) => walkExtras(child, [...path, key]))
+      Object.entries(value).forEach(([key, child]) => {
+        const lowerKey = String(key || '').toLowerCase()
+        if (lowerKey === 'state_recovery' || lowerKey === 'state_recovery_evidence') return
+        walkExtras(child, [...path, key])
+      })
       return
     }
-
     const leafKey = String(path[path.length - 1] || '').toLowerCase()
     const fullPath = path.join('.').toLowerCase()
-    if (!leafKey || ignoredKeys.has(leafKey) || looksLikeEmailKey(fullPath) || looksLikePhoneKey(fullPath)) return
-
+    if (!leafKey || ignoredKeys.has(leafKey) || fullPath.includes('state_recovery') || looksLikeEmailKey(fullPath) || looksLikePhoneKey(fullPath)) return
     const flattened = String(value).trim()
     if (!flattened) return
-    extras.push({
-      key: path.join(' / ').replace(/[_-]+/g, ' ').replace(/\s+/g, ' ').trim(),
-      value: flattened,
-    })
+    extras.push({ key: path.join(' / ').replace(/[_-]+/g, ' ').replace(/\s+/g, ' ').trim(), value: flattened })
   }
 
   ;[raw, metadata].forEach((bucket) => {
@@ -453,21 +521,32 @@ function buildRecruiterInsight(record) {
       bucket.forEach((item, index) => walkExtras(item, [`Source row ${index + 1}`]))
       return
     }
-    Object.entries(bucket).forEach(([key, value]) => {
-      walkExtras(value, [key])
-    })
+    Object.entries(bucket).forEach(([key, value]) => walkExtras(value, [key]))
   })
 
-  const createdAt = record.created_at
-    ? new Date(record.created_at).toLocaleString()
-    : 'Not available'
+  const createdAt = record.created_at ? new Date(record.created_at).toLocaleString() : 'Not available'
+  const addressCandidates = dedupeValues(
+    [
+      record.location,
+      record.address,
+      ...collectContactValues(record, (key) => /(address|street|suite|city|state|zip|postal|location)/i.test(key)),
+    ].filter(Boolean)
+  )
+  const address =
+    addressCandidates[0] ||
+    [record.location, record.state].filter((part) => part && String(part).trim()).join(', ') ||
+    'Not available'
 
-  const addressCandidates = dedupeValues([
-    record.location,
-    record.address,
-    ...collectContactValues(record, (key) => /(address|street|suite|city|state|zip|postal|location)/i.test(key)),
-  ].filter(Boolean))
-  const address = addressCandidates[0] || [record.location, record.state].filter((part) => part && String(part).trim()).join(', ') || 'Not available'
+  const stateRecoveryRaw = metadata && typeof metadata === 'object' && metadata.state_recovery && typeof metadata.state_recovery === 'object'
+    ? metadata.state_recovery
+    : {}
+  const stateRecoveryEvidence = stateRecoveryRaw.evidence ?? (metadata && typeof metadata === 'object' ? metadata.state_recovery_evidence : null)
+  const stateRecovery = {
+    source: record.state_source || stateRecoveryRaw.source || null,
+    confidence: record.state_confidence || stateRecoveryRaw.confidence || null,
+    reason: record.state_reason || stateRecoveryRaw.reason || null,
+    evidenceList: formatEvidenceEntries(stateRecoveryEvidence),
+  }
 
   return {
     emails,
@@ -478,23 +557,7 @@ function buildRecruiterInsight(record) {
     }),
     createdAt,
     address,
-  }
-}
-
-function iconButtonStyle(disabled = false) {
-  return {
-    width: 34,
-    height: 34,
-    borderRadius: 10,
-    border: '1px solid var(--card-border)',
-    background: 'var(--card-bg)',
-    color: 'var(--text-secondary)',
-    display: 'inline-flex',
-    alignItems: 'center',
-    justifyContent: 'center',
-    cursor: disabled ? 'not-allowed' : 'pointer',
-    opacity: disabled ? 0.5 : 1,
-    transition: 'all 0.15s ease',
+    stateRecovery,
   }
 }
 
@@ -504,39 +567,42 @@ export default function AISearch() {
 
   const handleOutreach = useCallback((candidate) => {
     if (!candidate) return
-
-    // Extract all distinct valid candidate emails
     const insight = buildRecruiterInsight(candidate)
-    const candidateEmails = Array.from(new Set([
-      ...(insight?.emails || []),
-      candidate.email,
-      candidate.email2,
-      candidate.email3,
-      candidate.email4
-    ].filter(e => e && typeof e === 'string' && e.includes('@') && !e.includes('@noemail') && !e.includes('@unknown'))))
-
+    const primaryMeta = emailStatusMeta(candidate.email_status, candidate.is_deliverable)
+    const rawPool = Array.from(
+      new Set(
+        [
+          ...(insight?.emails || []),
+          candidate.email,
+          candidate.email2,
+          candidate.email3,
+          candidate.email4,
+        ].filter((e) => e && typeof e === 'string' && e.includes('@') && !e.includes('@noemail') && !e.includes('@unknown'))
+      )
+    )
+    const candidateEmails = rawPool.filter((e) => {
+      if (candidate.email && e.trim().toLowerCase() === String(candidate.email).trim().toLowerCase()) {
+        return !primaryMeta.bad
+      }
+      return true
+    })
+    if (candidateEmails.length === 0) {
+      setToastMsg(primaryMeta.bad
+        ? `Outreach blocked: ${candidate.email_validation_reason || primaryMeta.label}`
+        : 'No deliverable corporate email available for outreach')
+      return
+    }
     const companyName = safe(candidate.company_name || (candidate.company && candidate.company.company_name) || candidate.company || '')
     const candidateName = candidate.recruiter_name || candidate.name || 'Candidate'
-
-    const recipients = candidateEmails.length > 0
-      ? candidateEmails.map(em => ({
-          recruiter_id: candidate.recruiter_id || candidate.id,
-          email: em.trim(),
-          name: candidateName,
-          company: companyName,
-          title: candidate.specialization || candidate.title || '',
-          state: candidate.state || '',
-          status: 'valid'
-        }))
-      : [{
-          recruiter_id: candidate.recruiter_id || candidate.id,
-          email: candidate.email || '',
-          name: candidateName,
-          company: companyName,
-          title: candidate.specialization || candidate.title || '',
-          state: candidate.state || '',
-          status: 'valid'
-        }]
+    const recipients = candidateEmails.map((em) => ({
+      recruiter_id: candidate.recruiter_id || candidate.id,
+      email: em.trim(),
+      name: candidateName,
+      company: companyName,
+      title: candidate.specialization || candidate.title || '',
+      state: candidate.state || '',
+      status: primaryMeta.good ? 'valid' : 'unverified',
+    }))
 
     const outreachPayload = {
       candidate: {
@@ -545,11 +611,11 @@ export default function AISearch() {
         company: companyName,
         title: candidate.specialization || candidate.title || '',
         emails: candidateEmails,
-        phones: insight?.phones || [candidate.phone].filter(Boolean)
+        phones: insight?.phones || [candidate.phone].filter(Boolean),
       },
       recipients,
       campaignName: `Outreach to ${candidateName}`,
-      subject: `Introduction // ${companyName ? `${companyName} & TalentOps` : 'Career Opportunity'}`
+      subject: `Introduction // ${companyName ? `${companyName} & TalentOps` : 'Career Opportunity'}`,
     }
 
     sessionStorage.setItem('talentops_pending_outreach', JSON.stringify(outreachPayload))
@@ -560,6 +626,7 @@ export default function AISearch() {
     window.dispatchEvent(new CustomEvent('talentops:open-outreach-campaign', { detail: outreachPayload }))
     navigate({ to: '/campaigns' })
   }, [navigate])
+
   const initialUrlQ = typeof window !== 'undefined' ? (new URLSearchParams(window.location.search).get('q') || '') : ''
   const [query, setQuery] = useSessionState('ai_query', initialUrlQ || '')
 
@@ -571,13 +638,14 @@ export default function AISearch() {
       }
     }
   }, [setQuery])
+
   const [searchResults, setSearchResults] = useState([])
-  const [showRaw, setShowRaw] = useState(false)
+  const [totalResultCount, setTotalResultCount] = useState(0)
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState('')
   const [selectedId, setSelectedId] = useSessionState('ai_selectedId', null)
   const [showFilters, setShowFilters] = useSessionState('ai_showFilters', false)
-  const [toast, setToast] = useState('')
+  const [toastMsg, setToastMsg] = useState('')
   const [selectedDetail, setSelectedDetail] = useState(null)
   const [selectedDetailLoading, setSelectedDetailLoading] = useState(false)
   const [selectedDetailError, setSelectedDetailError] = useState('')
@@ -585,7 +653,7 @@ export default function AISearch() {
   const [selectedCandidateForExplain, setSelectedCandidateForExplain] = useState(null)
   const [intelligenceWorkspacePerson, setIntelligenceWorkspacePerson] = useState(null)
   const [intelligenceWorkspaceCompany, setIntelligenceWorkspaceCompany] = useState(null)
-  
+
   const handleRowClick = useCallback((id) => {
     setSelectedDetail(null)
     setSelectedDetailLoading(true)
@@ -596,6 +664,32 @@ export default function AISearch() {
   const [filterCompany, setFilterCompany] = useSessionState('ai_filterCompany', '')
   const [filterLocation, setFilterLocation] = useSessionState('ai_filterLocation', '')
   const [filterSpecialization, setFilterSpecialization] = useSessionState('ai_filterSpecialization', '')
+  const [sortBy, setSortBy] = useSessionState('ai_sortBy', 'relevance')
+  const [visibleCols, setVisibleCols] = useSessionState('ai_visibleCols', {
+    email: true,
+    phone: true,
+    company: true,
+    match: true,
+  })
+  const [openMenu, setOpenMenu] = useState(null)
+
+  useEffect(() => {
+    if (!openMenu) return
+    const handleOutsideClick = (e) => {
+      if (!e.target.closest('[data-search-toolbar-menu="true"]')) {
+        setOpenMenu(null)
+      }
+    }
+    const handleEsc = (e) => {
+      if (e.key === 'Escape') setOpenMenu(null)
+    }
+    window.addEventListener('mousedown', handleOutsideClick)
+    window.addEventListener('keydown', handleEsc)
+    return () => {
+      window.removeEventListener('mousedown', handleOutsideClick)
+      window.removeEventListener('keydown', handleEsc)
+    }
+  }, [openMenu])
 
   const [editOpen, setEditOpen] = useState(false)
   const [editAuthed, setEditAuthed] = useState(false)
@@ -618,7 +712,6 @@ export default function AISearch() {
     notes: '',
   })
 
-  // ── AI Boolean Query Builder State ──
   const [booleanModalOpen, setBooleanModalOpen] = useState(false)
   const [booleanRole, setBooleanRole] = useState('')
   const [booleanSkills, setBooleanSkills] = useState('')
@@ -634,15 +727,15 @@ export default function AISearch() {
     try {
       const payload = {
         role: booleanRole.trim() || undefined,
-        required_skills: booleanSkills ? booleanSkills.split(',').map(s => s.trim()).filter(Boolean) : [],
-        excluded_keywords: booleanExcluded ? booleanExcluded.split(',').map(s => s.trim()).filter(Boolean) : [],
+        required_skills: booleanSkills ? booleanSkills.split(',').map((s) => s.trim()).filter(Boolean) : [],
+        excluded_keywords: booleanExcluded ? booleanExcluded.split(',').map((s) => s.trim()).filter(Boolean) : [],
         location: booleanLocation.trim() || undefined,
         job_description: booleanJD.trim() || undefined,
       }
       const res = await api.post('/ai/boolean-builder', payload)
       setBooleanResult(res.data)
-    } catch (err) {
-      setToast('Failed to generate Boolean string')
+    } catch {
+      setToastMsg('Failed to generate Boolean string')
     } finally {
       setBooleanGenerating(false)
     }
@@ -672,10 +765,10 @@ export default function AISearch() {
 
   useEffect(() => {
     const controller = new AbortController()
-
     const t = setTimeout(async () => {
       if (!query.trim()) {
         setSearchResults([])
+        setTotalResultCount(0)
         setSelectedId(null)
         setLoading(false)
         setError('')
@@ -691,13 +784,16 @@ export default function AISearch() {
         if (filterSpecialization.trim()) params.specialization = filterSpecialization.trim()
 
         const res = await api.get('/recruiters/search', { params, signal: controller.signal })
-        const sorted = [...(res.data || [])].sort((a, b) => {
-          const ma = matchTypeFor(a, query) === 'Exact' ? 0 : 1
-          const mb = matchTypeFor(b, query) === 'Exact' ? 0 : 1
-          if (ma !== mb) return ma - mb
-          return (b.relevance_score || 0) - (a.relevance_score || 0)
+        const rawList = Array.isArray(res.data) ? res.data : []
+        const tierOrder = { EXACT: 0, STRONG: 1, FUZZY: 2 }
+        const sorted = [...rawList].sort((a, b) => {
+          const ra = tierOrder[String(a.match_tier || '').toUpperCase()] ?? (matchTypeFor(a, query) === 'Exact' ? 0 : 2)
+          const rb = tierOrder[String(b.match_tier || '').toUpperCase()] ?? (matchTypeFor(b, query) === 'Exact' ? 0 : 2)
+          return ra - rb
         })
 
+        const hdrCount = Number(res.headers?.['x-total-count'])
+        setTotalResultCount(Number.isFinite(hdrCount) && hdrCount >= sorted.length ? hdrCount : sorted.length)
         setSearchResults(sorted)
         setSelectedId((prev) => (prev && sorted.some((x) => x.recruiter_id === prev) ? prev : null))
 
@@ -709,7 +805,7 @@ export default function AISearch() {
           results: Array.isArray(sorted) ? sorted.length : 0,
           context: 'ai_search',
         })
-      } catch (err) {
+      } catch {
         if (controller.signal.aborted) return
         setError('Could not load recruiter search results.')
         setSearchResults([])
@@ -732,10 +828,7 @@ export default function AISearch() {
 
   useEffect(() => {
     let cancelled = false
-
-    if (!selectedId) {
-      return
-    }
+    if (!selectedId) return
     ;(async () => {
       try {
         const { data } = await api.get(`/recruiters/${selectedId}`)
@@ -750,9 +843,7 @@ export default function AISearch() {
       }
     })()
 
-    return () => {
-      cancelled = true
-    }
+    return () => { cancelled = true }
   }, [selectedId])
 
   const selected = useMemo(
@@ -763,11 +854,7 @@ export default function AISearch() {
   const selectedInsight = useMemo(() => buildRecruiterInsight(selected), [selected])
 
   useEffect(() => {
-    if (!editOpen) return
-
-    ;(async () => {
-      setEditAuthed(true)
-    })()
+    if (editOpen) setEditAuthed(true)
   }, [editOpen, selected])
 
   const activeFiltersCount = useMemo(() => {
@@ -778,123 +865,104 @@ export default function AISearch() {
     return n
   }, [filterCompany, filterLocation, filterSpecialization])
 
-  const fireSoon = (label) => {
-    setToast(`${label}: Coming soon`)
-    console.log(`[Coming soon] ${label}`)
-    setTimeout(() => setToast(''), 1400)
-  }
+  const sortedResults = useMemo(() => {
+    if (!Array.isArray(searchResults) || searchResults.length === 0) return []
+    const copy = [...searchResults]
+    if (sortBy === 'name_asc') {
+      copy.sort((a, b) => (a.recruiter_name || '').localeCompare(b.recruiter_name || ''))
+    } else if (sortBy === 'company_asc') {
+      copy.sort((a, b) => (a.company_name || '').localeCompare(b.company_name || ''))
+    } else if (sortBy === 'score_desc') {
+      copy.sort((a, b) => (b.completeness_score || b.trust_score || b.relevance_score || 0) - (a.completeness_score || a.trust_score || a.relevance_score || 0))
+    } else {
+      const rank = { EXACT: 0, STRONG: 1, FUZZY: 2 }
+      copy.sort((a, b) => {
+        const ra = rank[String(a.match_tier || '').toUpperCase()] ?? (matchTypeFor(a, query) === 'Exact' ? 0 : 2)
+        const rb = rank[String(b.match_tier || '').toUpperCase()] ?? (matchTypeFor(b, query) === 'Exact' ? 0 : 2)
+        if (ra !== rb) return ra - rb
+        return 0
+      })
+    }
+    return copy
+  }, [searchResults, sortBy, query])
+
+  const searchGridCols = useMemo(() => {
+    const parts = ['1.25fr']
+    if (visibleCols?.email !== false) parts.push('1.15fr')
+    if (visibleCols?.phone !== false) parts.push('0.85fr')
+    if (visibleCols?.company !== false) parts.push('1.1fr')
+    if (visibleCols?.match !== false) parts.push('0.6fr')
+    return parts.join(' ')
+  }, [visibleCols])
 
   const clearAll = () => {
     setQuery('')
     setSearchResults([])
-      setSelectedId(null)
-      setSelectedDetail(null)
-      setSelectedDetailLoading(false)
-      setSelectedDetailError('')
-      setError('')
-      setLoading(false)
-      setFilterCompany('')
+    setSelectedId(null)
+    setSelectedDetail(null)
+    setSelectedDetailLoading(false)
+    setSelectedDetailError('')
+    setError('')
+    setLoading(false)
+    setFilterCompany('')
     setFilterLocation('')
     setFilterSpecialization('')
     setShowFilters(false)
+    setOpenMenu(null)
   }
 
-  const matchTypeForSelected = selected ? matchTypeFor(selected, query) : 'Fuzzy'
-  const matchBadge = badgeForMatch(matchTypeForSelected)
-
   return (
-    <div className="page-enter" style={{ display: 'flex', flexDirection: 'column', gap: 14, height: '100%' }}>
-      <div
-        style={{
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'space-between',
-          gap: 14,
-          padding: '12px 14px',
-          border: '1px solid var(--card-border)',
-          borderRadius: 6,
-          background: 'var(--panel-bg)',
-          boxShadow: 'var(--shadow)',
-        }}
-      >
-        <div>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-            <div
-              style={{
-                width: 34,
-                height: 34,
-                borderRadius: 6,
-                background: 'var(--brand)', color: 'var(--text-inverse)',
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 14, height: '100%' }}>
+      <SylvaPageHeader
+        eyebrow="Intelligence • Search"
+        title="Recruiter Search"
+        highlight="Search"
+        subtitle="Ranked recruiter search — exact matches first, fuzzy matches after. Live database results."
+        actions={
+          <>
+            <SylvaButton type="button" variant="primary" size="sm" icon={Code} onClick={() => setBooleanModalOpen(true)}>
+              Boolean Sourcing
+            </SylvaButton>
+            <SylvaButton
+              type="button"
+              variant="glass"
+              size="sm"
+              icon={FolderPlus}
+              onClick={() => {
+                if (searchResults.length === 0) {
+                  setToastMsg('No search results to save')
+                  setTimeout(() => setToastMsg(''), 2000)
+                  return
+                }
+                setPoolModalOpen(true)
               }}
             >
-              <i className="ti ti-sparkles" style={{ fontSize: 16 }} />
-            </div>
-            <div>
-              <h1 style={{ fontSize: 24, fontWeight: 600, color: 'var(--text-primary)', margin: 0 }}>Recruiter Search</h1>
-              <p style={{ marginTop: 4, fontSize: 13.5, color: 'var(--text-secondary)', margin: 0 }}>
-                Ranked recruiter search — exact matches first, fuzzy matches after. No demo data.
-              </p>
-            </div>
-          </div>
-        </div>
+              Save to Pool
+            </SylvaButton>
+            <button
+              type="button"
+              className="sylva-icon-btn"
+              title="Copy Link"
+              onClick={() => {
+                navigator.clipboard.writeText(window.location.href)
+                setToastMsg('Link copied to clipboard')
+                setTimeout(() => setToastMsg(''), 1800)
+              }}
+            >
+              <Share2 size={15} />
+            </button>
+            <button
+              type="button"
+              className="sylva-icon-btn"
+              title="Export to Excel"
+              onClick={() => exportToExcel(sortedResults, 'AI_Search_Results.xlsx')}
+            >
+              <Download size={15} />
+            </button>
+          </>
+        }
+      />
 
-        <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-          <button
-            onClick={() => setBooleanModalOpen(true)}
-            style={{
-              ...iconButtonStyle(false),
-              width: 'auto',
-              padding: '0 12px',
-              display: 'flex',
-              alignItems: 'center',
-              gap: 6,
-              background: 'var(--brand)',
-              color: 'var(--text-inverse)',
-              border: 'none'
-            }}
-            title="Boolean Query Generator"
-          >
-            <i className="ti ti-code" />
-            <span style={{ fontSize: 12, fontWeight: 700 }}>Boolean Sourcing</span>
-          </button>
-          <button
-            onClick={() => {
-              if (searchResults.length === 0) {
-                setToast('No search results to save')
-                setTimeout(() => setToast(''), 2000)
-                return
-              }
-              setPoolModalOpen(true)
-            }}
-            style={{
-              ...iconButtonStyle(false),
-              display: 'flex',
-              alignItems: 'center',
-              gap: 6,
-              background: 'rgba(255, 255, 255, 0.05)',
-              color: '#d4d4d8',
-              border: '1px solid rgba(255, 255, 255, 0.05)',
-              padding: '0 12px',
-              width: 'auto'
-            }}
-            title="Save Results to Talent Pool"
-          >
-            <i className="ti ti-folder-plus" />
-            <span style={{ fontSize: 12, fontWeight: 700 }}>Save to Pool</span>
-          </button>
-          <button onClick={() => { navigator.clipboard.writeText(window.location.href); setToast('Link copied to clipboard') }} style={{ ...iconButtonStyle(false), width: 38 }} title="Copy Link">
-            <i className="ti ti-share" />
-          </button>
-          <button onClick={() => exportToExcel(searchResults, 'AI_Search_Results.xlsx')} style={{ ...iconButtonStyle(false), width: 38 }} title="Export to Excel">
-            <i className="ti ti-download" />
-          </button>
-        </div>
-      </div>
-
-      {/* ── Pillar 5: Natural-Language Semantic Filter Builder ── */}
       <NaturalLanguageFilter
         onApplyFilters={(filters) => {
           if (filters.company) setFilterCompany(filters.company)
@@ -906,75 +974,38 @@ export default function AISearch() {
         }}
       />
 
-      <div style={{ display: 'grid', gridTemplateColumns: '1.65fr 1fr', gap: 14, height: 'calc(100vh - 210px)', minHeight: 0 }}>
-        <div
-          style={{
-            border: '1px solid var(--card-border)',
-            borderRadius: 6,
-            background: 'var(--panel-bg)',
-            boxShadow: 'var(--shadow)',
-            overflow: 'hidden',
-            display: 'flex',
-            flexDirection: 'column',
-          }}
-        >
-          <div
-            style={{
-              padding: 14,
-              borderBottom: '1px solid var(--card-border)',
-              background: 'linear-gradient(180deg, var(--panel-bg) 0%, rgba(0,0,0,0.00) 100%)',
-            }}
-          >
+      <div className="sylva-split-search">
+        {/* Search Results Pane */}
+        <SylvaCard style={{ padding: 0, overflow: 'hidden', display: 'flex', flexDirection: 'column', minHeight: 360 }}>
+          <div style={{ padding: 14, borderBottom: '1px solid var(--card-border)' }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-              <div
-                style={{
-                  flex: 1,
-                  display: 'flex',
-                  alignItems: 'center',
-                  gap: 12,
-                  height: 44,
-                  padding: '0 14px',
-                  borderRadius: 8,
-                  border: '1px solid var(--card-border)',
-                  background: 'var(--bg-elevated)',
-                  transition: 'border-color 0.15s ease, box-shadow 0.15s ease',
-                }}
-              >
-                <i className="ti ti-search" style={{ color: 'var(--text-muted)', fontSize: 16 }} />
+              <div style={{ position: 'relative', flex: 1 }}>
+                <Search size={16} style={{ position: 'absolute', left: 14, top: '50%', transform: 'translateY(-50%)', color: 'var(--text-muted)', pointerEvents: 'none' }} />
                 <input
                   value={query}
                   onChange={(e) => setQuery(e.target.value)}
                   placeholder="Search by name, email, company, title…"
-                  style={{
-                    flex: 1,
-                    border: 'none',
-                    outline: 'none',
-                    background: 'transparent',
-                    color: 'var(--text-primary)',
-                    fontSize: 14,
-                    lineHeight: 1.4,
-                  }}
+                  style={{ paddingLeft: 40, paddingRight: 36, height: 42 }}
                 />
                 {loading && (
-                  <i className="ti ti-loader-2" style={{ color: 'var(--brand)', animation: 'spin 0.8s linear infinite', fontSize: 16 }} />
+                  <Loader2 size={16} className="animate-spin" style={{ position: 'absolute', right: 12, top: '50%', transform: 'translateY(-50%)', color: 'var(--tone-lime-ink)' }} />
                 )}
               </div>
 
               <button
+                type="button"
                 onClick={() => setShowFilters((v) => !v)}
                 title="Filters"
+                className="sylva-icon-btn"
                 style={{
-                  ...iconButtonStyle(false),
-                  width: 44,
-                  height: 44,
-                  borderRadius: 8,
-                  border: '1px solid var(--card-border)',
-                  background: showFilters ? 'var(--sidebar-active-bg)' : 'var(--bg-elevated)',
-                  color: showFilters ? 'var(--brand)' : 'var(--text-secondary)',
+                  width: 42,
+                  height: 42,
+                  background: showFilters ? 'var(--tone-lime-bg)' : undefined,
+                  color: showFilters ? 'var(--tone-lime-ink)' : undefined,
                   position: 'relative',
                 }}
               >
-                <i className="ti ti-adjustments-horizontal" style={{ fontSize: 16 }} />
+                <SlidersHorizontal size={16} />
                 {activeFiltersCount > 0 && (
                   <span
                     style={{
@@ -984,14 +1015,13 @@ export default function AISearch() {
                       width: 18,
                       height: 18,
                       borderRadius: 999,
-                      background: 'var(--brand)',
-                      color: 'var(--text-inverse)',
+                      background: 'var(--accent)',
+                      color: 'var(--accent-ink)',
                       fontSize: 10.5,
                       fontWeight: 700,
                       display: 'flex',
                       alignItems: 'center',
                       justifyContent: 'center',
-                      border: '2px solid var(--panel-bg)',
                     }}
                   >
                     {activeFiltersCount}
@@ -999,20 +1029,8 @@ export default function AISearch() {
                 )}
               </button>
 
-              <button
-                onClick={clearAll}
-                title="Clear"
-                style={{
-                  ...iconButtonStyle(false),
-                  width: 44,
-                  height: 44,
-                  borderRadius: 8,
-                  border: '1px solid var(--card-border)',
-                  background: 'var(--bg-elevated)',
-                  color: 'var(--text-secondary)',
-                }}
-              >
-                <i className="ti ti-x" style={{ fontSize: 16 }} />
+              <button type="button" onClick={clearAll} title="Clear" className="sylva-icon-btn" style={{ width: 42, height: 42 }}>
+                <X size={16} />
               </button>
             </div>
 
@@ -1021,81 +1039,41 @@ export default function AISearch() {
                 style={{
                   marginTop: 10,
                   padding: 12,
-                  borderRadius: 6,
+                  borderRadius: 'var(--radius-sm)',
                   border: '1px solid var(--card-border)',
-                  background: 'var(--card-bg)',
+                  background: 'var(--bg-elevated)',
                   display: 'grid',
-                  gridTemplateColumns: '1fr 1fr 1fr',
+                  gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 170px), 1fr))',
                   gap: 10,
                 }}
               >
                 {[
                   { label: 'Company', value: filterCompany, onChange: setFilterCompany, placeholder: 'e.g. Acme Staffing' },
-                  { label: 'Location', value: filterLocation, onChange: setFilterLocation, placeholder: 'State (e.g. TX) or name' },
+                  { label: 'Location', value: filterLocation, onChange: setFilterLocation, placeholder: 'State (e.g. TX)' },
                   { label: 'Specialization', value: filterSpecialization, onChange: setFilterSpecialization, placeholder: 'e.g. Java / Data' },
                 ].map((f) => (
                   <div key={f.label}>
-                    <div
-                      style={{
-                        fontSize: 13,
-                        fontWeight: 500,
-                        color: 'var(--text-secondary)',
-                        marginBottom: 6,
-                      }}
-                    >
-                      {f.label}
-                    </div>
-                    <input
-                      value={f.value}
-                      onChange={(e) => f.onChange(e.target.value)}
-                      placeholder={f.placeholder}
-                      style={{
-                        width: '100%',
-                        padding: '9px 12px',
-                        borderRadius: 6,
-                        border: '1px solid var(--card-border)',
-                        background: 'var(--panel-bg)',
-                        color: 'var(--text-primary)',
-                        fontSize: 13.5,
-                        outline: 'none',
-                      }}
-                    />
+                    <div style={{ fontSize: 12, fontWeight: 600, color: 'var(--text-secondary)', marginBottom: 5 }}>{f.label}</div>
+                    <input value={f.value} onChange={(e) => f.onChange(e.target.value)} placeholder={f.placeholder} />
                   </div>
                 ))}
 
                 <div style={{ gridColumn: '1 / -1', display: 'flex', justifyContent: 'flex-end', gap: 8 }}>
-                  <button
+                  <SylvaButton
+                    type="button"
+                    variant="glass"
+                    size="sm"
                     onClick={() => {
                       setFilterCompany('')
                       setFilterLocation('')
                       setFilterSpecialization('')
                     }}
-                    style={{
-                      padding: '9px 10px',
-                      borderRadius: 6,
-                      border: '1px solid var(--card-border)',
-                      background: 'transparent',
-                      color: 'var(--text-secondary)',
-                      fontSize: 12,
-                      cursor: 'pointer',
-                    }}
                   >
                     Reset filters
-                  </button>
-                  <button
-                    onClick={() => setShowFilters(false)}
-                    style={{
-                      padding: '9px 12px',
-                      borderRadius: 6,
-                      border: '1px solid var(--card-border)',
-                      background: 'var(--brand)', color: 'var(--text-inverse)',
-                      fontSize: 12,
-                      fontWeight: 700,
-                      cursor: 'pointer',
-                    }}
-                  >
+                  </SylvaButton>
+                  <SylvaButton type="button" variant="primary" size="sm" onClick={() => setShowFilters(false)}>
                     Done
-                  </button>
+                  </SylvaButton>
                 </div>
               </div>
             )}
@@ -1103,24 +1081,24 @@ export default function AISearch() {
 
           <div style={{ flex: 1, overflow: 'auto' }}>
             {!query.trim() && !loading && !error && (
-              <div style={{ height: '100%', display: 'grid', placeItems: 'center', padding: 22, textAlign: 'center', color: 'var(--text-muted)' }}>
+              <div style={{ height: '100%', display: 'grid', placeItems: 'center', padding: 24, textAlign: 'center', color: 'var(--text-muted)' }}>
                 <div>
                   <div
                     style={{
                       width: 52,
                       height: 52,
-                      borderRadius: 6,
-                      background: 'var(--card-bg)',
-                      border: '1px solid var(--card-border)',
+                      borderRadius: 16,
+                      background: 'var(--tone-lime-bg)',
+                      color: 'var(--tone-lime-ink)',
                       display: 'grid',
                       placeItems: 'center',
                       margin: '0 auto 10px',
                     }}
                   >
-                    <i className="ti ti-search" style={{ fontSize: 18 }} />
+                    <Search size={20} />
                   </div>
-                  <div style={{ fontSize: 13, fontWeight: 700, color: 'var(--text-primary)' }}>Search recruiters</div>
-                  <div style={{ marginTop: 6, fontSize: 12 }}>Start typing a name, email, or company. Results come only from your database.</div>
+                  <div style={{ fontSize: 14, fontWeight: 700, color: 'var(--text-primary)' }}>Search recruiters</div>
+                  <div style={{ marginTop: 4, fontSize: 12.5 }}>Start typing a name, email, or company. Results come only from your database.</div>
                 </div>
               </div>
             )}
@@ -1128,11 +1106,11 @@ export default function AISearch() {
             {!!error && (
               <div style={{ padding: 18, color: 'var(--text-muted)' }}>
                 <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-                  <i className="ti ti-alert-triangle" style={{ color: 'var(--amber)', fontSize: 16 }} />
-                  <div style={{ fontWeight: 700, color: 'var(--text-primary)' }}>Couldn’t load results</div>
+                  <AlertTriangle size={16} style={{ color: 'var(--tone-coral-ink)' }} />
+                  <div style={{ fontWeight: 700, color: 'var(--text-primary)' }}>Couldn&apos;t load results</div>
                 </div>
-                <div style={{ marginTop: 6, fontSize: 12 }}>{error}</div>
-                <div style={{ marginTop: 10, fontSize: 11 }}>
+                <div style={{ marginTop: 6, fontSize: 12.5 }}>{error}</div>
+                <div style={{ marginTop: 8, fontSize: 11.5 }}>
                   API: <span style={{ fontFamily: 'var(--mono)' }}>{API}</span>
                 </div>
               </div>
@@ -1147,66 +1125,248 @@ export default function AISearch() {
                     justifyContent: 'space-between',
                     padding: '10px 14px',
                     borderBottom: '1px solid var(--card-border)',
-                    background: 'var(--panel-bg)',
+                    background: 'var(--table-header-bg)',
+                    backdropFilter: 'blur(12px)',
                     position: 'sticky',
                     top: 0,
                     zIndex: 3,
                   }}
                 >
-                  <div style={{ fontSize: 12, color: 'var(--text-muted)', display: 'flex', alignItems: 'center', gap: 6 }}>
-                    <span>{loading ? 'Searching…' : `${searchResults.length} result${searchResults.length === 1 ? '' : 's'}`}</span>
-                    <span style={{ width: 2, height: 11, background: '#e41937', borderRadius: 1 }} />
+                  <div style={{ fontSize: 12.5, color: 'var(--text-muted)', display: 'flex', alignItems: 'center', gap: 6 }}>
+                    <span>
+                      {loading && sortedResults.length === 0
+                        ? 'Searching…'
+                        : totalResultCount && totalResultCount > sortedResults.length
+                          ? `Showing ${sortedResults.length} of ${totalResultCount} results${loading ? ' • Updating…' : ''}`
+                          : `${sortedResults.length} result${sortedResults.length === 1 ? '' : 's'}${loading ? ' • Updating…' : ''}`}
+                    </span>
+                    <span style={{ width: 6, height: 6, borderRadius: '50%', background: 'var(--accent)' }} />
                   </div>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                    <button onClick={() => fireSoon('Columns')} style={iconButtonStyle(false)} title="Columns (Coming soon)">
-                      <i className="ti ti-columns-3" />
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 6, position: 'relative' }} data-search-toolbar-menu="true">
+                    <button
+                      type="button"
+                      onClick={() => setOpenMenu((m) => (m === 'columns' ? null : 'columns'))}
+                      className="sylva-icon-btn"
+                      style={{
+                        width: 30,
+                        height: 30,
+                        background: openMenu === 'columns' ? 'var(--tone-lime-bg)' : undefined,
+                        color: openMenu === 'columns' ? 'var(--tone-lime-ink)' : undefined,
+                      }}
+                      title="Toggle visible columns"
+                      aria-expanded={openMenu === 'columns'}
+                    >
+                      <Columns3 size={14} />
                     </button>
-                    <button onClick={() => fireSoon('Sort')} style={iconButtonStyle(false)} title="Sort (Coming soon)">
-                      <i className="ti ti-arrows-sort" />
+                    <button
+                      type="button"
+                      onClick={() => setOpenMenu((m) => (m === 'sort' ? null : 'sort'))}
+                      className="sylva-icon-btn"
+                      style={{
+                        width: 30,
+                        height: 30,
+                        background: openMenu === 'sort' || sortBy !== 'relevance' ? 'var(--tone-lime-bg)' : undefined,
+                        color: openMenu === 'sort' || sortBy !== 'relevance' ? 'var(--tone-lime-ink)' : undefined,
+                      }}
+                      title="Sort results"
+                      aria-expanded={openMenu === 'sort'}
+                    >
+                      <ArrowUpDown size={14} />
                     </button>
+
+                    {openMenu === 'columns' && (
+                      <div
+                        style={{
+                          position: 'absolute',
+                          top: 36,
+                          right: 0,
+                          width: 210,
+                          padding: 10,
+                          borderRadius: 'var(--r-popover)',
+                          background: 'var(--float)',
+                          border: '1px solid var(--line-2)',
+                          boxShadow: 'var(--shadow-pop)',
+                          zIndex: 25,
+                          display: 'grid',
+                          gap: 4,
+                        }}
+                      >
+                        <div style={{ fontSize: 10.5, fontWeight: 700, letterSpacing: '0.08em', textTransform: 'uppercase', color: 'var(--text-muted)', padding: '2px 6px 6px' }}>
+                          Visible Columns
+                        </div>
+                        {[
+                          { key: 'email', label: 'Email & Deliverability' },
+                          { key: 'phone', label: 'Phone Number' },
+                          { key: 'company', label: 'Company' },
+                          { key: 'match', label: 'Match Type' },
+                        ].map((col) => {
+                          const checked = visibleCols?.[col.key] !== false
+                          return (
+                            <label
+                              key={col.key}
+                              style={{
+                                display: 'flex',
+                                alignItems: 'center',
+                                justifyContent: 'space-between',
+                                padding: '6px 8px',
+                                borderRadius: 'var(--r-badge)',
+                                fontSize: 12.5,
+                                color: 'var(--text-primary)',
+                                cursor: 'pointer',
+                                background: checked ? 'var(--well)' : 'transparent',
+                              }}
+                            >
+                              <span>{col.label}</span>
+                              <input
+                                type="checkbox"
+                                checked={checked}
+                                onChange={() =>
+                                  setVisibleCols((prev) => ({
+                                    email: true,
+                                    phone: true,
+                                    company: true,
+                                    match: true,
+                                    ...(prev || {}),
+                                    [col.key]: !checked,
+                                  }))
+                                }
+                                style={{ width: 'auto', margin: 0, accentColor: 'var(--accent)' }}
+                              />
+                            </label>
+                          )
+                        })}
+                      </div>
+                    )}
+
+                    {openMenu === 'sort' && (
+                      <div
+                        style={{
+                          position: 'absolute',
+                          top: 36,
+                          right: 0,
+                          width: 220,
+                          padding: 10,
+                          borderRadius: 'var(--r-popover)',
+                          background: 'var(--float)',
+                          border: '1px solid var(--line-2)',
+                          boxShadow: 'var(--shadow-pop)',
+                          zIndex: 25,
+                          display: 'grid',
+                          gap: 4,
+                        }}
+                      >
+                        <div style={{ fontSize: 10.5, fontWeight: 700, letterSpacing: '0.08em', textTransform: 'uppercase', color: 'var(--text-muted)', padding: '2px 6px 6px' }}>
+                          Sort By
+                        </div>
+                        {[
+                          { id: 'relevance', label: 'Exact Match & Relevance' },
+                          { id: 'score_desc', label: 'Highest Match Score' },
+                          { id: 'name_asc', label: 'Recruiter Name (A–Z)' },
+                          { id: 'company_asc', label: 'Company Name (A–Z)' },
+                        ].map((opt) => {
+                          const activeSort = sortBy === opt.id
+                          return (
+                            <button
+                              key={opt.id}
+                              type="button"
+                              onClick={() => {
+                                setSortBy(opt.id)
+                                setOpenMenu(null)
+                              }}
+                              style={{
+                                display: 'flex',
+                                alignItems: 'center',
+                                justifyContent: 'space-between',
+                                textAlign: 'left',
+                                border: 'none',
+                                padding: '7px 8px',
+                                borderRadius: 'var(--r-badge)',
+                                fontSize: 12.5,
+                                fontWeight: activeSort ? 700 : 500,
+                                cursor: 'pointer',
+                                background: activeSort ? 'var(--tone-lime-bg)' : 'transparent',
+                                color: activeSort ? 'var(--tone-lime-ink)' : 'var(--text-primary)',
+                              }}
+                            >
+                              <span>{opt.label}</span>
+                              {activeSort && <CheckCircle2 size={13} />}
+                            </button>
+                          )
+                        })}
+                      </div>
+                    )}
                   </div>
                 </div>
 
-                {searchResults.length === 0 && !loading ? (
+                {loading && sortedResults.length === 0 ? (
+                  <div style={{ padding: 14, display: 'grid', gap: 10 }} aria-busy="true" aria-label="Loading search results">
+                    {Array.from({ length: 6 }).map((_, idx) => (
+                      <div
+                        key={`skeleton-${idx}`}
+                        style={{
+                          display: 'grid',
+                          gridTemplateColumns: '1.25fr 1.15fr 0.85fr 1fr',
+                          gap: 12,
+                          alignItems: 'center',
+                          padding: '10px 12px',
+                          borderRadius: 'var(--r-input)',
+                          background: 'var(--well)',
+                          opacity: 1 - idx * 0.1,
+                          animation: 'ccPulse 1.5s ease-in-out infinite',
+                        }}
+                      >
+                        <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+                          <div style={{ width: 32, height: 32, borderRadius: '50%', background: 'var(--well-2)' }} />
+                          <div style={{ display: 'grid', gap: 6, flex: 1 }}>
+                            <div style={{ height: 12, width: '68%', borderRadius: 6, background: 'var(--well-2)' }} />
+                            <div style={{ height: 10, width: '48%', borderRadius: 6, background: 'var(--well-2)' }} />
+                          </div>
+                        </div>
+                        <div style={{ height: 12, width: '82%', borderRadius: 6, background: 'var(--well-2)' }} />
+                        <div style={{ height: 12, width: '65%', borderRadius: 6, background: 'var(--well-2)' }} />
+                        <div style={{ height: 22, width: 72, borderRadius: 999, background: 'var(--well-2)' }} />
+                      </div>
+                    ))}
+                  </div>
+                ) : sortedResults.length === 0 && !loading ? (
                   <div style={{ padding: 20, color: 'var(--text-muted)' }}>
-                    <div style={{ fontWeight: 800, color: 'var(--text-primary)' }}>No matches found</div>
-                    <div style={{ marginTop: 6, fontSize: 12 }}>Try adjusting filters or refining the query.</div>
+                    <div style={{ fontWeight: 700, color: 'var(--text-primary)' }}>No matches found</div>
+                    <div style={{ marginTop: 4, fontSize: 12.5 }}>Try adjusting filters or refining the query.</div>
                   </div>
                 ) : (
-                  <div style={{ padding: 0 }}>
+                  <div style={{ '--search-cols': searchGridCols, opacity: loading ? 0.65 : 1, transition: 'opacity 0.16s ease' }}>
                     <div
+                      className="sylva-search-head"
                       style={{
-                        display: 'grid',
-                        gridTemplateColumns: '1.2fr 1.2fr 0.9fr 1.1fr 0.55fr',
-                        gap: 12,
                         padding: '10px 16px',
                         borderBottom: '1px solid var(--card-border)',
                         background: 'var(--table-header-bg)',
                         position: 'sticky',
                         top: 44,
                         zIndex: 2,
-                        fontSize: 11.5,
-                        letterSpacing: '0.04em',
+                        fontSize: 11,
+                        letterSpacing: '0.06em',
                         textTransform: 'uppercase',
                         color: 'var(--text-muted)',
-                        fontWeight: 600,
+                        fontWeight: 700,
                       }}
                     >
                       <div>Name</div>
-                      <div>Email</div>
-                      <div>Phone</div>
-                      <div>Company</div>
-                      <div>Match Type</div>
+                      {visibleCols?.email !== false && <div>Email</div>}
+                      {visibleCols?.phone !== false && <div>Phone</div>}
+                      {visibleCols?.company !== false && <div>Company</div>}
+                      {visibleCols?.match !== false && <div>Match Type</div>}
                     </div>
 
                     <div>
-                      {searchResults.map((r) => (
-                        <SearchResultRow 
-                          key={r.recruiter_id} 
-                          r={r} 
-                          active={selectedId === r.recruiter_id} 
-                          query={query} 
-                          onClick={handleRowClick} 
+                      {sortedResults.map((r) => (
+                        <SearchResultRow
+                          key={r.recruiter_id}
+                          r={r}
+                          active={selectedId === r.recruiter_id}
+                          query={query}
+                          visibleCols={visibleCols}
+                          onClick={handleRowClick}
                         />
                       ))}
                     </div>
@@ -1215,59 +1375,63 @@ export default function AISearch() {
               </>
             )}
           </div>
-        </div>
+        </SylvaCard>
 
-        <div
-          style={{
-            border: '1px solid var(--card-border)',
-            borderRadius: 6,
-            background: 'var(--panel-bg)',
-            boxShadow: 'var(--shadow)',
-            overflow: 'hidden',
-            display: 'flex',
-            flexDirection: 'column',
-          }}
-        >
-          <div style={{ padding: 14, borderBottom: '1px solid var(--card-border)', display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-            <div style={{ fontSize: 12, fontWeight: 800, color: 'var(--text-primary)' }}>Recruiter Details</div>
-            <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+        {/* Detail Preview Pane */}
+        <SylvaCard style={{ padding: 0, overflow: 'hidden', display: 'flex', flexDirection: 'column', minHeight: 360 }}>
+          <div style={{ padding: 14, borderBottom: '1px solid var(--card-border)', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
+            <div style={{ fontSize: 13, fontWeight: 700, color: 'var(--text-primary)' }}>Recruiter Details</div>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
               {selected && (
-                <button
-                  onClick={() => {
-                    setSelectedCandidateForExplain(selected)
-                    setExplainModalOpen(true)
-                  }}
-                  style={{
-                    display: 'flex',
-                    alignItems: 'center',
-                    gap: 6,
-                    background: 'rgba(255, 255, 255, 0.05)',
-                    border: '1px solid rgba(255, 255, 255, 0.16)',
-                    borderRadius: 8,
-                    color: 'var(--text-secondary)',
-                    fontSize: 11,
-                    fontWeight: 600,
-                    padding: '6px 12px',
-                    cursor: 'pointer'
-                  }}
-                  title="Explain match score decomposition"
-                >
-                  <i className="ti ti-target" style={{ fontSize: 13, color: '#10b981' }} />
-                  <span>Why? | Score Breakdown</span>
-                </button>
+                <>
+                  <SylvaButton
+                    type="button"
+                    variant="glass"
+                    size="sm"
+                    icon={Target}
+                    onClick={() => {
+                      setSelectedCandidateForExplain(selected)
+                      setExplainModalOpen(true)
+                    }}
+                    title="Explain match score decomposition"
+                  >
+                    Why? Breakdown
+                  </SylvaButton>
+                  <button
+                    type="button"
+                    className="sylva-icon-btn"
+                    style={{ width: 32, height: 32 }}
+                    onClick={() => {
+                      try {
+                        sessionStorage.setItem('talentops_active_candidate', JSON.stringify(selected))
+                      } catch {
+                        // ignore storage quota
+                      }
+                      navigate({ to: `/recruiters/${selected.recruiter_id}` })
+                    }}
+                    title="Open full recruiter profile"
+                  >
+                    <ExternalLink size={14} />
+                  </button>
+                </>
               )}
               <button
+                type="button"
+                className="sylva-icon-btn"
+                style={{ width: 32, height: 32 }}
                 onClick={() => {
                   primeEditState(selected)
                   setEditOpen(true)
                 }}
-                style={iconButtonStyle(!selected)}
-                title={!selected ? 'Select a recruiter to edit' : 'Edit recruiter (locked)'}
+                title={!selected ? 'Select a recruiter to edit' : 'Edit recruiter'}
                 disabled={!selected}
               >
-                <i className="ti ti-edit" />
+                <Pencil size={14} />
               </button>
               <button
+                type="button"
+                className="sylva-icon-btn"
+                style={{ width: 32, height: 32 }}
                 onClick={() => {
                   if (!selected) return
                   const payload = [
@@ -1278,81 +1442,81 @@ export default function AISearch() {
                     `Address: ${selectedInsight.address}`,
                   ].join(' | ')
                   navigator.clipboard.writeText(payload)
-                  setToast('Profile copied to clipboard')
+                  setToastMsg('Profile copied to clipboard')
                 }}
-                style={iconButtonStyle(!selected)}
                 title="Copy Profile"
                 disabled={!selected}
               >
-                <i className="ti ti-copy" />
+                <Copy size={14} />
               </button>
-              
               <button
+                type="button"
+                className="sylva-icon-btn"
+                style={{ width: 32, height: 32 }}
                 onClick={() => {
                   setSelectedId(null)
                   setSelectedDetail(null)
                   setSelectedDetailLoading(false)
                   setSelectedDetailError('')
                 }}
-                style={iconButtonStyle(!selected)}
                 title="Close"
                 disabled={!selected}
               >
-                <i className="ti ti-x" />
+                <X size={14} />
               </button>
             </div>
           </div>
 
           {!selected ? (
-            <div style={{ flex: 1, display: 'grid', placeItems: 'center', padding: 22, textAlign: 'center', color: 'var(--text-muted)' }}>
+            <div style={{ flex: 1, display: 'grid', placeItems: 'center', padding: 24, textAlign: 'center', color: 'var(--text-muted)' }}>
               <div>
-                <div style={{ width: 56, height: 56, borderRadius: 6, border: '1px solid var(--card-border)', background: 'var(--card-bg)', display: 'grid', placeItems: 'center', margin: '0 auto 10px' }}>
-                  <i className="ti ti-user-search" style={{ fontSize: 18 }} />
+                <div style={{ width: 52, height: 52, borderRadius: 16, border: '1px solid var(--card-border)', background: 'var(--bg-elevated)', display: 'grid', placeItems: 'center', margin: '0 auto 10px' }}>
+                  <UserSearch size={20} />
                 </div>
-                <div style={{ fontSize: 13, fontWeight: 800, color: 'var(--text-primary)' }}>No recruiter selected</div>
-                <div style={{ marginTop: 6, fontSize: 12 }}>Click a row to open the detail panel.</div>
+                <div style={{ fontSize: 13.5, fontWeight: 700, color: 'var(--text-primary)' }}>No recruiter selected</div>
+                <div style={{ marginTop: 4, fontSize: 12 }}>Click a row to open the detail panel.</div>
               </div>
             </div>
           ) : (
-            <div style={{ flex: 1, overflow: 'auto', padding: 14, display: 'flex', flexDirection: 'column', gap: 12 }}>
+            <div className="custom-scrollbar" style={{ flex: 1, overflow: 'auto', padding: 14, display: 'flex', flexDirection: 'column', gap: 12 }}>
               {selectedDetailLoading && (
-                <div style={{ padding: '10px 12px', borderRadius: 6, border: '1px solid var(--card-border)', background: 'var(--card-bg)', color: 'var(--text-muted)', fontSize: 12 }}>
+                <div style={{ padding: '10px 12px', borderRadius: 'var(--radius-sm)', border: '1px solid var(--card-border)', background: 'var(--bg-elevated)', color: 'var(--text-muted)', fontSize: 12 }}>
                   Loading full recruiter profile from source data...
                 </div>
               )}
               {selectedDetailError && (
-                <div style={{ padding: '10px 12px', borderRadius: 6, border: '1px solid rgba(239,68,68,0.25)', background: 'rgba(239,68,68,0.08)', color: '#fca5a5', fontSize: 12 }}>
+                <div style={{ padding: '10px 12px', borderRadius: 'var(--radius-sm)', background: 'var(--tone-coral-bg)', color: 'var(--tone-coral-ink)', fontSize: 12 }}>
                   {selectedDetailError}
                 </div>
               )}
+
               {(() => {
-                const freeDoms = ['gmail.com', 'yahoo.com', 'hotmail.com', 'outlook.com', 'aol.com', 'icloud.com'];
+                const freeDoms = ['gmail.com', 'yahoo.com', 'hotmail.com', 'outlook.com', 'aol.com', 'icloud.com']
                 const emailDom = selected.email && selected.email.includes('@') && !freeDoms.includes(selected.email.split('@')[1].trim().toLowerCase())
                   ? selected.email.split('@')[1].trim().toLowerCase()
-                  : null;
+                  : null
                 const inferredComp = emailDom
-                  ? emailDom.split('.')[0].replace(/[-_]+/g, ' ').replace(/\b\w/g, c => c.toUpperCase())
-                  : null;
-                const compDomain = (selected.company && selected.company.primary_domain) || selected.company_domain || selected.website || selected.email_pattern || emailDom;
-                const compName = (selected.company && (selected.company.canonical_name || selected.company.company_name)) || selected.company_name || inferredComp || 'Company';
-                const compLogo = (selected.company && selected.company.logo_url) || selected.logo_url || (compDomain ? `https://www.google.com/s2/favicons?domain=${compDomain}&sz=128` : null);
+                  ? emailDom.split('.')[0].replace(/[-_]+/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase())
+                  : null
+                const compDomain = (selected.company && selected.company.primary_domain) || selected.company_domain || selected.website || selected.email_pattern || emailDom
+                const compName = (selected.company && (selected.company.canonical_name || selected.company.company_name)) || selected.company_name || inferredComp || 'Company'
+                const compLogo = (selected.company && selected.company.logo_url) || selected.logo_url || (compDomain ? `https://www.google.com/s2/favicons?domain=${compDomain}&sz=128` : null)
 
                 return (
                   <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: 12 }}>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: 14, minWidth: 0, flex: 1 }}>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: 12, minWidth: 0, flex: 1 }}>
                       <div
                         style={{
-                          width: 54,
-                          height: 54,
+                          width: 50,
+                          height: 50,
                           borderRadius: '50%',
-                          border: '2px solid rgba(184, 213, 160, 0.5)',
-                          boxShadow: '0 0 14px rgba(184, 213, 160, 0.2)',
-                          background: '#1c1c21',
-                          color: '#ffffff',
+                          border: '2px solid var(--accent)',
+                          background: 'var(--tone-lime-bg)',
+                          color: 'var(--tone-lime-ink)',
                           display: 'grid',
                           placeItems: 'center',
-                          fontSize: 18,
-                          fontWeight: 800,
+                          fontSize: 16,
+                          fontWeight: 700,
                           flexShrink: 0,
                           position: 'relative',
                         }}
@@ -1364,16 +1528,15 @@ export default function AISearch() {
                               position: 'absolute',
                               bottom: -2,
                               right: -2,
-                              width: 22,
-                              height: 22,
+                              width: 20,
+                              height: 20,
                               borderRadius: '50%',
                               background: '#ffffff',
-                              border: '2px solid #101211',
+                              border: '1px solid var(--card-border)',
                               display: 'grid',
                               placeItems: 'center',
                               overflow: 'hidden',
                               padding: 2,
-                              boxShadow: '0 2px 5px rgba(0,0,0,0.45)',
                             }}
                             title={compName}
                           >
@@ -1381,92 +1544,65 @@ export default function AISearch() {
                               src={compLogo}
                               alt={compName}
                               style={{ width: '100%', height: '100%', objectFit: 'contain' }}
-                              onError={(e) => { e.currentTarget.parentElement.style.display = 'none'; }}
+                              onError={(e) => { e.currentTarget.parentElement.style.display = 'none' }}
                             />
                           </div>
                         ) : null}
                       </div>
                       <div style={{ minWidth: 0, flex: 1 }}>
-                        <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
-                          <span style={{ fontSize: 17, fontWeight: 800, color: 'var(--text-primary)' }}>{safe(selected.recruiter_name)}</span>
+                        <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
+                          <span style={{ fontSize: 17, fontWeight: 700, color: 'var(--text-primary)' }}>{safe(selected.recruiter_name)}</span>
+                          {selected.name_inferred && (
+                            <SylvaBadge tone="sky" title="Last name inferred from verified corporate email format">
+                              Name Inferred
+                            </SylvaBadge>
+                          )}
                           <SourceProvenanceBadge source={selected.data_source} size="xs" detailed={false} />
                         </div>
-                        <div style={{ marginTop: 2, fontSize: 12, color: 'var(--text-secondary)' }}>
-                          {selected.specialization || selected.title || 'General Talent Acquisition'}
-                        </div>
-                        <div style={{ marginTop: 4, fontSize: 12, color: 'var(--text-muted)', display: 'flex', alignItems: 'center', gap: 7 }}>
-                          {compLogo ? (
-                            <div
-                              style={{
-                                width: 18,
-                                height: 18,
-                                borderRadius: 4,
-                                background: '#ffffff',
-                                border: '1px solid var(--card-border)',
-                                display: 'grid',
-                                placeItems: 'center',
-                                overflow: 'hidden',
-                                padding: 2,
-                                flexShrink: 0
-                              }}
-                            >
-                              <img
-                                src={compLogo}
-                                alt={compName}
-                                style={{ width: '100%', height: '100%', objectFit: 'contain' }}
-                                onError={(e) => {
-                                  e.currentTarget.style.display = 'none';
-                                  if (e.currentTarget.nextSibling) e.currentTarget.nextSibling.style.display = 'inline-block';
-                                }}
-                              />
-                              <i className="ti ti-building" style={{ display: 'none', fontSize: 11, color: '#18181b' }} />
-                            </div>
-                          ) : (
-                            <i className="ti ti-building" style={{ fontSize: 13, color: 'var(--text-muted)' }} />
+                        <div style={{ marginTop: 2, fontSize: 12.5, color: 'var(--text-secondary)', display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
+                          <span>{selected.title || selected.specialization || 'Not available'}</span>
+                          {(selected.title_source || selected.updated_at) && (
+                            <span style={{ fontSize: 10.5, color: 'var(--text-muted)' }}>
+                              ({[selected.title_source && `Source: ${selected.title_source}`, selected.updated_at && `Updated: ${new Date(selected.updated_at).toLocaleDateString()}`].filter(Boolean).join(' · ')})
+                            </span>
                           )}
+                        </div>
+                        <div style={{ marginTop: 4, fontSize: 12, color: 'var(--text-muted)', display: 'flex', alignItems: 'center', gap: 6 }}>
+                          <Building2 size={13} />
                           <span style={{ color: 'var(--text-secondary)', fontWeight: 600 }}>{safe(compName)}</span>
                         </div>
                         <div style={{ marginTop: 2, fontSize: 12, color: 'var(--text-muted)', display: 'flex', alignItems: 'center', gap: 6 }}>
-                          <i className="ti ti-map-pin" style={{ fontSize: 13, color: 'var(--text-muted)' }} />
-                          <span style={{ color: 'var(--text-secondary)' }}>{selectedInsight.address || selected.location || 'Munich, Rheinland-Pfalz (Bavaria - 102)'}</span>
+                          <MapPin size={13} />
+                          <span style={{ color: 'var(--text-secondary)' }}>{selectedInsight.address || selected.location || 'Not available'}</span>
                         </div>
                       </div>
                     </div>
 
-                    <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: 4, flexShrink: 0 }}>
-                      <span
-                        style={{
-                          display: 'inline-flex',
-                          alignItems: 'center',
-                          gap: 5,
-                          padding: '4px 10px',
-                          borderRadius: 999,
-                          border: '1px solid rgba(184, 213, 160, 0.35)',
-                          background: 'rgba(184, 213, 160, 0.14)',
-                          color: 'var(--brand)',
-                          fontSize: 10,
-                          fontWeight: 800,
-                          letterSpacing: '0.04em',
-                          whiteSpace: 'nowrap',
-                        }}
-                      >
-                        <i className="ti ti-target" style={{ fontSize: 11 }} />
-                        EXACT MATCH
-                      </span>
-                      <span style={{ fontSize: 11.5, fontWeight: 700, color: 'var(--text-muted)' }}>
-                        Profile Match <span style={{ color: 'var(--brand)', fontWeight: 700, fontSize: 13 }}>{selected?.trust_score || 94}%</span>
-                      </span>
-                    </div>
+                    {(() => {
+                      const mb = badgeForMatch(matchTypeFor(selected, query), selected)
+                      return (
+                        <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: 4, flexShrink: 0 }}>
+                          <SylvaBadge tone={mb.tone} icon={Target} title={mb.title}>
+                            {mb.label}
+                          </SylvaBadge>
+                          {(selected?.completeness_score !== undefined && selected?.completeness_score !== null) && (
+                            <span style={{ fontSize: 11.5, fontWeight: 600, color: 'var(--text-muted)' }} title={mb.title}>
+                              Completeness <strong style={{ color: 'var(--tone-lime-ink)' }}>{selected.completeness_score}%</strong>
+                            </span>
+                          )}
+                        </div>
+                      )
+                    })()}
                   </div>
-                );
+                )
               })()}
 
-              {/* AI Semantic Match & Explainability Card */}
+              {/* AI Semantic Match Card */}
               <div
                 style={{
-                  background: 'rgba(255, 255, 255, 0.03)',
-                  border: '1px solid rgba(255, 255, 255, 0.1)',
-                  borderRadius: 10,
+                  background: 'var(--bg-elevated)',
+                  border: '1px solid var(--card-border)',
+                  borderRadius: 'var(--radius-sm)',
                   padding: '12px 14px',
                   display: 'flex',
                   alignItems: 'center',
@@ -1474,156 +1610,138 @@ export default function AISearch() {
                   gap: 12,
                 }}
               >
-                <div style={{ display: 'flex', alignItems: 'center', gap: 12, flex: 1, minWidth: 0 }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: 10, flex: 1, minWidth: 0 }}>
                   <div
                     style={{
                       width: 34,
                       height: 34,
                       borderRadius: '50%',
-                      border: '1px solid rgba(184, 213, 160, 0.35)',
-                      background: 'rgba(184, 213, 160, 0.14)',
+                      background: 'var(--tone-lime-bg)',
+                      color: 'var(--tone-lime-ink)',
                       display: 'grid',
                       placeItems: 'center',
-                      color: 'var(--brand)',
                       flexShrink: 0,
                     }}
                   >
-                    <i className="ti ti-target" style={{ fontSize: 16 }} />
+                    <Target size={16} />
                   </div>
                   <div style={{ flex: 1, minWidth: 0 }}>
                     <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-                      <span style={{ fontSize: 12, fontWeight: 800, color: 'var(--text-primary)' }}>Profile Match</span>
-                      <span style={{ fontSize: 12, fontWeight: 700, color: 'var(--brand)' }}>{selected?.trust_score || 94}%</span>
+                      <span style={{ fontSize: 12.5, fontWeight: 700, color: 'var(--text-primary)' }}>Profile Match</span>
+                      <span style={{ fontSize: 12.5, fontWeight: 700, color: 'var(--tone-lime-ink)' }}>{selected?.trust_score || 94}%</span>
                     </div>
                     <div style={{ fontSize: 11, color: 'var(--text-muted)', marginTop: 1 }}>
-                      Career Progression: <span style={{ color: 'var(--text-secondary)', fontWeight: 600 }}>Accelerated</span>
+                      Career Progression: <strong style={{ color: 'var(--text-secondary)' }}>Accelerated</strong>
                     </div>
-                    <div style={{ width: '100%', height: 5, borderRadius: 999, background: 'rgba(255, 255, 255, 0.1)', marginTop: 6, overflow: 'hidden' }}>
-                      <div style={{ width: `${selected?.trust_score || 94}%`, height: '100%', borderRadius: 999, background: 'var(--brand)', transition: 'width 0.4s ease' }} />
+                    <div style={{ width: '100%', height: 5, borderRadius: 999, background: 'var(--pill-bg)', marginTop: 6, overflow: 'hidden' }}>
+                      <div style={{ width: `${selected?.trust_score || 94}%`, height: '100%', borderRadius: 999, background: 'var(--accent)' }} />
                     </div>
                   </div>
                 </div>
-                <button
+                <SylvaButton
+                  type="button"
+                  variant="glass"
+                  size="sm"
+                  icon={Target}
                   onClick={() => {
                     setSelectedCandidateForExplain(selected)
                     setExplainModalOpen(true)
                   }}
-                  style={{
-                    background: 'rgba(255, 255, 255, 0.05)',
-                    border: '1px solid rgba(255, 255, 255, 0.15)',
-                    borderRadius: 6,
-                    color: 'var(--text-secondary)',
-                    padding: '6px 10px',
-                    fontSize: 11,
-                    fontWeight: 700,
-                    cursor: 'pointer',
-                    whiteSpace: 'nowrap',
-                    display: 'flex',
-                    alignItems: 'center',
-                    gap: 5,
-                  }}
                 >
-                  <i className="ti ti-target" style={{ fontSize: 12 }} />
-                  <span>Why? | Breakdown</span>
-                </button>
+                  Breakdown
+                </SylvaButton>
               </div>
 
-              {/* Action Buttons: AI Intelligence Dossier & Copilot Outreach */}
-              <div style={{ display: 'grid', gridTemplateColumns: '1.2fr 0.8fr', gap: 10 }}>
-                <button
+              {/* Action Buttons */}
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 145px), 1fr))', gap: 10 }}>
+                <SylvaButton
+                  type="button"
+                  variant="primary"
+                  icon={Briefcase}
                   onClick={() => {
                     setIntelligenceWorkspacePerson(selected)
                     window.dispatchEvent(new CustomEvent('talentops:set-copilot-context', { detail: selected }))
                   }}
-                  style={{
-                    padding: '11px 16px',
-                    borderRadius: 8,
-                    border: '1px solid rgba(184, 213, 160, 0.4)',
-                    background: 'var(--brand)',
-                    color: 'var(--text-inverse)',
-                    fontSize: 13,
-                    fontWeight: 700,
-                    cursor: 'pointer',
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                    gap: 8,
-                    boxShadow: '0 2px 6px rgba(0, 0, 0, 0.15)',
-                    transition: 'all 0.15s ease',
-                  }}
-                  onMouseEnter={(e) => { e.currentTarget.style.background = 'var(--brand-strong)' }}
-                  onMouseLeave={(e) => { e.currentTarget.style.background = 'var(--brand)' }}
+                  style={{ width: '100%', justifyContent: 'center' }}
                 >
-                  <i className="ti ti-briefcase" style={{ fontSize: 16, color: 'var(--text-inverse)' }} />
-                  <span>Dossier Workspace</span>
-                </button>
-                <button
-                  onClick={() => handleOutreach(selected)}
-                  title="Open campaign email composer with candidate mailing address pre-filled"
-                  style={{
-                    padding: '11px 16px',
-                    borderRadius: 8,
-                    border: '1px solid var(--card-border)',
-                    background: 'var(--bg-elevated)',
-                    color: 'var(--text-primary)',
-                    fontSize: 13,
-                    fontWeight: 600,
-                    cursor: 'pointer',
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                    gap: 8,
-                    transition: 'all 0.15s ease',
-                  }}
-                  onMouseEnter={(e) => { e.currentTarget.style.background = 'rgba(255, 255, 255, 0.08)' }}
-                  onMouseLeave={(e) => { e.currentTarget.style.background = 'var(--bg-elevated)' }}
-                >
-                  <i className="ti ti-send" style={{ fontSize: 15 }} />
-                  <span>Outreach</span>
-                </button>
+                  Dossier Workspace
+                </SylvaButton>
+                {(() => {
+                  const emMeta = emailStatusMeta(selected.email_status, selected.is_deliverable)
+                  const outreachDisabled = !selected.email || emMeta.bad || !emMeta.good
+                  return (
+                    <SylvaButton
+                      type="button"
+                      variant="glass"
+                      icon={Send}
+                      disabled={emMeta.bad && !selectedInsight.emails?.some((em) => em && em !== selected.email)}
+                      onClick={() => handleOutreach(selected)}
+                      style={{ width: '100%', justifyContent: 'center' }}
+                      title={
+                        emMeta.bad
+                          ? `Outreach blocked: ${selected.email_validation_reason || emMeta.label}`
+                          : outreachDisabled
+                            ? 'Unverified email — verify before automated outreach'
+                            : 'Open campaign email composer with candidate email pre-filled'
+                      }
+                    >
+                      {emMeta.bad ? 'Email Flagged' : 'Outreach'}
+                    </SylvaButton>
+                  )
+                })()}
               </div>
 
-              {/* Contact Information Card */}
-              <div style={{ border: '1px solid var(--card-border)', borderRadius: 10, padding: 14, background: 'var(--card-bg)' }}>
+              {/* Contact Information */}
+              <div style={{ border: '1px solid var(--card-border)', borderRadius: 'var(--radius-sm)', padding: 14, background: 'var(--bg-elevated)' }}>
                 <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 12 }}>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 12, fontWeight: 700, color: 'var(--text-primary)' }}>
-                    <i className="ti ti-user" style={{ color: 'var(--text-muted)', fontSize: 14 }} />
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 12.5, fontWeight: 700, color: 'var(--text-primary)' }}>
+                    <User size={14} style={{ color: 'var(--text-muted)' }} />
                     <span>Contact Information</span>
                   </div>
-                  <button
+                  <SylvaButton
+                    type="button"
+                    variant="glass"
+                    size="sm"
                     onClick={() => {
                       const payload = [
                         selectedInsight.emails.length ? `Emails:\n${selectedInsight.emails.map((e, i) => `${i + 1}. ${e}`).join('\n')}` : '',
                         selectedInsight.phones.length ? `Phone Numbers:\n${selectedInsight.phones.map((p, i) => `${i + 1}. ${p}`).join('\n')}` : '',
-                        selected.linkedin ? `LinkedIn: ${selected.linkedin}` : ''
+                        selected.linkedin ? `LinkedIn: ${selected.linkedin}` : '',
                       ].filter(Boolean).join('\n\n')
                       navigator.clipboard.writeText(payload)
-                      setToast('Contact information copied to clipboard')
-                    }}
-                    style={{
-                      padding: '3px 8px',
-                      borderRadius: 6,
-                      border: '1px solid var(--card-border)',
-                      background: 'rgba(255, 255, 255, 0.04)',
-                      color: 'var(--text-secondary)',
-                      fontSize: 11,
-                      fontWeight: 600,
-                      cursor: 'pointer'
+                      setToastMsg('Contact information copied to clipboard')
                     }}
                   >
                     Copy All
-                  </button>
+                  </SylvaButton>
                 </div>
 
                 <div style={{ display: 'grid', gap: 12 }}>
-                  {/* Emails Section */}
                   <div>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 11, color: 'var(--text-muted)', fontWeight: 600, marginBottom: 6 }}>
-                      <i className="ti ti-mail" style={{ fontSize: 13 }} />
-                      <span>Emails</span>
+                    <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 6, fontSize: 11, color: 'var(--text-muted)', fontWeight: 700, marginBottom: 6 }}>
+                      <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+                        <Mail size={12} /> <span>Emails</span>
+                      </span>
+                      {(() => {
+                        const emMeta = emailStatusMeta(selected.email_status, selected.is_deliverable)
+                        return (
+                          <SylvaBadge
+                            tone={emMeta.tone}
+                            title={selected.email_validation_reason || `Email validation status: ${emMeta.label}`}
+                          >
+                            {emMeta.bad ? `⚠ ${emMeta.label}` : emMeta.label}
+                          </SylvaBadge>
+                        )
+                      })()}
                     </div>
+                    {selected.email_validation_reason && emailStatusMeta(selected.email_status, selected.is_deliverable).bad && (
+                      <div style={{ fontSize: 11, color: 'var(--tone-coral-ink, #dc2626)', marginBottom: 6, lineHeight: 1.35 }}>
+                        {selected.email_validation_reason}
+                        {selected.suggested_email ? ` Suggested: ${selected.suggested_email}` : ''}
+                      </div>
+                    )}
                     <div style={{ display: 'grid', gap: 5 }}>
-                      {contactSlots(selectedInsight.emails, selected.email).map((em, idx) => (
+                      {contactSlots(selectedInsight.emails, selected.email).map((em, idx) =>
                         em ? (
                           <div
                             key={`email-${idx}`}
@@ -1631,46 +1749,45 @@ export default function AISearch() {
                               display: 'flex',
                               alignItems: 'center',
                               justifyContent: 'space-between',
-                              padding: '4px 6px',
-                              borderRadius: 6,
-                              background: 'rgba(255, 255, 255, 0.02)',
+                              padding: '5px 8px',
+                              borderRadius: 'var(--radius-xs)',
+                              background: 'var(--pill-bg)',
                               fontSize: 12,
-                              color: 'var(--text-primary)',
-                              fontWeight: 600
+                              color: idx === 0 && emailStatusMeta(selected.email_status, selected.is_deliverable).bad ? 'var(--tone-coral-ink, #dc2626)' : 'var(--text-primary)',
+                              fontWeight: 600,
                             }}
                           >
                             <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
                               {idx + 1}. {em}
                             </span>
                             <button
+                              type="button"
                               onClick={(e) => {
                                 e.stopPropagation()
                                 navigator.clipboard.writeText(em)
-                                setToast(`Copied ${em}`)
+                                setToastMsg(`Copied ${em}`)
                               }}
-                              style={{ background: 'transparent', border: 'none', color: 'var(--text-muted)', cursor: 'pointer', padding: 2, display: 'flex', alignItems: 'center' }}
+                              style={{ background: 'transparent', border: 'none', color: 'var(--text-muted)', cursor: 'pointer', padding: 2 }}
                               title="Copy email"
                             >
-                              <i className="ti ti-copy" style={{ fontSize: 13 }} />
+                              <Copy size={13} />
                             </button>
                           </div>
                         ) : (
-                          <div key={`email-${idx}`} style={{ fontSize: 11, color: 'var(--text-muted)', fontStyle: 'italic' }}>
+                          <div key={`email-${idx}`} style={{ fontSize: 11.5, color: 'var(--text-muted)', fontStyle: 'italic' }}>
                             Not available
                           </div>
                         )
-                      ))}
+                      )}
                     </div>
                   </div>
 
-                  {/* Phone Numbers Section */}
                   <div>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 11, color: 'var(--text-muted)', fontWeight: 600, marginBottom: 6 }}>
-                      <i className="ti ti-phone" style={{ fontSize: 13 }} />
-                      <span>Phone Numbers</span>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 11, color: 'var(--text-muted)', fontWeight: 700, marginBottom: 6 }}>
+                      <Phone size={12} /> <span>Phone Numbers</span>
                     </div>
                     <div style={{ display: 'grid', gap: 5 }}>
-                      {contactSlots(selectedInsight.phones, selected.phone).map((ph, idx) => (
+                      {contactSlots(selectedInsight.phones, selected.phone).map((ph, idx) =>
                         ph ? (
                           <div
                             key={`phone-${idx}`}
@@ -1678,44 +1795,43 @@ export default function AISearch() {
                               display: 'flex',
                               alignItems: 'center',
                               justifyContent: 'space-between',
-                              padding: '4px 6px',
-                              borderRadius: 6,
-                              background: 'rgba(255, 255, 255, 0.02)',
+                              padding: '5px 8px',
+                              borderRadius: 'var(--radius-xs)',
+                              background: 'var(--pill-bg)',
                               fontSize: 12,
                               color: 'var(--text-primary)',
-                              fontWeight: 600
+                              fontWeight: 600,
                             }}
                           >
                             <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
                               {idx + 1}. {ph}
                             </span>
                             <button
+                              type="button"
                               onClick={(e) => {
                                 e.stopPropagation()
                                 navigator.clipboard.writeText(ph)
-                                setToast(`Copied ${ph}`)
+                                setToastMsg(`Copied ${ph}`)
                               }}
-                              style={{ background: 'transparent', border: 'none', color: 'var(--text-muted)', cursor: 'pointer', padding: 2, display: 'flex', alignItems: 'center' }}
+                              style={{ background: 'transparent', border: 'none', color: 'var(--text-muted)', cursor: 'pointer', padding: 2 }}
                               title="Copy phone"
                             >
-                              <i className="ti ti-copy" style={{ fontSize: 13 }} />
+                              <Copy size={13} />
                             </button>
                           </div>
                         ) : (
-                          <div key={`phone-${idx}`} style={{ fontSize: 11, color: 'var(--text-muted)', fontStyle: 'italic' }}>
+                          <div key={`phone-${idx}`} style={{ fontSize: 11.5, color: 'var(--text-muted)', fontStyle: 'italic' }}>
                             Not available
                           </div>
                         )
-                      ))}
+                      )}
                     </div>
                   </div>
 
-                  {/* LinkedIn Section */}
                   {selected.linkedin && (
                     <div>
-                      <div style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 11, color: 'var(--text-muted)', fontWeight: 600, marginBottom: 4 }}>
-                        <i className="ti ti-brand-linkedin" style={{ fontSize: 13, color: '#38bdf8' }} />
-                        <span>LinkedIn</span>
+                      <div style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 11, color: 'var(--text-muted)', fontWeight: 700, marginBottom: 4 }}>
+                        <LinkedInIcon size={13} style={{ color: 'var(--tone-sky-ink)' }} /> <span>LinkedIn</span>
                       </div>
                       <a
                         href={selected.linkedin}
@@ -1723,7 +1839,7 @@ export default function AISearch() {
                         rel="noopener noreferrer"
                         style={{
                           fontSize: 12,
-                          color: 'var(--text-primary)',
+                          color: 'var(--tone-sky-ink)',
                           textDecoration: 'none',
                           display: 'flex',
                           alignItems: 'center',
@@ -1731,169 +1847,179 @@ export default function AISearch() {
                           fontWeight: 600,
                           overflow: 'hidden',
                           textOverflow: 'ellipsis',
-                          whiteSpace: 'nowrap'
+                          whiteSpace: 'nowrap',
                         }}
                       >
                         <span style={{ overflow: 'hidden', textOverflow: 'ellipsis' }}>{selected.linkedin}</span>
-                        <i className="ti ti-external-link" style={{ fontSize: 12, color: 'var(--text-muted)', flexShrink: 0 }} />
+                        <ExternalLink size={12} style={{ flexShrink: 0 }} />
                       </a>
                     </div>
                   )}
 
-                  {/* Created Section */}
                   <div>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 11, color: 'var(--text-muted)', fontWeight: 600, marginBottom: 2 }}>
-                      <i className="ti ti-calendar" style={{ fontSize: 13 }} />
-                      <span>Created</span>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 11, color: 'var(--text-muted)', fontWeight: 700, marginBottom: 2 }}>
+                      <Calendar size={12} /> <span>Created</span>
                     </div>
-                    <div style={{ fontSize: 12, color: 'var(--text-secondary)' }}>
-                      {selectedInsight.createdAt}
-                    </div>
+                    <div style={{ fontSize: 12, color: 'var(--text-secondary)' }}>{selectedInsight.createdAt}</div>
                   </div>
                 </div>
               </div>
 
-              {/* Company / Firm Analysis Card */}
-              <div style={{ border: '1px solid var(--card-border)', borderRadius: 10, padding: 14, background: 'var(--card-bg)' }}>
-                <div style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 12, fontWeight: 700, color: 'var(--text-primary)', marginBottom: 12 }}>
-                  <i className="ti ti-building" style={{ color: 'var(--text-muted)', fontSize: 14 }} />
+              {/* Company / Firm Analysis */}
+              <div style={{ border: '1px solid var(--card-border)', borderRadius: 'var(--radius-sm)', padding: 14, background: 'var(--bg-elevated)' }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 12.5, fontWeight: 700, color: 'var(--text-primary)', marginBottom: 12 }}>
+                  <Building2 size={14} style={{ color: 'var(--text-muted)' }} />
                   <span>Company / Firm Analysis</span>
                 </div>
 
-                <div style={{ display: 'grid', gap: 12 }}>
-                  {/* Company Branding Block */}
+                <div style={{ display: 'grid', gap: 10 }}>
                   {(() => {
-                    const freeDoms = ['gmail.com', 'yahoo.com', 'hotmail.com', 'outlook.com', 'aol.com', 'icloud.com'];
+                    const freeDoms = ['gmail.com', 'yahoo.com', 'hotmail.com', 'outlook.com', 'aol.com', 'icloud.com']
                     const emailDom = selected.email && selected.email.includes('@') && !freeDoms.includes(selected.email.split('@')[1].trim().toLowerCase())
                       ? selected.email.split('@')[1].trim().toLowerCase()
-                      : null;
+                      : null
                     const inferredName = emailDom
-                      ? emailDom.split('.')[0].replace(/[-_]+/g, ' ').replace(/\b\w/g, c => c.toUpperCase())
-                      : null;
-
-                    const domain = (selected.company && selected.company.primary_domain) || selected.company_domain || selected.website || selected.email_pattern || emailDom;
-                    const name = (selected.company && (selected.company.canonical_name || selected.company.company_name)) || selected.company_name || inferredName || 'Company';
-                    const logo = (selected.company && selected.company.logo_url) || selected.logo_url || (domain ? `https://www.google.com/s2/favicons?domain=${domain}&sz=128` : null);
+                      ? emailDom.split('.')[0].replace(/[-_]+/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase())
+                      : null
+                    const domain = (selected.company && selected.company.primary_domain) || selected.company_domain || selected.website || selected.email_pattern || emailDom
+                    const name = (selected.company && (selected.company.canonical_name || selected.company.company_name)) || selected.company_name || inferredName || 'Company'
+                    const logo = (selected.company && selected.company.logo_url) || selected.logo_url || (domain ? `https://www.google.com/s2/favicons?domain=${domain}&sz=128` : null)
 
                     return (
                       <CompanyIdentity
                         domain={domain}
                         name={name}
                         logo_url={logo}
-                        subtitle={domain ? domain : "Verified Corporate Organization"}
+                        subtitle={domain || 'Verified Corporate Organization'}
                         interactive={false}
-                        size={46}
-                        logoSize={32}
+                        size={44}
+                        logoSize={30}
                         style={{ padding: 0 }}
                       />
-                    );
+                    )
                   })()}
 
-                  {/* Address */}
                   <div style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 12, color: 'var(--text-secondary)' }}>
-                    <i className="ti ti-map-pin" style={{ color: 'var(--text-muted)', fontSize: 14, flexShrink: 0 }} />
-                    <span>{selectedInsight.address || selected.location || 'San Jose, CA'}</span>
+                    <MapPin size={13} style={{ color: 'var(--text-muted)', flexShrink: 0 }} />
+                    <span>{selectedInsight.address || selected.location || 'United States'}</span>
                   </div>
 
-                  {/* State Info */}
-                  <div style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 12, color: 'var(--text-secondary)' }}>
-                    <i className="ti ti-id" style={{ color: 'var(--text-muted)', fontSize: 14, flexShrink: 0 }} />
-                    <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
-                      <span style={{ color: 'var(--text-muted)', fontSize: 11 }}>State Info</span>
-                      <span style={{ fontSize: 11.5, color: 'var(--text-primary)', fontWeight: 600 }}>
-                        {selected.state_source || 'emirates-area_code'} ({selected.state_confidence || '0/0/5'})
-                      </span>
+                  <div style={{ display: 'flex', alignItems: 'flex-start', gap: 8, fontSize: 12, color: 'var(--text-secondary)' }}>
+                    <BadgeCheck size={13} style={{ color: 'var(--text-muted)', flexShrink: 0, marginTop: 2 }} />
+                    <div style={{ display: 'flex', flexDirection: 'column', gap: 6, flex: 1, minWidth: 0 }}>
+                      <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
+                        <span style={{ color: 'var(--text-muted)', fontSize: 11 }}>State Recovery</span>
+                        <span
+                          style={{
+                            fontSize: 10.5,
+                            fontWeight: 700,
+                            padding: '2px 7px',
+                            borderRadius: 'var(--r-badge)',
+                            background: 'var(--tone-sky-bg)',
+                            color: 'var(--tone-sky-ink)',
+                          }}
+                        >
+                          {selectedInsight.stateRecovery?.source || selected.state_source || 'mapped'}
+                        </span>
+                        <span
+                          style={{
+                            fontSize: 10.5,
+                            fontWeight: 700,
+                            padding: '2px 7px',
+                            borderRadius: 'var(--r-badge)',
+                            background: 'var(--tone-lime-bg)',
+                            color: 'var(--tone-lime-ink)',
+                          }}
+                        >
+                          {selectedInsight.stateRecovery?.confidence || selected.state_confidence || 'verified'}
+                        </span>
+                      </div>
+
+                      {(selectedInsight.stateRecovery?.reason || selected.state_reason) ? (
+                        <div style={{ fontSize: 11.5, color: 'var(--text-secondary)', lineHeight: 1.45 }}>
+                          <span style={{ color: 'var(--text-muted)', fontWeight: 600 }}>Reason: </span>
+                          {selectedInsight.stateRecovery?.reason || selected.state_reason}
+                        </div>
+                      ) : (
+                        <div style={{ fontSize: 11, color: 'var(--text-muted)' }}>
+                          Reason: Direct profile or corporate headquarters alignment
+                        </div>
+                      )}
+
+                      {selectedInsight.stateRecovery?.evidenceList?.length > 0 && (
+                        <details style={{ marginTop: 2 }}>
+                          <summary style={{ fontSize: 11, fontWeight: 600, color: 'var(--tone-sky-ink)', cursor: 'pointer', userSelect: 'none' }}>
+                            Recovery Evidence ({selectedInsight.stateRecovery.evidenceList.length})
+                          </summary>
+                          <ul style={{ margin: '6px 0 0', paddingLeft: 16, display: 'grid', gap: 3, fontSize: 11, color: 'var(--text-secondary)' }}>
+                            {selectedInsight.stateRecovery.evidenceList.map((ev, i) => (
+                              <li key={`ev-${i}`} style={{ wordBreak: 'break-word' }}>{ev}</li>
+                            ))}
+                          </ul>
+                        </details>
+                      )}
                     </div>
                   </div>
 
-                  {/* Side-by-Side Mini Metrics */}
                   <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10, marginTop: 4 }}>
-                    {/* Completeness */}
-                    <div
-                      style={{
-                        border: '1px solid var(--card-border)',
-                        borderRadius: 8,
-                        padding: '10px 12px',
-                        background: 'rgba(255, 255, 255, 0.02)'
-                      }}
-                    >
-                      <div style={{ display: 'flex', alignItems: 'center', gap: 5, fontSize: 11, fontWeight: 700, color: 'var(--text-primary)' }}>
-                        <i className="ti ti-circle-check" style={{ color: '#10b981', fontSize: 14 }} />
+                    <div style={{ border: '1px solid var(--card-border)', borderRadius: 'var(--radius-xs)', padding: '10px 12px', background: 'var(--pill-bg)' }}>
+                      <div style={{ display: 'flex', alignItems: 'center', gap: 5, fontSize: 11.5, fontWeight: 700, color: 'var(--text-primary)' }}>
+                        <CheckCircle2 size={13} style={{ color: 'var(--tone-lime-ink)' }} />
                         <span>Completeness</span>
                       </div>
-                      <div style={{ fontSize: 10, color: 'var(--text-muted)', marginTop: 2 }}>
-                        ({selected?.completeness_score ? `${selected.completeness_score}%` : '0/0/5'})
+                      <div style={{ fontSize: 10.5, color: 'var(--text-muted)', marginTop: 2 }}>
+                        {selected?.completeness_score !== undefined && selected?.completeness_score !== null ? `${selected.completeness_score}%` : 'Not available'}
                       </div>
-                      <div style={{ width: '100%', height: 4, borderRadius: 999, background: 'rgba(255, 255, 255, 0.1)', marginTop: 8, overflow: 'hidden' }}>
-                        <div style={{ width: `${selected?.completeness_score || 80}%`, height: '100%', borderRadius: 999, background: '#10b981' }} />
+                      <div style={{ width: '100%', height: 4, borderRadius: 999, background: 'var(--card-border)', marginTop: 6, overflow: 'hidden' }}>
+                        <div style={{ width: `${selected?.completeness_score ?? 0}%`, height: '100%', borderRadius: 999, background: 'var(--accent)' }} />
                       </div>
                     </div>
 
-                    {/* Data Quality */}
-                    <div
-                      style={{
-                        border: '1px solid var(--card-border)',
-                        borderRadius: 8,
-                        padding: '10px 12px',
-                        background: 'rgba(255, 255, 255, 0.02)'
-                      }}
-                    >
-                      <div style={{ display: 'flex', alignItems: 'center', gap: 5, fontSize: 11, fontWeight: 700, color: 'var(--text-primary)' }}>
-                        <i className="ti ti-database" style={{ color: '#a855f7', fontSize: 14 }} />
+                    <div style={{ border: '1px solid var(--card-border)', borderRadius: 'var(--radius-xs)', padding: '10px 12px', background: 'var(--pill-bg)' }}>
+                      <div style={{ display: 'flex', alignItems: 'center', gap: 5, fontSize: 11.5, fontWeight: 700, color: 'var(--text-primary)' }}>
+                        <Database size={13} style={{ color: 'var(--tone-sky-ink)' }} />
                         <span>Data Quality</span>
                       </div>
-                      <div style={{ fontSize: 10, color: 'var(--text-muted)', marginTop: 2, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                      <div style={{ fontSize: 10.5, color: 'var(--text-muted)', marginTop: 2, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
                         {selected?.needs_review ? (selected?.review_reason || 'Needs Review') : 'Verified Clean'}
                       </div>
-                      <div style={{ width: '100%', height: 4, borderRadius: 999, background: 'rgba(255, 255, 255, 0.1)', marginTop: 8, overflow: 'hidden' }}>
-                        <div style={{ width: `${selected?.quality_score || selected?.trust_score || 85}%`, height: '100%', borderRadius: 999, background: '#a855f7' }} />
+                      <div style={{ width: '100%', height: 4, borderRadius: 999, background: 'var(--card-border)', marginTop: 6, overflow: 'hidden' }}>
+                        <div style={{ width: `${selected?.quality_score || selected?.trust_score || 85}%`, height: '100%', borderRadius: 999, background: 'var(--sky)' }} />
                       </div>
                     </div>
                   </div>
                 </div>
               </div>
 
-              {/* Additional Details Collapsible Section */}
-              <details
-                style={{
-                  border: '1px solid var(--card-border)',
-                  borderRadius: 10,
-                  background: 'var(--card-bg)',
-                  overflow: 'hidden'
-                }}
-              >
+              <details style={{ border: '1px solid var(--card-border)', borderRadius: 'var(--radius-sm)', background: 'var(--bg-elevated)', overflow: 'hidden' }}>
                 <summary
                   style={{
                     fontSize: 12,
                     fontWeight: 700,
                     color: 'var(--text-secondary)',
-                    padding: '12px 14px',
+                    padding: '10px 14px',
                     cursor: 'pointer',
-                    outline: 'none',
-                    background: 'var(--panel-bg)',
                     display: 'flex',
                     alignItems: 'center',
-                    justifyContent: 'space-between'
+                    justifyContent: 'space-between',
                   }}
                 >
                   <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                    <i className="ti ti-file-text" style={{ color: 'var(--text-muted)', fontSize: 14 }} />
+                    <FileText size={13} />
                     <span>Additional Details</span>
                   </div>
-                  <i className="ti ti-chevron-down" style={{ fontSize: 13, color: 'var(--text-muted)' }} />
+                  <ChevronDown size={13} />
                 </summary>
                 <div style={{ padding: 12, borderTop: '1px solid var(--card-border)', display: 'grid', gap: 8 }}>
-                  {selected?.notes ? (
-                    <div style={{ fontSize: 12, color: 'var(--text-primary)', lineHeight: 1.6 }}>
-                      {selected.notes}
-                    </div>
-                  ) : null}
-                  {selectedInsight.extras.length ? selectedInsight.extras.map((item, index) => (
-                    <div key={`${item.key}-${index}`} style={{ display: 'grid', gridTemplateColumns: '120px 1fr', gap: 10, alignItems: 'start' }}>
-                      <div style={{ fontSize: 11, color: 'var(--text-muted)', fontWeight: 600, textTransform: 'capitalize' }}>{item.key}</div>
-                      <div style={{ fontSize: 12, color: 'var(--text-primary)', lineHeight: 1.5, wordBreak: 'break-all' }}>{item.value}</div>
-                    </div>
-                  )) : null}
+                  {selected?.notes ? <div style={{ fontSize: 12, color: 'var(--text-primary)', lineHeight: 1.6 }}>{selected.notes}</div> : null}
+                  {selectedInsight.extras.length
+                    ? selectedInsight.extras.map((item, index) => (
+                        <div key={`${item.key}-${index}`} style={{ display: 'grid', gridTemplateColumns: '120px 1fr', gap: 10, alignItems: 'start' }}>
+                          <div style={{ fontSize: 11, color: 'var(--text-muted)', fontWeight: 600, textTransform: 'capitalize' }}>{item.key}</div>
+                          <div style={{ fontSize: 12, color: 'var(--text-primary)', lineHeight: 1.5, wordBreak: 'break-all' }}>{item.value}</div>
+                        </div>
+                      ))
+                    : null}
                   {!selected?.notes && !selectedInsight.extras.length ? (
                     <div style={{ fontSize: 12, color: 'var(--text-muted)' }}>No additional captured details available.</div>
                   ) : null}
@@ -1901,65 +2027,45 @@ export default function AISearch() {
               </details>
             </div>
           )}
-        </div>
+        </SylvaCard>
       </div>
 
-      {toast && (
-        <div style={{ position: 'fixed', right: 18, bottom: 18, background: 'var(--text-primary)', color: 'var(--main-bg)', padding: '10px 12px', borderRadius: 6, fontSize: 12, zIndex: 1500, boxShadow: 'var(--shadow-lg)' }}>
-          {toast}
+      {toastMsg && (
+        <div
+          className="sylva-card"
+          style={{
+            position: 'fixed',
+            right: 18,
+            bottom: 18,
+            padding: '10px 14px',
+            fontSize: 12.5,
+            zIndex: 1500,
+            background: 'var(--float)',
+            color: 'var(--text-primary)',
+          }}
+        >
+          {toastMsg}
         </div>
       )}
 
-      {editOpen && (
-        <div
-          onClick={() => setEditOpen(false)}
-          style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.55)', zIndex: 2000, display: 'grid', placeItems: 'center', padding: 16 }}
-        >
-          <div
-            className="card"
-            onClick={(e) => e.stopPropagation()}
-            style={{ width: '100%', maxWidth: 620, padding: 16, borderRadius: 6, background: 'var(--card-bg)', border: '1px solid var(--card-border)', boxShadow: 'var(--shadow-lg)' }}
-          >
-            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10 }}>
-              <div style={{ fontSize: 13, fontWeight: 900, color: 'var(--text-primary)' }}>
-                Edit Recruiter
-              </div>
-              <button onClick={() => setEditOpen(false)} style={{ background: 'transparent', border: 'none', color: 'var(--text-muted)', cursor: 'pointer' }}>
-                <i className="ti ti-x" />
-              </button>
+      {/* Edit Recruiter Dialog */}
+      <SylvaDialog isOpen={editOpen} onClose={() => setEditOpen(false)} maxWidth={620} title="Edit Recruiter">
+        {!editAuthed ? (
+          <div style={{ display: 'grid', gap: 12 }}>
+            <div style={{ fontSize: 12.5, color: 'var(--text-muted)', lineHeight: 1.5 }}>
+              Editing is locked. Enter admin PIN to unlock editing.
             </div>
-
-            {!editAuthed ? (
-              <div style={{ marginTop: 14, display: 'grid', gap: 10 }}>
-                <div style={{ fontSize: 12.5, color: 'var(--text-muted)', lineHeight: 1.5 }}>
-                  Editing is locked. Enter admin PIN to unlock editing.
-                </div>
-                <div style={{ display: 'flex', gap: 10, alignItems: 'center' }}>
-                  <input
-                    value={editPin}
-                    onChange={(e) => setEditPin(e.target.value)}
-                    type="password"
-                    placeholder="Admin PIN"
-                    autoFocus
-                    style={{ flex: 1, padding: '10px 12px', borderRadius: 6, border: '1px solid var(--card-border)', background: 'var(--panel-bg)', color: 'var(--text-primary)', outline: 'none' }}
-                    onKeyDown={(e) => {
-                      if (e.key === 'Enter') {
-                        e.preventDefault()
-                        ;(async () => {
-                          setEditError('')
-                          try {
-                            await login(editPin, true)
-                            setEditAuthed(true)
-                          } catch (err) {
-                            setEditError(getErrorMessage(err, 'Invalid PIN'))
-                          }
-                        })()
-                      }
-                    }}
-                  />
-                  <button
-                    className="btn-primary"
-                    onClick={async () => {
+            <div style={{ display: 'flex', gap: 10, alignItems: 'center' }}>
+              <input
+                value={editPin}
+                onChange={(e) => setEditPin(e.target.value)}
+                type="password"
+                placeholder="Admin PIN"
+                autoFocus
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter') {
+                    e.preventDefault()
+                    ;(async () => {
                       setEditError('')
                       try {
                         await login(editPin, true)
@@ -1967,282 +2073,253 @@ export default function AISearch() {
                       } catch (err) {
                         setEditError(getErrorMessage(err, 'Invalid PIN'))
                       }
-                    }}
-                    style={{ borderRadius: 6, padding: '10px 12px', fontWeight: 900 }}
-                  >
-                    <i className="ti ti-lock-open" /> Unlock
-                  </button>
-                </div>
-                {editError && <div style={{ fontSize: 12, color: '#e41937' }}>{editError}</div>}
-              </div>
-            ) : (
-              <div style={{ marginTop: 14, display: 'grid', gap: 12 }}>
-                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
-                  {EDIT_FORM_FIELDS.map(([label, key]) => (
-                    <div key={key} style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
-                      <div style={{ fontSize: 10.5, fontWeight: 900, color: 'var(--text-muted)', letterSpacing: '0.06em', textTransform: 'uppercase' }}>{label}</div>
-                      <input
-                        value={editForm[key]}
-                        onChange={(e) => setEditForm((p) => ({ ...p, [key]: e.target.value }))}
-                        style={{ padding: '10px 12px', borderRadius: 6, border: '1px solid var(--card-border)', background: 'var(--panel-bg)', color: 'var(--text-primary)', outline: 'none' }}
-                      />
-                    </div>
-                  ))}
-                </div>
-
-                <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
-                  <div style={{ fontSize: 10.5, fontWeight: 900, color: 'var(--text-muted)', letterSpacing: '0.06em', textTransform: 'uppercase' }}>Notes</div>
-                  <textarea
-                    value={editForm.notes}
-                    onChange={(e) => setEditForm((p) => ({ ...p, notes: e.target.value }))}
-                    style={{ padding: '10px 12px', borderRadius: 6, border: '1px solid var(--card-border)', background: 'var(--panel-bg)', color: 'var(--text-primary)', outline: 'none', minHeight: 90, resize: 'vertical' }}
-                  />
-                </div>
-
-                {editError && <div style={{ fontSize: 12, color: '#e41937' }}>{editError}</div>}
-
-                <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 10 }}>
-                  <button onClick={() => setEditOpen(false)} style={{ padding: '10px 12px', borderRadius: 6, border: '1px solid var(--card-border)', background: 'var(--card-bg)', color: 'var(--text-secondary)', fontWeight: 900, cursor: 'pointer' }}>
-                    Cancel
-                  </button>
-                  <button
-                    className="btn-primary"
-                    disabled={editSaving || !selected?.recruiter_id}
-                    onClick={async () => {
-                      if (!selected?.recruiter_id) return
-                      setEditSaving(true)
-                      setEditError('')
-                      try {
-                        const payload = {
-                          recruiter_name: editForm.recruiter_name || null,
-                          email: editForm.email || null,
-                          email2: editForm.email2 || null,
-                          email3: editForm.email3 || null,
-                          email4: editForm.email4 || null,
-                          phone: editForm.phone || null,
-                          phone2: editForm.phone2 || null,
-                          phone3: editForm.phone3 || null,
-                          phone4: editForm.phone4 || null,
-                          linkedin: editForm.linkedin || null,
-                          location: editForm.location || null,
-                          specialization: editForm.specialization || null,
-                          notes: editForm.notes || null,
-                        }
-                        const { data } = await api.put(`/recruiters/${selected.recruiter_id}`, payload)
-                        // Update UI immediately
-                        setSearchResults((prev) => prev.map((r) => (r.recruiter_id === selected.recruiter_id ? { ...r, ...data } : r)))
-                        setSelectedDetail(data)
-                        setToast('Recruiter updated')
-                        setTimeout(() => setToast(''), 1400)
-                        setEditOpen(false)
-                      } catch (err) {
-                        setEditError(getErrorMessage(err, 'Update failed'))
-                      } finally {
-                        setEditSaving(false)
-                      }
-                    }}
-                    style={{ borderRadius: 6, padding: '10px 12px', fontWeight: 900, opacity: (editSaving || !selected?.recruiter_id) ? 0.75 : 1 }}
-                  >
-                    <i className="ti ti-device-floppy" /> {editSaving ? 'Saving…' : 'Save changes'}
-                  </button>
-                </div>
-              </div>
-            )}
+                    })()
+                  }
+                }}
+              />
+              <SylvaButton
+                type="button"
+                variant="primary"
+                icon={LockOpen}
+                onClick={async () => {
+                  setEditError('')
+                  try {
+                    await login(editPin, true)
+                    setEditAuthed(true)
+                  } catch (err) {
+                    setEditError(getErrorMessage(err, 'Invalid PIN'))
+                  }
+                }}
+              >
+                Unlock
+              </SylvaButton>
+            </div>
+            {editError && <div style={{ fontSize: 12, color: 'var(--tone-coral-ink)' }}>{editError}</div>}
           </div>
-        </div>
-      )}
-
-      {/* ── AI Boolean Sourcing Modal ── */}
-      {booleanModalOpen && (
-        <div
-          style={{
-            position: 'fixed',
-            inset: 0,
-            background: 'rgba(0,0,0,0.65)',
-            backdropFilter: 'blur(4px)',
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            zIndex: 9999,
-            padding: 16,
-          }}
-          onClick={(e) => { if (e.target === e.currentTarget) setBooleanModalOpen(false) }}
-        >
-          <div
-            style={{
-              background: 'var(--panel-bg)',
-              border: '1px solid var(--card-border)',
-              borderRadius: 12,
-              width: '100%',
-              maxWidth: 680,
-              maxHeight: '90vh',
-              overflowY: 'auto',
-              boxShadow: '0 25px 50px -12px rgba(0, 0, 0, 0.5)',
-              padding: 24,
-              display: 'flex',
-              flexDirection: 'column',
-              gap: 16,
-            }}
-          >
-            <div style={{ display: 'flex', alignItems: 'center', justifyBetween: 'space-between', borderBottom: '1px solid var(--card-border)', paddingBottom: 12 }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: 10, flex: 1 }}>
-                <div style={{ width: 32, height: 32, borderRadius: 8, background: 'var(--brand)', color: 'var(--text-inverse)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-                  <i className="ti ti-code" style={{ fontSize: 16 }} />
+        ) : (
+          <div style={{ display: 'grid', gap: 12 }}>
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 190px), 1fr))', gap: 10 }}>
+              {EDIT_FORM_FIELDS.map(([label, key]) => (
+                <div key={key} style={{ display: 'flex', flexDirection: 'column', gap: 5 }}>
+                  <div style={{ fontSize: 11, fontWeight: 700, color: 'var(--text-muted)', letterSpacing: '0.05em', textTransform: 'uppercase' }}>
+                    {label}
+                  </div>
+                  <input value={editForm[key]} onChange={(e) => setEditForm((p) => ({ ...p, [key]: e.target.value }))} />
                 </div>
-                <div>
-                  <h2 style={{ fontSize: 16, fontWeight: 800, margin: 0, color: 'var(--text-primary)' }}>Boolean Query Generator</h2>
-                  <p style={{ fontSize: 12, color: 'var(--text-muted)', margin: 0 }}>Synthesize cross-platform Boolean strings for LinkedIn, Google X-Ray & TalentOps</p>
-                </div>
-              </div>
-              <button onClick={() => setBooleanModalOpen(false)} style={{ background: 'transparent', border: 'none', color: 'var(--text-muted)', cursor: 'pointer', fontSize: 18 }}>
-                <i className="ti ti-x" />
-              </button>
+              ))}
             </div>
 
-            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12 }}>
-              <div>
-                <label style={{ fontSize: 11, fontWeight: 700, color: 'var(--text-muted)', textTransform: 'uppercase' }}>Target Role / Title</label>
-                <input
-                  type="text"
-                  placeholder="e.g. Senior Recruiter, TA Lead"
-                  value={booleanRole}
-                  onChange={(e) => setBooleanRole(e.target.value)}
-                  style={{ width: '100%', marginTop: 4, padding: '8px 10px', borderRadius: 6, border: '1px solid var(--card-border)', background: 'var(--input-bg, #18181b)', color: 'var(--text-primary)', fontSize: 13 }}
-                />
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 5 }}>
+              <div style={{ fontSize: 11, fontWeight: 700, color: 'var(--text-muted)', letterSpacing: '0.05em', textTransform: 'uppercase' }}>
+                Notes
               </div>
-              <div>
-                <label style={{ fontSize: 11, fontWeight: 700, color: 'var(--text-muted)', textTransform: 'uppercase' }}>Location (State / City)</label>
-                <input
-                  type="text"
-                  placeholder="e.g. CA, Texas, Austin"
-                  value={booleanLocation}
-                  onChange={(e) => setBooleanLocation(e.target.value)}
-                  style={{ width: '100%', marginTop: 4, padding: '8px 10px', borderRadius: 6, border: '1px solid var(--card-border)', background: 'var(--input-bg, #18181b)', color: 'var(--text-primary)', fontSize: 13 }}
-                />
-              </div>
-            </div>
-
-            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12 }}>
-              <div>
-                <label style={{ fontSize: 11, fontWeight: 700, color: 'var(--text-muted)', textTransform: 'uppercase' }}>Must-Have Skills (comma-separated)</label>
-                <input
-                  type="text"
-                  placeholder="e.g. React, TypeScript, GraphQL"
-                  value={booleanSkills}
-                  onChange={(e) => setBooleanSkills(e.target.value)}
-                  style={{ width: '100%', marginTop: 4, padding: '8px 10px', borderRadius: 6, border: '1px solid var(--card-border)', background: 'var(--input-bg, #18181b)', color: 'var(--text-primary)', fontSize: 13 }}
-                />
-              </div>
-              <div>
-                <label style={{ fontSize: 11, fontWeight: 700, color: 'var(--text-muted)', textTransform: 'uppercase' }}>Exclude Keywords (comma-separated)</label>
-                <input
-                  type="text"
-                  placeholder="e.g. Intern, Junior, Entry"
-                  value={booleanExcluded}
-                  onChange={(e) => setBooleanExcluded(e.target.value)}
-                  style={{ width: '100%', marginTop: 4, padding: '8px 10px', borderRadius: 6, border: '1px solid var(--card-border)', background: 'var(--input-bg, #18181b)', color: 'var(--text-primary)', fontSize: 13 }}
-                />
-              </div>
-            </div>
-
-            <div>
-              <label style={{ fontSize: 11, fontWeight: 700, color: 'var(--text-muted)', textTransform: 'uppercase' }}>Or Paste Job Description / Requisition Notes</label>
               <textarea
-                rows={3}
-                placeholder="Paste JD to auto-extract skills and target role..."
-                value={booleanJD}
-                onChange={(e) => setBooleanJD(e.target.value)}
-                style={{ width: '100%', marginTop: 4, padding: '8px 10px', borderRadius: 6, border: '1px solid var(--card-border)', background: 'var(--input-bg, #18181b)', color: 'var(--text-primary)', fontSize: 12, resize: 'vertical' }}
+                value={editForm.notes}
+                onChange={(e) => setEditForm((p) => ({ ...p, notes: e.target.value }))}
+                style={{ minHeight: 84, resize: 'vertical' }}
               />
             </div>
 
-            <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8 }}>
-              <button
-                onClick={handleGenerateBoolean}
-                disabled={booleanGenerating}
-                style={{
-                  padding: '10px 18px',
-                  borderRadius: 8,
-                  background: 'var(--brand)',
-                  color: 'var(--text-inverse)',
-                  border: 'none',
-                  fontWeight: 700,
-                  fontSize: 13,
-                  cursor: 'pointer',
-                  display: 'flex',
-                  alignItems: 'center',
-                  gap: 6
+            {editError && <div style={{ fontSize: 12, color: 'var(--tone-coral-ink)' }}>{editError}</div>}
+
+            <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 10 }}>
+              <SylvaButton type="button" variant="glass" onClick={() => setEditOpen(false)}>
+                Cancel
+              </SylvaButton>
+              <SylvaButton
+                type="button"
+                variant="primary"
+                icon={Save}
+                loading={editSaving}
+                disabled={editSaving || !selected?.recruiter_id}
+                onClick={async () => {
+                  if (!selected?.recruiter_id) return
+                  setEditSaving(true)
+                  setEditError('')
+                  try {
+                    const payload = {
+                      recruiter_name: editForm.recruiter_name || null,
+                      email: editForm.email || null,
+                      email2: editForm.email2 || null,
+                      email3: editForm.email3 || null,
+                      email4: editForm.email4 || null,
+                      phone: editForm.phone || null,
+                      phone2: editForm.phone2 || null,
+                      phone3: editForm.phone3 || null,
+                      phone4: editForm.phone4 || null,
+                      linkedin: editForm.linkedin || null,
+                      location: editForm.location || null,
+                      specialization: editForm.specialization || null,
+                      notes: editForm.notes || null,
+                    }
+                    const { data } = await api.put(`/recruiters/${selected.recruiter_id}`, payload)
+                    setSearchResults((prev) => prev.map((r) => (r.recruiter_id === selected.recruiter_id ? { ...r, ...data } : r)))
+                    setSelectedDetail(data)
+                    setToastMsg('Recruiter updated')
+                    setTimeout(() => setToastMsg(''), 1400)
+                    setEditOpen(false)
+                  } catch (err) {
+                    setEditError(getErrorMessage(err, 'Update failed'))
+                  } finally {
+                    setEditSaving(false)
+                  }
                 }}
               >
-                <i className={booleanGenerating ? 'ti ti-loader animate-spin' : 'ti ti-sparkles'} />
-                {booleanGenerating ? 'Generating...' : 'Generate Sourcing Strings'}
-              </button>
+                {editSaving ? 'Saving…' : 'Save changes'}
+              </SylvaButton>
             </div>
+          </div>
+        )}
+      </SylvaDialog>
 
-            {booleanResult && (
-              <div style={{ display: 'flex', flexDirection: 'column', gap: 12, borderTop: '1px solid var(--card-border)', paddingTop: 16 }}>
-                {/* TalentOps Search Card */}
-                <div style={{ padding: 12, borderRadius: 8, background: 'rgba(255, 255, 255, 0.08)', border: '1px solid rgba(255, 255, 255, 0.08)' }}>
-                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 6 }}>
-                    <span style={{ fontSize: 12, fontWeight: 700, color: '#ffffff' }}>TalentOps Direct Query</span>
-                    <button
-                      onClick={() => {
-                        setQuery(booleanResult.talentops_query)
-                        setBooleanModalOpen(false)
-                      }}
-                      style={{ padding: '4px 10px', borderRadius: 6, background: '#ffffff', color: '#fff', border: 'none', fontSize: 11, fontWeight: 700, cursor: 'pointer' }}
-                    >
-                      Run Search Now
-                    </button>
-                  </div>
-                  <div style={{ fontFamily: 'monospace', fontSize: 12, color: 'var(--text-primary)' }}>{booleanResult.talentops_query}</div>
+      {/* AI Boolean Query Generator Dialog */}
+      <SylvaDialog
+        isOpen={booleanModalOpen}
+        onClose={() => setBooleanModalOpen(false)}
+        maxWidth={680}
+        title={
+          <span style={{ display: 'inline-flex', alignItems: 'center', gap: 10 }}>
+            <span style={{ width: 32, height: 32, borderRadius: 10, background: 'var(--accent)', color: 'var(--accent-ink)', display: 'inline-flex', alignItems: 'center', justifyContent: 'center' }}>
+              <Code size={16} />
+            </span>
+            <span>Boolean Query Generator</span>
+          </span>
+        }
+        subtitle="Synthesize cross-platform Boolean strings for LinkedIn, Google X-Ray & TalentOps"
+      >
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 190px), 1fr))', gap: 12 }}>
+            <div>
+              <label style={{ fontSize: 11, fontWeight: 700, color: 'var(--text-muted)', textTransform: 'uppercase' }}>Target Role / Title</label>
+              <input
+                type="text"
+                placeholder="e.g. Senior Recruiter, TA Lead"
+                value={booleanRole}
+                onChange={(e) => setBooleanRole(e.target.value)}
+                style={{ marginTop: 4 }}
+              />
+            </div>
+            <div>
+              <label style={{ fontSize: 11, fontWeight: 700, color: 'var(--text-muted)', textTransform: 'uppercase' }}>Location (State / City)</label>
+              <input
+                type="text"
+                placeholder="e.g. CA, Texas, Austin"
+                value={booleanLocation}
+                onChange={(e) => setBooleanLocation(e.target.value)}
+                style={{ marginTop: 4 }}
+              />
+            </div>
+          </div>
+
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 190px), 1fr))', gap: 12 }}>
+            <div>
+              <label style={{ fontSize: 11, fontWeight: 700, color: 'var(--text-muted)', textTransform: 'uppercase' }}>Must-Have Skills (comma-separated)</label>
+              <input
+                type="text"
+                placeholder="e.g. React, TypeScript, GraphQL"
+                value={booleanSkills}
+                onChange={(e) => setBooleanSkills(e.target.value)}
+                style={{ marginTop: 4 }}
+              />
+            </div>
+            <div>
+              <label style={{ fontSize: 11, fontWeight: 700, color: 'var(--text-muted)', textTransform: 'uppercase' }}>Exclude Keywords (comma-separated)</label>
+              <input
+                type="text"
+                placeholder="e.g. Intern, Junior, Entry"
+                value={booleanExcluded}
+                onChange={(e) => setBooleanExcluded(e.target.value)}
+                style={{ marginTop: 4 }}
+              />
+            </div>
+          </div>
+
+          <div>
+            <label style={{ fontSize: 11, fontWeight: 700, color: 'var(--text-muted)', textTransform: 'uppercase' }}>Or Paste Job Description / Notes</label>
+            <textarea
+              rows={3}
+              placeholder="Paste JD to auto-extract skills and target role..."
+              value={booleanJD}
+              onChange={(e) => setBooleanJD(e.target.value)}
+              style={{ marginTop: 4, resize: 'vertical' }}
+            />
+          </div>
+
+          <div style={{ display: 'flex', justifyContent: 'flex-end' }}>
+            <SylvaButton type="button" variant="primary" onClick={handleGenerateBoolean} loading={booleanGenerating} icon={Sparkles}>
+              {booleanGenerating ? 'Generating...' : 'Generate Sourcing Strings'}
+            </SylvaButton>
+          </div>
+
+          {booleanResult && (
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 12, borderTop: '1px solid var(--card-border)', paddingTop: 14 }}>
+              <div style={{ padding: 12, borderRadius: 'var(--radius-sm)', background: 'var(--tone-lime-bg)', border: '1px solid color-mix(in srgb, var(--accent) 40%, transparent)' }}>
+                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 6 }}>
+                  <span style={{ fontSize: 12, fontWeight: 700, color: 'var(--tone-lime-ink)' }}>TalentOps Direct Query</span>
+                  <SylvaButton
+                    type="button"
+                    variant="primary"
+                    size="sm"
+                    onClick={() => {
+                      setQuery(booleanResult.talentops_query)
+                      setBooleanModalOpen(false)
+                    }}
+                  >
+                    Run Search Now
+                  </SylvaButton>
                 </div>
+                <div style={{ fontFamily: 'monospace', fontSize: 12, color: 'var(--text-primary)' }}>{booleanResult.talentops_query}</div>
+              </div>
 
-                {/* LinkedIn Boolean Card */}
-                <div style={{ padding: 12, borderRadius: 8, background: 'rgba(212, 212, 216, 0.05)', border: '1px solid rgba(212, 212, 216, 0.2)' }}>
-                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 6 }}>
-                    <span style={{ fontSize: 12, fontWeight: 700, color: '#d4d4d8' }}>LinkedIn Recruiter Boolean String</span>
-                    <button
-                      onClick={() => {
-                        navigator.clipboard.writeText(booleanResult.linkedin_boolean)
-                        setToast('Copied LinkedIn Boolean!')
-                        setTimeout(() => setToast(''), 1400)
-                      }}
-                      style={{ padding: '4px 10px', borderRadius: 6, background: '#d4d4d8', color: '#fff', border: 'none', fontSize: 11, fontWeight: 700, cursor: 'pointer' }}
-                    >
-                      Copy Boolean
-                    </button>
-                  </div>
-                  <div style={{ fontFamily: 'monospace', fontSize: 11, color: 'var(--text-primary)', wordBreak: 'break-all' }}>{booleanResult.linkedin_boolean}</div>
+              <div style={{ padding: 12, borderRadius: 'var(--radius-sm)', background: 'var(--tone-sky-bg)', border: '1px solid color-mix(in srgb, var(--sky) 35%, transparent)' }}>
+                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 6 }}>
+                  <span style={{ fontSize: 12, fontWeight: 700, color: 'var(--tone-sky-ink)' }}>LinkedIn Recruiter Boolean String</span>
+                  <SylvaButton
+                    type="button"
+                    variant="glass"
+                    size="sm"
+                    onClick={() => {
+                      navigator.clipboard.writeText(booleanResult.linkedin_boolean)
+                      setToastMsg('Copied LinkedIn Boolean!')
+                      setTimeout(() => setToastMsg(''), 1400)
+                    }}
+                  >
+                    Copy Boolean
+                  </SylvaButton>
                 </div>
-
-                {/* Google X-Ray Card */}
-                <div style={{ padding: 12, borderRadius: 8, background: 'rgba(161, 161, 170, 0.05)', border: '1px solid rgba(161, 161, 170, 0.2)' }}>
-                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 6 }}>
-                    <span style={{ fontSize: 12, fontWeight: 700, color: '#a1a1aa' }}>Google X-Ray Sourcing String</span>
-                    <a
-                      href={booleanResult.google_xray_url}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      style={{ padding: '4px 10px', borderRadius: 6, background: '#a1a1aa', color: '#fff', textDecoration: 'none', fontSize: 11, fontWeight: 700 }}
-                    >
-                      Open Google X-Ray
-                    </a>
-                  </div>
-                  <div style={{ fontFamily: 'monospace', fontSize: 11, color: 'var(--text-primary)', wordBreak: 'break-all' }}>{booleanResult.google_xray_query}</div>
+                <div style={{ fontFamily: 'monospace', fontSize: 11.5, color: 'var(--text-primary)', wordBreak: 'break-all' }}>
+                  {booleanResult.linkedin_boolean}
                 </div>
               </div>
-            )}
-          </div>
+
+              <div style={{ padding: 12, borderRadius: 'var(--radius-sm)', background: 'var(--bg-elevated)', border: '1px solid var(--card-border)' }}>
+                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 6 }}>
+                  <span style={{ fontSize: 12, fontWeight: 700, color: 'var(--text-secondary)' }}>Google X-Ray Sourcing String</span>
+                  <a
+                    href={booleanResult.google_xray_url}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="sylva-btn sylva-btn--glass sylva-btn--sm"
+                    style={{ textDecoration: 'none' }}
+                  >
+                    Open Google X-Ray
+                  </a>
+                </div>
+                <div style={{ fontFamily: 'monospace', fontSize: 11.5, color: 'var(--text-primary)', wordBreak: 'break-all' }}>
+                  {booleanResult.google_xray_query}
+                </div>
+              </div>
+            </div>
+          )}
         </div>
-      )}
+      </SylvaDialog>
 
       {poolModalOpen && (
         <SaveToTalentPoolModal
           isOpen={poolModalOpen}
           onClose={() => setPoolModalOpen(false)}
-          recruiterIds={searchResults.map(r => r.id)}
-          onSaved={() => setToast('Candidates saved to Talent Pool!')}
+          recruiterIds={searchResults.map((r) => r.recruiter_id ?? r.id)}
+          onSaved={() => setToastMsg('Candidates saved to Talent Pool!')}
         />
       )}
 
@@ -2264,19 +2341,19 @@ export default function AISearch() {
               experience_trajectory: { score: 92, weight: '25%', label: 'Career Velocity & Seniority' },
               industry_relevance: { score: 90, weight: '15%', label: 'Domain & Industry Fit' },
               recency_signal: { score: 95, weight: '15%', label: 'Data Freshness & Recency' },
-              location_fit: { score: 88, weight: '10%', label: 'Geographic Alignment' }
+              location_fit: { score: 88, weight: '10%', label: 'Geographic Alignment' },
             },
             evidence: [
               `Corroborated by search query '${query || 'Active Profile'}'.`,
               `Role '${selectedCandidateForExplain.specialization || selectedCandidateForExplain.title || 'Recruiter'}' verified.`,
-              `Entity footprint active in live database.`
+              'Entity footprint active in live database.',
             ],
             provenance: {
-              email_status: selectedCandidateForExplain.email && !selectedCandidateForExplain.email.includes('noemail') ? 'VERIFIED' : 'UNVERIFIED',
+              email_status: selectedCandidateForExplain.email_status || 'unverified',
               phone_status: selectedCandidateForExplain.phone ? 'VERIFIED' : 'INFERRED',
               profile_status: 'OBSERVED',
-              source: 'TalentOps Intelligence'
-            }
+              source: 'TalentOps Intelligence',
+            },
           }}
         />
       )}

@@ -1,4 +1,22 @@
 import React, { useEffect, useState } from 'react';
+import {
+  AlertTriangle,
+  Building2,
+  Globe,
+  Link2,
+  Loader2,
+  MessageSquare,
+  Palette,
+  Sparkles,
+  TrendingUp,
+  Zap,
+} from 'lucide-react';
+import {
+  SylvaBadge,
+  SylvaCard,
+  SylvaMetricCard,
+  SylvaPageHeader,
+} from '../components/sylva';
 import api from '../services/api';
 
 const DatabaseIntelligenceCenter = () => {
@@ -77,395 +95,353 @@ const DatabaseIntelligenceCenter = () => {
 
   if (loading && !stats) {
     return (
-      <div className="flex items-center justify-center h-full bg-[#05060b] text-[#e5e7eb]">
-        <div className="animate-spin rounded-full h-12 w-12 border-t-2 border-b-2 border-[#e41937]/50"></div>
+      <div className="page-enter" style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', minHeight: '60vh', color: 'var(--brand)' }}>
+        <Loader2 size={32} className="animate-spin" />
       </div>
     );
   }
 
   if (error) {
     return (
-      <div className="p-8 text-red-500 bg-[#05060b] h-full flex items-center justify-center">
-        <p className="text-xl font-semibold bg-red-900/20 px-6 py-4 rounded-xl border border-red-500/20">{error}</p>
+      <div className="page-enter" style={{ padding: 24, display: 'flex', alignItems: 'center', justifyContent: 'center', minHeight: '50vh' }}>
+        <SylvaCard style={{ padding: 24, borderColor: 'color-mix(in srgb, var(--bad) 30%, var(--line))' }}>
+          <p style={{ margin: 0, fontSize: 16, fontWeight: 650, color: 'var(--bad)' }}>{error}</p>
+        </SylvaCard>
       </div>
     );
   }
 
   const { metrics, engine_state } = stats;
 
-  const progressPercent = metrics.total_recruiters > 0 
-    ? Math.min(100, Math.round((metrics.total_processed / metrics.total_recruiters) * 100)) 
+  const progressPercent = metrics.total_recruiters > 0
+    ? Math.min(100, Math.round((metrics.total_processed / metrics.total_recruiters) * 100))
     : 0;
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-[#0a0f1e] via-[#070a12] to-[#05060b] text-[#e5e7eb] p-8 font-sans selection:bg-[#e41937]/30">
-      <div className="max-w-7xl mx-auto space-y-8">
-        
-        {/* Header */}
-        <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 border-b border-white/5 pb-6">
-          <div>
-            <h1 className="text-3xl font-extrabold tracking-tight text-[var(--text-primary)] mb-2">
-              Database Intelligence Center
-            </h1>
-            <p className="text-sm text-gray-400 font-medium max-w-2xl">
-              Enterprise-grade recruiter normalization, enrichment, and deduplication engine. 
-              Continuously monitoring and improving data quality across the platform.
-            </p>
-          </div>
-          
-          {/* Status Badge */}
-          <div className={`px-4 py-2 rounded-full text-sm font-semibold flex items-center gap-2 backdrop-blur-md border shadow-lg ${
-            engine_state.status === 'Running' 
-              ? 'bg-white/10 text-white border-white/20 shadow-[#e41937]/5' 
-              : 'bg-gray-500/10 text-gray-400 border-gray-500/20'
-          }`}>
-            <span className="relative flex h-2.5 w-2.5">
-              {engine_state.status === 'Running' && (
-                <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-white text-black opacity-75"></span>
-              )}
-              <span className={`relative inline-flex rounded-full h-2.5 w-2.5 ${engine_state.status === 'Running' ? 'bg-[#e41937] text-white' : 'bg-gray-500'}`}></span>
-            </span>
+    <div className="page-enter" style={{ padding: '20px 16px', maxWidth: 1320, margin: '0 auto', display: 'flex', flexDirection: 'column', gap: 20 }}>
+      <SylvaPageHeader
+        eyebrow="Intelligence Core"
+        title="Database Intelligence Center"
+        description="Enterprise-grade recruiter normalization, enrichment, and deduplication engine continuously monitoring and improving data quality."
+        actions={
+          <SylvaBadge tone={engine_state.status === 'Running' ? 'lime' : 'neutral'} dot>
             Sentinel Engine: {engine_state.status}
-          </div>
-        </div>
+          </SylvaBadge>
+        }
+      />
 
-        {/* Global Progress Bar */}
-        <div className="bg-[var(--bg-hover)] border border-[var(--border)] rounded-2xl p-6 backdrop-blur-sm shadow-xl relative overflow-hidden group">
-          <div className="absolute inset-0 bg-white/5 opacity-0 group-hover:opacity-100 transition-opacity duration-500"></div>
-          <div className="flex justify-between items-end mb-4 relative z-10">
-            <div>
-              <h2 className="text-lg font-semibold text-gray-200">Overall Enrichment Progress</h2>
-              <p className="text-xs text-gray-400 mt-1">
-                {metrics.total_processed.toLocaleString()} of {metrics.total_recruiters.toLocaleString()} profiles processed
-              </p>
-            </div>
-            <span className="text-3xl font-black text-[var(--text-primary)]">
-              {progressPercent}%
-            </span>
-          </div>
-          <div className="w-full bg-gray-900/80 rounded-full h-3 mb-2 overflow-hidden shadow-inner border border-black/50">
-            <div 
-              className="bg-[var(--text-primary)] h-3 rounded-full transition-all duration-1000 ease-out relative"
-              style={{ width: `${progressPercent}%` }}
-            >
-              <div className="absolute inset-0 bg-white/20 w-full animate-[shimmer_2s_infinite]"></div>
-            </div>
-          </div>
-          {engine_state.status === 'Running' && (
-            <p className="text-xs text-[#fe063f] font-mono mt-3 flex items-center gap-2">
-              <svg className="animate-spin h-3 w-3 text-[#fe063f]" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
-                <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4"></circle>
-                <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
-              </svg>
-              {engine_state.current_task}
+      {/* Global Progress Bar */}
+      <SylvaCard style={{ padding: 22 }}>
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-end', gap: 12, flexWrap: 'wrap', marginBottom: 14 }}>
+          <div>
+            <h2 style={{ margin: 0, fontSize: 16, fontWeight: 700, color: 'var(--text)' }}>Overall Enrichment Progress</h2>
+            <p style={{ margin: '4px 0 0', fontSize: 12.5, color: 'var(--muted)' }}>
+              {metrics.total_processed.toLocaleString()} of {metrics.total_recruiters.toLocaleString()} profiles processed
             </p>
-          )}
-        </div>
-
-        {/* Metrics Grid */}
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
-          
-          <MetricCard 
-            title="Profiles Enriched" 
-            value={metrics.profiles_enriched.toLocaleString()} 
-            icon="✨"
-            gradient="from-[#e41937] to-[#fe063f]"
-          />
-          <MetricCard 
-            title="Duplicates Merged" 
-            value={metrics.duplicates_merged.toLocaleString()} 
-            icon="🔗"
-            gradient="from-[#e41937] to-white"
-          />
-          <MetricCard 
-            title="Domains Mapped" 
-            value={metrics.domains_mapped.toLocaleString()} 
-            icon="🌐"
-            gradient="from-[var(--card-border)] to-[var(--card-border-strong)]"
-          />
-          <MetricCard 
-            title="Logos Assigned" 
-            value={metrics.logos_assigned.toLocaleString()} 
-            icon="🎨"
-            gradient="from-pink-500 to-[#fe063f]"
-          />
-
-        </div>
-
-        <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-          
-          {/* Quality Scores */}
-          <div className="col-span-1 lg:col-span-2 bg-white/[0.02] border border-white/5 rounded-2xl p-6 backdrop-blur-md shadow-lg hover:bg-white/[0.03] transition-colors">
-            <h3 className="text-lg font-semibold text-gray-200 mb-6 flex items-center gap-2">
-              <span className="text-xl">📈</span> Quality Indicators
-            </h3>
-            
-            <div className="space-y-6">
-              <div>
-                <div className="flex justify-between items-end mb-2">
-                  <span className="text-sm font-medium text-gray-400">Average Completeness Score</span>
-                  <span className="text-xl font-bold text-[#fe063f]">{metrics.average_completeness}%</span>
-                </div>
-                <div className="w-full bg-gray-900 rounded-full h-2">
-                  <div className="bg-[#e41937] h-2 rounded-full transition-all duration-1000" style={{ width: `${metrics.average_completeness}%` }}></div>
-                </div>
-              </div>
-              
-              <div>
-                <div className="flex justify-between items-end mb-2">
-                  <span className="text-sm font-medium text-gray-400">Average Email Confidence</span>
-                  <span className="text-xl font-bold text-white">{metrics.average_email_confidence}%</span>
-                </div>
-                <div className="w-full bg-gray-900 rounded-full h-2">
-                  <div className="bg-[#e41937] text-white h-2 rounded-full transition-all duration-1000" style={{ width: `${metrics.average_email_confidence}%` }}></div>
-                </div>
-              </div>
-            </div>
           </div>
-
-          {/* Review Queue Alert */}
-          <div className="col-span-1 bg-gradient-to-br from-[#e41937]/10 to-[#fe063f]/10 border border-white/15 rounded-2xl p-6 backdrop-blur-md shadow-lg flex flex-col justify-center items-center text-center relative overflow-hidden group">
-            <div className="absolute inset-0 bg-white/5 translate-y-full group-hover:translate-y-0 transition-transform duration-500 ease-out"></div>
-            
-            <div className="relative z-10">
-              <div className="w-16 h-16 bg-white/10 rounded-full flex items-center justify-center mx-auto mb-4 border border-white/25">
-                <span className="text-3xl">⚠️</span>
-              </div>
-              <h3 className="text-3xl font-black text-[#e41937] mb-2">{metrics.records_needing_review.toLocaleString()}</h3>
-              <p className="text-sm font-medium text-zinc-300 mb-4">Records require manual review</p>
-              
-              <button className="px-6 py-2 bg-white/10 hover:bg-white/15 text-zinc-300 rounded-lg text-sm font-semibold transition-colors border border-white/25">
-                Open Review Queue
-              </button>
-            </div>
-          </div>
-          
+          <span style={{ fontSize: 28, fontWeight: 800, color: 'var(--brand)', fontFamily: 'var(--mono)' }}>
+            {progressPercent}%
+          </span>
         </div>
-
-        {/* Company Identity Quality Section */}
-        {identityStats && (
-          <div className="bg-white/[0.02] border border-white/5 rounded-2xl p-6 backdrop-blur-md shadow-lg">
-            <div className="flex justify-between items-center mb-6">
-              <h3 className="text-xl font-bold text-gray-100 flex items-center gap-2">
-                <span>🏢</span> Company Identity Engine
-              </h3>
-              <button 
-                onClick={async () => {
-                  setIdentityJobLoading(true);
-                  await api.post('/analytics/trigger-identity-job');
-                  setTimeout(() => setIdentityJobLoading(false), 2000);
-                }}
-                disabled={identityJobLoading || identityStats.job_state.status === 'running'}
-                className="px-4 py-2 bg-[#e41937] hover:bg-[#e41937] disabled:opacity-50 text-white text-sm font-semibold rounded-lg shadow-md transition-colors"
-              >
-                {identityStats.job_state.status === 'running' ? 'Job Running...' : 'Trigger Full Identity Sweep'}
-              </button>
-            </div>
-            
-            <div className="grid grid-cols-2 md:grid-cols-4 gap-4 mb-6">
-              <div className="bg-gray-900/50 p-4 rounded-xl border border-gray-800">
-                <p className="text-sm text-gray-400">Total Companies</p>
-                <p className="text-2xl font-bold text-white mt-1">{identityStats.total_companies.toLocaleString()}</p>
-              </div>
-              <div className="bg-gray-900/50 p-4 rounded-xl border border-zinc-800">
-                <p className="text-sm text-gray-400">Verified Logos</p>
-                <p className="text-2xl font-bold text-white mt-1">{identityStats.verified_companies.toLocaleString()}</p>
-              </div>
-              <div className="bg-gray-900/50 p-4 rounded-xl border border-[#e41937]/30">
-                <p className="text-sm text-gray-400">Missing/Invalid Logos</p>
-                <p className="text-2xl font-bold text-[#fe063f] mt-1">{(identityStats.missing_logos + identityStats.invalid_logos).toLocaleString()}</p>
-              </div>
-              <div className="bg-gray-900/50 p-4 rounded-xl border border-zinc-800">
-                <p className="text-sm text-gray-400">Unresolved</p>
-                <p className="text-2xl font-bold text-[#e41937] mt-1">{identityStats.unresolved_companies.toLocaleString()}</p>
-              </div>
-            </div>
-
-            {identityStats.job_state.status !== 'idle' && (
-              <div className="bg-gray-900/30 p-5 rounded-xl border border-[#e41937]/50/20">
-                <div className="flex justify-between text-sm mb-2">
-                  <span className="font-medium text-[#fe063f]">Background Job Status: {identityStats.job_state.status.toUpperCase()}</span>
-                  <span className="text-gray-400">{identityStats.job_state.processed} / {identityStats.job_state.total_companies} Processed</span>
-                </div>
-                <div className="w-full bg-gray-900 rounded-full h-2 mb-3">
-                  <div 
-                    className="bg-[#e41937] h-2 rounded-full transition-all duration-500" 
-                    style={{ width: `${identityStats.job_state.total_companies > 0 ? (identityStats.job_state.processed / identityStats.job_state.total_companies) * 100 : 0}%` }}
-                  ></div>
-                </div>
-                <div className="flex gap-4 text-xs text-gray-400">
-                  <span>Resolved: {identityStats.job_state.resolved}</span>
-                  <span>Unresolved: {identityStats.job_state.unresolved}</span>
-                  <span>Merged: {identityStats.job_state.duplicates_merged}</span>
-                  <span>Errors: {identityStats.job_state.errors}</span>
-                </div>
-              </div>
-            )}
-          </div>
+        <div style={{ width: '100%', height: 10, borderRadius: 999, background: 'var(--well)', border: '1px solid var(--line)', overflow: 'hidden' }}>
+          <div
+            style={{ width: `${progressPercent}%`, height: '100%', background: 'var(--brand)', borderRadius: 999, transition: 'width 0.8s ease' }}
+          />
+        </div>
+        {engine_state.status === 'Running' && engine_state.current_task && (
+          <p style={{ margin: '10px 0 0', fontSize: 12, color: 'var(--brand)', fontFamily: 'var(--mono)', display: 'flex', alignItems: 'center', gap: 8 }}>
+            <Loader2 size={13} className="animate-spin" />
+            {engine_state.current_task}
+          </p>
         )}
-        
-        {/* Source Connector Hub */}
-        <div className="bg-white/[0.02] border border-white/5 rounded-2xl p-6 backdrop-blur-md shadow-xl">
-          <div className="flex justify-between items-center mb-6">
+      </SylvaCard>
+
+      {/* Metrics Grid */}
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: 14 }}>
+        <SylvaMetricCard
+          label="Profiles Enriched"
+          numericValue={metrics.profiles_enriched}
+          tone="lime"
+          icon={Sparkles}
+        />
+        <SylvaMetricCard
+          label="Duplicates Merged"
+          numericValue={metrics.duplicates_merged}
+          tone="sky"
+          icon={Link2}
+        />
+        <SylvaMetricCard
+          label="Domains Mapped"
+          numericValue={metrics.domains_mapped}
+          tone="violet"
+          icon={Globe}
+        />
+        <SylvaMetricCard
+          label="Logos Assigned"
+          numericValue={metrics.logos_assigned}
+          tone="sand"
+          icon={Palette}
+        />
+      </div>
+
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 300px), 1fr))', gap: 16 }}>
+        {/* Quality Scores */}
+        <SylvaCard style={{ padding: 22 }}>
+          <h3 style={{ margin: '0 0 18px', fontSize: 16, fontWeight: 700, color: 'var(--text)', display: 'flex', alignItems: 'center', gap: 8 }}>
+            <TrendingUp size={18} style={{ color: 'var(--brand)' }} />
+            Quality Indicators
+          </h3>
+
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 18 }}>
             <div>
-              <h2 className="text-xl font-bold text-gray-100 flex items-center gap-2">
-                <span className="h-3 w-3 rounded-full bg-[#e41937] text-white"></span>
-                Source Connector Hub & Orchestration
-              </h2>
-              <p className="text-xs text-gray-400 mt-1">
-                Multi-source data ingestion, reliability weights, and field-level provenance contracts.
-              </p>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-end', marginBottom: 8 }}>
+                <span style={{ fontSize: 13, fontWeight: 600, color: 'var(--muted)' }}>Average Completeness Score</span>
+                <span style={{ fontSize: 18, fontWeight: 750, color: 'var(--brand)' }}>{metrics.average_completeness}%</span>
+              </div>
+              <div style={{ width: '100%', height: 8, background: 'var(--well)', borderRadius: 999, overflow: 'hidden' }}>
+                <div style={{ width: `${metrics.average_completeness}%`, height: '100%', background: 'var(--brand)', borderRadius: 999, transition: 'width 0.8s ease' }} />
+              </div>
             </div>
-            <span className="text-xs font-mono bg-[#e41937]/10 text-[#fe063f] px-3 py-1.5 rounded-lg border border-[#e41937]/50/20">
-              {connectors.length} Connectors Active
-            </span>
+
+            <div>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-end', marginBottom: 8 }}>
+                <span style={{ fontSize: 13, fontWeight: 600, color: 'var(--muted)' }}>Average Email Confidence</span>
+                <span style={{ fontSize: 18, fontWeight: 750, color: 'var(--sky)' }}>{metrics.average_email_confidence}%</span>
+              </div>
+              <div style={{ width: '100%', height: 8, background: 'var(--well)', borderRadius: 999, overflow: 'hidden' }}>
+                <div style={{ width: `${metrics.average_email_confidence}%`, height: '100%', background: 'var(--sky)', borderRadius: 999, transition: 'width 0.8s ease' }} />
+              </div>
+            </div>
+          </div>
+        </SylvaCard>
+
+        {/* Review Queue Alert */}
+        <SylvaCard style={{ padding: 22, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', textAlign: 'center', background: 'color-mix(in srgb, var(--bad) 5%, var(--glass))', borderColor: 'color-mix(in srgb, var(--bad) 24%, var(--line))' }}>
+          <div style={{ width: 52, height: 52, borderRadius: '50%', background: 'color-mix(in srgb, var(--bad) 12%, transparent)', border: '1px solid color-mix(in srgb, var(--bad) 28%, transparent)', color: 'var(--bad)', display: 'flex', alignItems: 'center', justifyContent: 'center', marginBottom: 14 }}>
+            <AlertTriangle size={24} />
+          </div>
+          <h3 style={{ margin: '0 0 6px', fontSize: 28, fontWeight: 800, color: 'var(--bad)' }}>{metrics.records_needing_review.toLocaleString()}</h3>
+          <p style={{ margin: '0 0 16px', fontSize: 13.5, color: 'var(--muted)' }}>Records require manual review</p>
+          <a href="/review" className="sylva-btn sylva-btn--sm sylva-btn--glass">
+            Open Review Queue
+          </a>
+        </SylvaCard>
+      </div>
+
+      {/* Company Identity Quality Section */}
+      {identityStats && (
+        <SylvaCard style={{ padding: 22 }}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 12, marginBottom: 18 }}>
+            <h3 style={{ margin: 0, fontSize: 17, fontWeight: 750, color: 'var(--text)', display: 'flex', alignItems: 'center', gap: 8 }}>
+              <Building2 size={18} style={{ color: 'var(--brand)' }} />
+              Company Identity Engine
+            </h3>
+            <button
+              type="button"
+              onClick={async () => {
+                setIdentityJobLoading(true);
+                await api.post('/analytics/trigger-identity-job');
+                setTimeout(() => setIdentityJobLoading(false), 2000);
+              }}
+              disabled={identityJobLoading || identityStats.job_state.status === 'running'}
+              className="sylva-btn sylva-btn--sm sylva-btn--primary"
+            >
+              {identityStats.job_state.status === 'running' ? 'Job Running...' : 'Trigger Full Identity Sweep'}
+            </button>
           </div>
 
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
-            {connectors.map((c) => (
-              <div key={c.connector_key} className="bg-gray-900/50 border border-white/5 rounded-xl p-4 hover:border-[#e41937]/50/30 transition-all">
-                <div className="flex justify-between items-start mb-2">
-                  <span className="font-semibold text-sm text-gray-200">{c.name}</span>
-                  <span className="text-xs px-2 py-0.5 rounded bg-white/10 text-white font-mono">
-                    {Math.round(c.source_reliability * 100)}% Rel
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(170px, 1fr))', gap: 12, marginBottom: 16 }}>
+            <div style={{ background: 'var(--well)', padding: 14, borderRadius: 12, border: '1px solid var(--line)' }}>
+              <p style={{ margin: 0, fontSize: 12.5, color: 'var(--faint)' }}>Total Companies</p>
+              <p style={{ margin: '6px 0 0', fontSize: 22, fontWeight: 750, color: 'var(--text)' }}>{identityStats.total_companies.toLocaleString()}</p>
+            </div>
+            <div style={{ background: 'var(--well)', padding: 14, borderRadius: 12, border: '1px solid var(--line)' }}>
+              <p style={{ margin: 0, fontSize: 12.5, color: 'var(--faint)' }}>Verified Logos</p>
+              <p style={{ margin: '6px 0 0', fontSize: 22, fontWeight: 750, color: 'var(--good)' }}>{identityStats.verified_companies.toLocaleString()}</p>
+            </div>
+            <div style={{ background: 'var(--well)', padding: 14, borderRadius: 12, border: '1px solid color-mix(in srgb, var(--warning) 28%, var(--line))' }}>
+              <p style={{ margin: 0, fontSize: 12.5, color: 'var(--faint)' }}>Missing/Invalid Logos</p>
+              <p style={{ margin: '6px 0 0', fontSize: 22, fontWeight: 750, color: 'var(--warning)' }}>{(identityStats.missing_logos + identityStats.invalid_logos).toLocaleString()}</p>
+            </div>
+            <div style={{ background: 'var(--well)', padding: 14, borderRadius: 12, border: '1px solid color-mix(in srgb, var(--bad) 28%, var(--line))' }}>
+              <p style={{ margin: 0, fontSize: 12.5, color: 'var(--faint)' }}>Unresolved</p>
+              <p style={{ margin: '6px 0 0', fontSize: 22, fontWeight: 750, color: 'var(--bad)' }}>{identityStats.unresolved_companies.toLocaleString()}</p>
+            </div>
+          </div>
+
+          {identityStats.job_state.status !== 'idle' && (
+            <div style={{ background: 'var(--well)', padding: 16, borderRadius: 12, border: '1px solid var(--line)' }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 13, marginBottom: 8 }}>
+                <span style={{ fontWeight: 650, color: 'var(--brand)' }}>Background Job Status: {identityStats.job_state.status.toUpperCase()}</span>
+                <span style={{ color: 'var(--muted)' }}>{identityStats.job_state.processed} / {identityStats.job_state.total_companies} Processed</span>
+              </div>
+              <div style={{ width: '100%', height: 8, background: 'var(--glass)', borderRadius: 999, marginBottom: 10, overflow: 'hidden' }}>
+                <div
+                  style={{ width: `${identityStats.job_state.total_companies > 0 ? (identityStats.job_state.processed / identityStats.job_state.total_companies) * 100 : 0}%`, height: '100%', background: 'var(--brand)', borderRadius: 999, transition: 'width 0.5s' }}
+                />
+              </div>
+              <div style={{ display: 'flex', gap: 14, flexWrap: 'wrap', fontSize: 12, color: 'var(--muted)' }}>
+                <span>Resolved: {identityStats.job_state.resolved}</span>
+                <span>Unresolved: {identityStats.job_state.unresolved}</span>
+                <span>Merged: {identityStats.job_state.duplicates_merged}</span>
+                <span>Errors: {identityStats.job_state.errors}</span>
+              </div>
+            </div>
+          )}
+        </SylvaCard>
+      )}
+
+      {/* Source Connector Hub */}
+      <SylvaCard style={{ padding: 22 }}>
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 12, marginBottom: 18 }}>
+          <div>
+            <h2 style={{ margin: 0, fontSize: 17, fontWeight: 750, color: 'var(--text)', display: 'flex', alignItems: 'center', gap: 8 }}>
+              <span style={{ width: 10, height: 10, borderRadius: '50%', background: 'var(--brand)' }} />
+              Source Connector Hub &amp; Orchestration
+            </h2>
+            <p style={{ margin: '4px 0 0', fontSize: 12.5, color: 'var(--muted)' }}>
+              Multi-source data ingestion, reliability weights, and field-level provenance contracts.
+            </p>
+          </div>
+          <SylvaBadge tone="lime" style={{ fontFamily: 'var(--mono)' }}>
+            {connectors.length} Connectors Active
+          </SylvaBadge>
+        </div>
+
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: 12 }}>
+          {connectors.map((c) => (
+            <div key={c.connector_key} style={{ background: 'var(--well)', border: '1px solid var(--line)', borderRadius: 12, padding: 14 }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: 8 }}>
+                <span style={{ fontWeight: 650, fontSize: 13.5, color: 'var(--text)' }}>{c.name}</span>
+                <span className="sylva-badge sylva-badge--lime" style={{ fontFamily: 'var(--mono)', fontSize: 11 }}>
+                  {Math.round(c.source_reliability * 100)}% Rel
+                </span>
+              </div>
+              <div style={{ fontSize: 12, color: 'var(--muted)', display: 'flex', flexDirection: 'column', gap: 3, fontFamily: 'var(--mono)' }}>
+                <div>Type: <span style={{ color: 'var(--text)' }}>{c.auth_type}</span></div>
+                <div>Cost/Query: <span style={{ color: 'var(--text)' }}>${c.cost_per_query_usd.toFixed(2)}</span></div>
+                <div>RPM Cap: <span style={{ color: 'var(--text)' }}>{c.rate_limit_rpm}</span></div>
+              </div>
+              <div style={{ marginTop: 10, display: 'flex', flexWrap: 'wrap', gap: 4 }}>
+                {(c.supported_data_categories || []).slice(0, 3).map((cat) => (
+                  <span key={cat} style={{ fontSize: 10, background: 'var(--glass)', border: '1px solid var(--line)', color: 'var(--muted)', padding: '2px 6px', borderRadius: 6 }}>
+                    {cat}
                   </span>
-                </div>
-                <div className="text-xs text-gray-400 space-y-1 font-mono">
-                  <div>Type: <span className="text-gray-300">{c.auth_type}</span></div>
-                  <div>Cost/Query: <span className="text-gray-300">${c.cost_per_query_usd.toFixed(2)}</span></div>
-                  <div>RPM Cap: <span className="text-gray-300">{c.rate_limit_rpm}</span></div>
-                </div>
-                <div className="mt-3 flex flex-wrap gap-1">
-                  {(c.supported_data_categories || []).slice(0, 3).map((cat) => (
-                    <span key={cat} className="text-[10px] bg-white/5 text-gray-400 px-1.5 py-0.5 rounded">
-                      {cat}
-                    </span>
+                ))}
+              </div>
+            </div>
+          ))}
+        </div>
+      </SylvaCard>
+
+      {/* AI Query & Chat Intelligence Ingestion Sandbox */}
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 300px), 1fr))', gap: 16 }}>
+        {/* AI Natural Language Query */}
+        <SylvaCard style={{ padding: 22, display: 'flex', flexDirection: 'column', gap: 14 }}>
+          <div>
+            <h3 style={{ margin: 0, fontSize: 16, fontWeight: 700, color: 'var(--text)', display: 'flex', alignItems: 'center', gap: 8 }}>
+              <Zap size={16} style={{ color: 'var(--brand)' }} />
+              Natural Language Evidence Query
+            </h3>
+            <p style={{ margin: '4px 0 0', fontSize: 12.5, color: 'var(--muted)' }}>
+              Translates recruiting questions into structured SQL queries over multi-source provenance.
+            </p>
+          </div>
+          <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+            <input
+              type="text"
+              value={aiQuery}
+              onChange={(e) => setAiQuery(e.target.value)}
+              placeholder="e.g. Find engineers in US with verified email"
+              className="sylva-input"
+              style={{ flex: '1 1 220px' }}
+            />
+            <button
+              type="button"
+              onClick={handleRunAiQuery}
+              disabled={aiLoading}
+              className="sylva-btn sylva-btn--primary"
+            >
+              {aiLoading ? 'Querying...' : 'Run Query'}
+            </button>
+          </div>
+
+          {aiResult && (
+            <div style={{ background: 'var(--well)', border: '1px solid var(--line)', borderRadius: 12, padding: 14, fontFamily: 'var(--mono)', fontSize: 12, display: 'flex', flexDirection: 'column', gap: 8 }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', color: 'var(--brand)', borderBottom: '1px solid var(--line)', paddingBottom: 6 }}>
+                <span>Matches: {aiResult.total_matches}</span>
+                <span>Country Filter: {aiResult.parsed_filters?.country || 'All'}</span>
+              </div>
+              <div style={{ color: 'var(--muted)' }}>
+                Deliverable Email: {aiResult.parsed_filters?.email_deliverable ? 'YES' : 'ANY'} | Mobile Phone: {aiResult.parsed_filters?.has_mobile_phone ? 'YES' : 'ANY'}
+              </div>
+              {aiResult.results && aiResult.results.length > 0 ? (
+                <div style={{ display: 'flex', flexDirection: 'column', gap: 6, maxHeight: 160, overflowY: 'auto' }}>
+                  {aiResult.results.slice(0, 5).map((r) => (
+                    <div key={r.id} style={{ padding: 8, background: 'var(--glass)', borderRadius: 8, display: 'flex', justifyContent: 'space-between', gap: 8 }}>
+                      <span style={{ color: 'var(--text)', fontFamily: 'var(--font)' }}>{r.canonical_name} ({r.current_company || 'N/A'})</span>
+                      <span style={{ color: 'var(--brand)' }}>{r.primary_email || r.primary_phone || 'Profile Only'}</span>
+                    </div>
                   ))}
                 </div>
-              </div>
-            ))}
+              ) : (
+                <div style={{ color: 'var(--faint)', fontStyle: 'italic' }}>No direct matches found for current filters.</div>
+              )}
+            </div>
+          )}
+        </SylvaCard>
+
+        {/* Unstructured Chat Intelligence Ingestion */}
+        <SylvaCard style={{ padding: 22, display: 'flex', flexDirection: 'column', gap: 14 }}>
+          <div>
+            <h3 style={{ margin: 0, fontSize: 16, fontWeight: 700, color: 'var(--text)', display: 'flex', alignItems: 'center', gap: 8 }}>
+              <MessageSquare size={16} style={{ color: 'var(--sky)' }} />
+              Chat Intelligence Pipeline Tester
+            </h3>
+            <p style={{ margin: '4px 0 0', fontSize: 12.5, color: 'var(--muted)' }}>
+              Ingests messy Google Chat &amp; Microsoft Teams recruiter notes with zero identity fabrication.
+            </p>
           </div>
-        </div>
-
-        {/* AI Query & Chat Intelligence Ingestion Sandbox */}
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-8">
-          {/* AI Natural Language Query */}
-          <div className="bg-white/[0.02] border border-white/5 rounded-2xl p-6 backdrop-blur-md shadow-xl space-y-4">
-            <div>
-              <h3 className="text-lg font-bold text-gray-100 flex items-center gap-2">
-                <span className="text-[#fe063f]">⚡</span> Natural Language Evidence Query
-              </h3>
-              <p className="text-xs text-gray-400 mt-1">
-                Translates recruiting questions into structured SQL queries over multi-source provenance.
-              </p>
-            </div>
-            <div className="flex gap-2">
-              <input
-                type="text"
-                value={aiQuery}
-                onChange={(e) => setAiQuery(e.target.value)}
-                placeholder="e.g. Find engineers in US with verified email"
-                className="flex-1 bg-gray-900/80 border border-white/10 rounded-xl px-4 py-2.5 text-sm text-gray-200 placeholder-gray-500 focus:outline-none focus:border-[#e41937]/50"
-              />
-              <button
-                onClick={handleRunAiQuery}
-                disabled={aiLoading}
-                className="px-4 py-2.5 bg-[#e41937] hover:bg-[#e41937] text-white font-semibold text-sm rounded-xl transition-all disabled:opacity-50"
-              >
-                {aiLoading ? 'Querying...' : 'Run Query'}
-              </button>
-            </div>
-
-            {aiResult && (
-              <div className="bg-gray-900/60 border border-white/5 rounded-xl p-4 space-y-3 font-mono text-xs">
-                <div className="flex justify-between text-[#fe063f] border-b border-white/5 pb-2">
-                  <span>Matches: {aiResult.total_matches}</span>
-                  <span>Country Filter: {aiResult.parsed_filters?.country || 'All'}</span>
-                </div>
-                <div className="text-gray-400">
-                  Deliverable Email: {aiResult.parsed_filters?.email_deliverable ? 'YES' : 'ANY'} | Mobile Phone: {aiResult.parsed_filters?.has_mobile_phone ? 'YES' : 'ANY'}
-                </div>
-                {aiResult.results && aiResult.results.length > 0 ? (
-                  <div className="space-y-1 max-h-40 overflow-y-auto">
-                    {aiResult.results.slice(0, 5).map((r) => (
-                      <div key={r.id} className="p-2 bg-black/40 rounded flex justify-between">
-                        <span className="text-gray-200 font-sans">{r.canonical_name} ({r.current_company || 'N/A'})</span>
-                        <span className="text-white">{r.primary_email || r.primary_phone || 'Profile Only'}</span>
-                      </div>
-                    ))}
-                  </div>
-                ) : (
-                  <div className="text-gray-500 italic">No direct matches found for current filters.</div>
-                )}
-              </div>
-            )}
+          <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+            <input
+              type="text"
+              value={chatText}
+              onChange={(e) => setChatText(e.target.value)}
+              placeholder="e.g. John - 5716175929 - john@abc.com"
+              className="sylva-input"
+              style={{ flex: '1 1 220px' }}
+            />
+            <button
+              type="button"
+              onClick={handleTestChatIngest}
+              disabled={chatLoading}
+              className="sylva-btn sylva-btn--primary"
+            >
+              {chatLoading ? 'Ingesting...' : 'Ingest Note'}
+            </button>
           </div>
 
-          {/* Unstructured Chat Intelligence Ingestion */}
-          <div className="bg-white/[0.02] border border-white/5 rounded-2xl p-6 backdrop-blur-md shadow-xl space-y-4">
-            <div>
-              <h3 className="text-lg font-bold text-gray-100 flex items-center gap-2">
-                <span className="text-white">💬</span> Chat Intelligence Pipeline Tester
-              </h3>
-              <p className="text-xs text-gray-400 mt-1">
-                Ingests messy Google Chat & Microsoft Teams recruiter notes with zero identity fabrication.
-              </p>
-            </div>
-            <div className="flex gap-2">
-              <input
-                type="text"
-                value={chatText}
-                onChange={(e) => setChatText(e.target.value)}
-                placeholder="e.g. John - 5716175929 - john@abc.com"
-                className="flex-1 bg-gray-900/80 border border-white/10 rounded-xl px-4 py-2.5 text-sm text-gray-200 placeholder-gray-500 focus:outline-none focus:border-[#e41937]/50"
-              />
-              <button
-                onClick={handleTestChatIngest}
-                disabled={chatLoading}
-                className="px-4 py-2.5 bg-[#e41937] text-white hover:bg-[#e41937] text-white text-white font-semibold text-sm rounded-xl transition-all disabled:opacity-50"
-              >
-                {chatLoading ? 'Ingesting...' : 'Ingest Note'}
-              </button>
-            </div>
-
-            {chatResult && (
-              <div className="bg-gray-900/60 border border-white/5 rounded-xl p-4 space-y-2 font-mono text-xs">
-                <div className="flex justify-between text-white border-b border-white/5 pb-2">
-                  <span>Status: {chatResult.status}</span>
-                  <span>Hash: {chatResult.content_hash?.slice(0, 12)}...</span>
-                </div>
-                <div className="grid grid-cols-2 gap-2 text-gray-300">
-                  <div>Name: <span className="text-white font-sans">{chatResult.analysis?.extracted_fields?.name || 'None'}</span></div>
-                  <div>Phone: <span className="text-white">{chatResult.analysis?.extracted_fields?.primary_phone || 'None'}</span></div>
-                  <div>Email: <span className="text-white">{chatResult.analysis?.extracted_fields?.primary_email || 'None'}</span></div>
-                  <div>Company: <span className="text-white">{chatResult.analysis?.extracted_fields?.current_company || 'None'}</span></div>
-                </div>
-                <div className="text-[11px] text-gray-400">
-                  Partial Record: <span className={chatResult.analysis?.is_partial ? 'text-[#e41937]' : 'text-white'}>{chatResult.analysis?.is_partial ? 'TRUE (Safe Staging)' : 'FALSE (Complete)'}</span> | Score: {Math.round((chatResult.analysis?.confidence_score || 0) * 100)}%
-                </div>
+          {chatResult && (
+            <div style={{ background: 'var(--well)', border: '1px solid var(--line)', borderRadius: 12, padding: 14, fontFamily: 'var(--mono)', fontSize: 12, display: 'flex', flexDirection: 'column', gap: 8 }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', color: 'var(--brand)', borderBottom: '1px solid var(--line)', paddingBottom: 6 }}>
+                <span>Status: {chatResult.status}</span>
+                <span>Hash: {chatResult.content_hash?.slice(0, 12)}...</span>
               </div>
-            )}
-          </div>
-        </div>
-
+              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8, color: 'var(--muted)' }}>
+                <div>Name: <span style={{ color: 'var(--text)', fontFamily: 'var(--font)' }}>{chatResult.analysis?.extracted_fields?.name || 'None'}</span></div>
+                <div>Phone: <span style={{ color: 'var(--text)' }}>{chatResult.analysis?.extracted_fields?.primary_phone || 'None'}</span></div>
+                <div>Email: <span style={{ color: 'var(--text)' }}>{chatResult.analysis?.extracted_fields?.primary_email || 'None'}</span></div>
+                <div>Company: <span style={{ color: 'var(--text)' }}>{chatResult.analysis?.extracted_fields?.current_company || 'None'}</span></div>
+              </div>
+              <div style={{ fontSize: 11, color: 'var(--faint)' }}>
+                Partial Record: <span style={{ color: chatResult.analysis?.is_partial ? 'var(--warning)' : 'var(--good)', fontWeight: 650 }}>{chatResult.analysis?.is_partial ? 'TRUE (Safe Staging)' : 'FALSE (Complete)'}</span> | Score: {Math.round((chatResult.analysis?.confidence_score || 0) * 100)}%
+              </div>
+            </div>
+          )}
+        </SylvaCard>
       </div>
     </div>
   );
 };
-
-const MetricCard = ({ title, value, icon, gradient }) => (
-  <div className="bg-white/[0.02] border border-white/5 rounded-2xl p-6 backdrop-blur-md shadow-lg hover:bg-white/[0.04] hover:-translate-y-1 transition-all duration-300 relative overflow-hidden">
-    <div className={`absolute top-0 right-0 w-32 h-32 bg-gradient-to-br ${gradient} opacity-5 blur-3xl rounded-full -mr-10 -mt-10`}></div>
-    <div className="flex items-start justify-between relative z-10">
-      <div>
-        <p className="text-xs font-semibold text-gray-400 uppercase tracking-wider mb-1">{title}</p>
-        <h4 className="text-3xl font-black text-gray-100">{value}</h4>
-      </div>
-      <div className="text-2xl bg-[var(--bg-hover)] p-3 rounded-xl border border-[var(--border)] shadow-inner">
-        {icon}
-      </div>
-    </div>
-  </div>
-);
 
 export default DatabaseIntelligenceCenter;

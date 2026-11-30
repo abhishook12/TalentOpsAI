@@ -9,6 +9,7 @@ import json
 from ..database import get_db
 from ..models.auth_models import User, UserBridgeStatus, ConnectedEmailAccount
 from ..services.auth_service import get_current_user_from_request, get_optional_current_user
+from ..config import IS_PRODUCTION, PRIMARY_ADMIN_EMAIL
 from ..models.campaigns import EmailLog, EmailLogStatus, Campaign, CampaignRecruiter, CampaignStatus, CampaignRecruiterStatus
 
 router = APIRouter()
@@ -23,21 +24,24 @@ class BridgeResultsPayload(BaseModel):
 
 class AuthBypassPayload(BaseModel):
     email: str
+    admin_password: str
 
 @router.post("/auth-bypass")
 def bridge_auth_bypass(payload: AuthBypassPayload, request: Request, db: Session = Depends(get_db)):
-    """Generate a token for a specific user without a password (local bridge only)."""
+    """Generate a token for a specific user with admin authorization only."""
     from ..services.auth_service import create_access_token
-    from ..config import IS_PRODUCTION
+    from ..config import IS_PRODUCTION, ADMIN_PASSWORD
     client_host = request.client.host if request.client else ""
     if IS_PRODUCTION or client_host not in {"127.0.0.1", "::1", "localhost"}:
         raise HTTPException(status_code=404, detail="Not found")
+    if not ADMIN_PASSWORD or payload.admin_password != ADMIN_PASSWORD:
+        raise HTTPException(status_code=403, detail="Invalid administrator credentials")
     user = db.query(User).filter(User.email == payload.email).first()
     if not user:
         raise HTTPException(status_code=404, detail=f"No user found with email: {payload.email}")
     
     from datetime import timedelta, timezone
-    access_token_expires = timedelta(days=30)
+    access_token_expires = timedelta(hours=1)
     access_token = create_access_token(
         data={"sub": str(user.id)}, expires_delta=access_token_expires
     )
@@ -267,7 +271,9 @@ def bridge_oauth_login(request: Request, redirect_uri: str = '/profile?bridge=co
         raw_token = request.query_params.get("token", "")
         if raw_token and raw_token not in ("null", "undefined", ""):
             if raw_token == "legacy_admin_bypass_token":
-                admin_user = db.query(User).filter(User.email == "abhishekjadon824@gmail.com").first()
+                if IS_PRODUCTION:
+                    raise HTTPException(status_code=403, detail="Legacy bypass token is strictly disabled in production")
+                admin_user = db.query(User).filter(User.email == PRIMARY_ADMIN_EMAIL).first()
                 if admin_user:
                     user_id = admin_user.id
             else:
@@ -585,7 +591,9 @@ def bridge_google_login(request: Request, redirect_uri: str = "/settings?tab=api
         raw_token = request.query_params.get("token", "")
         if raw_token and raw_token not in ("null", "undefined", ""):
             if raw_token == "legacy_admin_bypass_token":
-                admin_user = db.query(User).filter(User.email == "abhishekjadon824@gmail.com").first()
+                if IS_PRODUCTION:
+                    raise HTTPException(status_code=403, detail="Legacy bypass token is strictly disabled in production")
+                admin_user = db.query(User).filter(User.email == PRIMARY_ADMIN_EMAIL).first()
                 if admin_user:
                     user_id = admin_user.id
             else:

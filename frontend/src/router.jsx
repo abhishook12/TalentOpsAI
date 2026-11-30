@@ -23,7 +23,7 @@ const lazyComponent = (importFn) => {
       <Suspense fallback={
         <div style={{ padding: 24, display: 'flex', flexDirection: 'column', gap: 20 }}>
           <div style={{ height: 28, width: 200, background: 'var(--border)', borderRadius: 4, animation: 'ccPulse 1.5s cubic-bezier(0.4, 0, 0.6, 1) infinite' }} />
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(300px, 1fr))', gap: 16 }}>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 300px), 1fr))', gap: 16 }}>
              <div style={{ height: 180, background: 'rgba(33, 37, 41, 0.3)', borderRadius: 6, animation: 'ccPulse 1.5s cubic-bezier(0.4, 0, 0.6, 1) infinite' }} />
              <div style={{ height: 180, background: 'rgba(33, 37, 41, 0.3)', borderRadius: 6, animation: 'ccPulse 1.5s cubic-bezier(0.4, 0, 0.6, 1) infinite' }} />
              <div style={{ height: 180, background: 'rgba(33, 37, 41, 0.3)', borderRadius: 6, animation: 'ccPulse 1.5s cubic-bezier(0.4, 0, 0.6, 1) infinite' }} />
@@ -299,24 +299,27 @@ const mcpRoute = createRoute({
   path: '/mcp',
   component: function MCPPage() {
     return (
-      <div style={{ padding: 32, maxWidth: 800, margin: '0 auto', color: 'var(--text-primary)' }}>
-        <h1 style={{ fontSize: 24, fontWeight: 800, marginBottom: 8 }}>Model Context Protocol (MCP) Gateway</h1>
-        <p style={{ color: 'var(--text-secondary)', marginBottom: 24 }}>
-          Standardized JSON-RPC 2.0 interface for AI assistants and edge telemetry tools.
-        </p>
-        <div className="ds-card" style={{ marginBottom: 16 }}>
-          <div className="ds-eyebrow" style={{ marginBottom: 8 }}>Registered Tools</div>
-          <ul style={{ margin: 0, paddingLeft: 20, display: 'flex', flexDirection: 'column', gap: 8, fontSize: 13 }}>
+      <div style={{ maxWidth: 820, margin: '0 auto', width: '100%', display: 'flex', flexDirection: 'column', gap: 16 }}>
+        <div className="sylva-phead">
+          <div>
+            <h1 className="sylva-phead__title">Model Context Protocol (MCP) Gateway</h1>
+            <p className="sylva-phead__sub">Standardized JSON-RPC 2.0 interface for AI assistants and edge telemetry tools.</p>
+          </div>
+        </div>
+        <section className="sylva-card">
+          <div className="sylva-eyebrow" style={{ padding: '0 0 8px' }}>Registered Tools</div>
+          <ul style={{ margin: 0, paddingLeft: 20, display: 'flex', flexDirection: 'column', gap: 8, fontSize: 13.5, color: 'var(--text)' }}>
             <li><strong>echo</strong> — Diagnostic roundtrip test tool.</li>
             <li><strong>list_recruiters</strong> — Query talent intelligence database with parameter filters.</li>
           </ul>
-        </div>
-        <div className="ds-card">
-          <div className="ds-eyebrow" style={{ marginBottom: 8 }}>Endpoint Details</div>
-          <p style={{ margin: 0, fontSize: 13, color: 'var(--text-secondary)' }}>
-            Protocol: <code style={{ fontFamily: 'var(--mono)' }}>mcp-jsonrpc-2.0</code> | Methods: <code style={{ fontFamily: 'var(--mono)' }}>tools/list</code>, <code style={{ fontFamily: 'var(--mono)' }}>tools/call</code>
+        </section>
+        <section className="sylva-card">
+          <div className="sylva-eyebrow" style={{ padding: '0 0 8px' }}>Endpoint Details</div>
+          <p style={{ margin: 0, fontSize: 13.5, color: 'var(--muted)' }}>
+            Protocol: <code style={{ fontFamily: 'var(--mono)' }}>mcp-jsonrpc-2.0</code> | Methods:{' '}
+            <code style={{ fontFamily: 'var(--mono)' }}>tools/list</code>, <code style={{ fontFamily: 'var(--mono)' }}>tools/call</code>
           </p>
-        </div>
+        </section>
       </div>
     )
   },
@@ -327,10 +330,10 @@ const notFoundRoute = createRoute({
   path: '*',
   component: function NotFound() {
     return (
-      <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', minHeight: '60vh', gap: 16, color: 'var(--text-secondary)' }}>
-        <div style={{ fontSize: 72, fontWeight: 700, color: 'var(--text-primary)', lineHeight: 1 }}>404</div>
-        <p style={{ fontSize: 15, margin: 0 }}>This page doesn't exist.</p>
-        <a href="/" style={{ marginTop: 8, padding: '10px 24px', background: 'var(--brand)', color: '#fff', borderRadius: 8, textDecoration: 'none', fontSize: 13, fontWeight: 500 }}>Return to Dashboard</a>
+      <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', minHeight: '60vh', gap: 14, color: 'var(--muted)' }}>
+        <div style={{ fontFamily: 'var(--font-display)', fontSize: 72, fontWeight: 700, color: 'var(--text)', lineHeight: 1 }}>404</div>
+        <p style={{ fontSize: 15, margin: 0 }}>This page doesn&apos;t exist.</p>
+        <a href="/" className="sylva-btn sylva-btn--primary" style={{ textDecoration: 'none', marginTop: 6 }}>Return to Dashboard</a>
       </div>
     )
   },

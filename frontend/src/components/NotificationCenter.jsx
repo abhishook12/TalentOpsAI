@@ -4,10 +4,13 @@ import api from '../services/api';
 import { motion, AnimatePresence } from 'framer-motion';
 import { useAuth } from '../context/AuthContext';
 import toast from 'react-hot-toast';
+import { SylvaBadge, SylvaButton, SylvaIconButton } from './sylva';
 
 export default function NotificationCenter() {
-  const { user } = useAuth();
-  const isAdmin = user?.role === 'admin' || user?.email === 'abhishekjadon824@gmail.com';
+  const { user, isAdmin } = useAuth();
+  const canBroadcast = Boolean(
+    isAdmin || user?.role === 'admin' || user?.email === 'abhishekjadon824@gmail.com'
+  );
 
   const [isOpen, setIsOpen] = useState(false);
   const [notifications, setNotifications] = useState([]);
@@ -16,7 +19,7 @@ export default function NotificationCenter() {
   const [composerForm, setComposerForm] = useState({
     title: '',
     message: '',
-    type: 'info'
+    type: 'info',
   });
 
   const fetchNotifications = useCallback(async () => {
@@ -40,15 +43,22 @@ export default function NotificationCenter() {
   }, [fetchNotifications]);
 
   useEffect(() => {
-    const handleToggle = () => setIsOpen(o => !o);
+    const handleToggle = () => setIsOpen((o) => !o);
+    const onKeyDown = (e) => {
+      if (e.key === 'Escape') setIsOpen(false);
+    };
     window.addEventListener('toggle-notification-center', handleToggle);
-    return () => window.removeEventListener('toggle-notification-center', handleToggle);
+    window.addEventListener('keydown', onKeyDown);
+    return () => {
+      window.removeEventListener('toggle-notification-center', handleToggle);
+      window.removeEventListener('keydown', onKeyDown);
+    };
   }, []);
 
   const markAllRead = async () => {
     try {
       await api.post('/notifications/read');
-      setNotifications(notifications.map(n => ({ ...n, read: true })));
+      setNotifications((prev) => prev.map((n) => ({ ...n, read: true })));
     } catch (e) {
       console.error(e);
     }
@@ -57,7 +67,7 @@ export default function NotificationCenter() {
   const markItemRead = async (id) => {
     try {
       await api.post(`/notifications/${id}/read`);
-      setNotifications(notifications.map(n => n.id === id ? { ...n, read: true } : n));
+      setNotifications((prev) => prev.map((n) => (n.id === id ? { ...n, read: true } : n)));
     } catch (e) {
       console.error(e);
     }
@@ -75,12 +85,15 @@ export default function NotificationCenter() {
         title: composerForm.title.trim(),
         message: composerForm.message.trim(),
         type: composerForm.type,
-        user_id: null
+        user_id: null,
       });
       if (res.data?.notification) {
-        setNotifications(prev => [res.data.notification, ...prev.filter(x => x.id !== res.data.notification.id)]);
+        setNotifications((prev) => [
+          res.data.notification,
+          ...prev.filter((x) => x.id !== res.data.notification.id),
+        ]);
       }
-      toast.success('📢 Fleet broadcast dispatched successfully!');
+      toast.success('Fleet broadcast dispatched successfully.');
       setComposerForm({ title: '', message: '', type: 'info' });
       setShowComposer(false);
       await fetchNotifications();
@@ -91,100 +104,118 @@ export default function NotificationCenter() {
     }
   };
 
-  const unreadCount = notifications.filter(n => !n.read).length;
+  const unreadCount = notifications.filter((n) => !n.read).length;
 
   return (
-    <>
-      <button 
-        className="cc-icon-button" 
-        title="Notifications" 
-        aria-label="Notifications" 
-        style={{ position: 'relative' }} 
-        onClick={() => setIsOpen(true)}
-      >
-        <Bell size={19} />
-        {unreadCount > 0 && (
-          <span style={{ 
-            position: 'absolute', top: 7, right: 8, 
-            width: 7, height: 7, borderRadius: 999, 
-            background: 'var(--danger)',
-            boxShadow: '0 0 8px var(--danger)'
-          }} />
-        )}
-      </button>
+    <div style={{ position: 'relative' }}>
+      <SylvaIconButton
+        label="Notifications"
+        icon={Bell}
+        badgeDot={unreadCount > 0}
+        active={isOpen}
+        onClick={() => setIsOpen((o) => !o)}
+      />
 
       <AnimatePresence>
         {isOpen && (
           <>
-            <div 
+            <div
               onClick={() => setIsOpen(false)}
-              style={{ position: 'fixed', inset: 0, zIndex: 9001 }} 
+              style={{ position: 'fixed', inset: 0, zIndex: 89 }}
             />
-            <motion.div 
-              initial={{ opacity: 0, y: 10, scale: 0.95 }}
+            <motion.div
+              role="dialog"
+              aria-label="Notifications"
+              initial={{ opacity: 0, y: 8, scale: 0.97 }}
               animate={{ opacity: 1, y: 0, scale: 1 }}
-              exit={{ opacity: 0, y: 10, scale: 0.95 }}
-              transition={{ type: "spring", stiffness: 400, damping: 30 }}
+              exit={{ opacity: 0, y: 8, scale: 0.97 }}
+              transition={{ duration: 0.18, ease: [0.2, 0.8, 0.2, 1] }}
               style={{
                 position: 'absolute',
-                top: 50, right: 10,
-                width: 400,
-                maxHeight: '85vh',
-                background: 'var(--bg-surface)',
-                border: '1px solid var(--card-border)',
-                borderRadius: 8,
-                zIndex: 9002,
-                boxShadow: 'var(--shadow-lg)',
+                top: 50,
+                right: 0,
+                width: 'min(390px, calc(100vw - 24px))',
+                maxHeight: '78vh',
+                background: 'var(--float)',
+                border: '1px solid var(--line-2)',
+                borderRadius: 'var(--r-drawer)',
+                zIndex: 90,
+                boxShadow: 'var(--shadow-pop)',
                 display: 'flex',
                 flexDirection: 'column',
-                overflow: 'hidden'
+                overflow: 'hidden',
               }}
             >
-              <div style={{ padding: '14px 18px', borderBottom: '1px solid var(--card-border)', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+              <div
+                style={{
+                  padding: '16px 18px',
+                  borderBottom: '1px solid var(--line)',
+                  display: 'flex',
+                  justifyContent: 'space-between',
+                  alignItems: 'center',
+                  gap: 10,
+                }}
+              >
                 <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                  <h3 style={{ margin: 0, fontSize: 15, fontWeight: 700 }}>Notifications</h3>
-                  {unreadCount > 0 && (
-                    <span style={{ fontSize: 11, padding: '1px 6px', borderRadius: 10, background: 'rgba(239, 68, 68, 0.15)', color: 'var(--danger)', fontWeight: 700 }}>
-                      {unreadCount} new
-                    </span>
-                  )}
+                  <h3 style={{ margin: 0, fontSize: 15, fontWeight: 700, color: 'var(--text)' }}>
+                    Notifications
+                  </h3>
+                  {unreadCount > 0 && <SylvaBadge tone="coral">{unreadCount} new</SylvaBadge>}
                 </div>
-                <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-                  {isAdmin && (
-                    <button 
-                      onClick={() => setShowComposer(!showComposer)} 
-                      style={{ 
-                        background: showComposer ? 'var(--card-bg, #161618)' : 'rgba(255, 255, 255, 0.06)', 
-                        border: '1px solid rgba(255, 255, 255, 0.06)', 
-                        color: '#ffffff', 
-                        fontSize: 12, 
-                        cursor: 'pointer', 
-                        fontWeight: 600,
-                        padding: '3px 8px',
-                        borderRadius: 5,
-                        display: 'flex',
-                        alignItems: 'center',
-                        gap: 4
-                      }}
+                <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                  {canBroadcast && (
+                    <SylvaButton
+                      size="sm"
+                      variant={showComposer ? 'ghost' : 'glass'}
+                      icon={showComposer ? X : Plus}
+                      onClick={() => setShowComposer(!showComposer)}
                       title="Dispatch fleet broadcast"
                     >
-                      {showComposer ? <X size={12} /> : <Plus size={12} />}
-                      <span>{showComposer ? 'Cancel' : 'Broadcast'}</span>
-                    </button>
+                      {showComposer ? 'Cancel' : 'Broadcast'}
+                    </SylvaButton>
                   )}
                   {unreadCount > 0 && (
-                    <button onClick={markAllRead} style={{ background: 'none', border: 'none', color: 'var(--brand)', fontSize: 12, cursor: 'pointer', fontWeight: 600 }}>
+                    <button
+                      type="button"
+                      onClick={markAllRead}
+                      style={{
+                        background: 'none',
+                        border: 'none',
+                        color: 'var(--brand)',
+                        fontSize: 12.5,
+                        cursor: 'pointer',
+                        fontWeight: 650,
+                      }}
+                    >
                       Mark all read
                     </button>
                   )}
                 </div>
               </div>
 
-              {/* Admin Broadcast Composer */}
-              {isAdmin && showComposer && (
-                <form onSubmit={handleSendBroadcast} style={{ padding: '12px 16px', background: 'var(--panel-bg, #121214)', borderBottom: '1px solid var(--card-border)', display: 'flex', flexDirection: 'column', gap: 8 }}>
-                  <div style={{ fontSize: 12, fontWeight: 700, color: '#ffffff', display: 'flex', alignItems: 'center', gap: 6 }}>
-                    <Radio size={13} />
+              {canBroadcast && showComposer && (
+                <form
+                  onSubmit={handleSendBroadcast}
+                  style={{
+                    padding: '14px 16px',
+                    background: 'var(--well)',
+                    borderBottom: '1px solid var(--line)',
+                    display: 'flex',
+                    flexDirection: 'column',
+                    gap: 8,
+                  }}
+                >
+                  <div
+                    style={{
+                      fontSize: 12,
+                      fontWeight: 700,
+                      color: 'var(--text)',
+                      display: 'flex',
+                      alignItems: 'center',
+                      gap: 6,
+                    }}
+                  >
+                    <Radio size={13} style={{ color: 'var(--brand)' }} />
                     <span>Dispatch Global Fleet Broadcast</span>
                   </div>
                   <input
@@ -192,118 +223,100 @@ export default function NotificationCenter() {
                     placeholder="Broadcast title..."
                     value={composerForm.title}
                     onChange={(e) => setComposerForm({ ...composerForm, title: e.target.value })}
-                    style={{
-                      background: 'var(--card-bg, #161618)',
-                      border: '1px solid var(--card-border)',
-                      borderRadius: 4,
-                      padding: '6px 10px',
-                      color: 'var(--text-primary)',
-                      fontSize: 12
-                    }}
                   />
                   <textarea
                     rows={2}
                     placeholder="Broadcast announcement message..."
                     value={composerForm.message}
                     onChange={(e) => setComposerForm({ ...composerForm, message: e.target.value })}
-                    style={{
-                      background: 'var(--card-bg, #161618)',
-                      border: '1px solid var(--card-border)',
-                      borderRadius: 4,
-                      padding: '6px 10px',
-                      color: 'var(--text-primary)',
-                      fontSize: 12,
-                      resize: 'none'
-                    }}
+                    style={{ resize: 'none' }}
                   />
-                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginTop: 4 }}>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginTop: 2 }}>
                     <select
                       value={composerForm.type}
                       onChange={(e) => setComposerForm({ ...composerForm, type: e.target.value })}
-                      style={{
-                        background: 'var(--card-bg, #161618)',
-                        border: '1px solid var(--card-border)',
-                        borderRadius: 4,
-                        padding: '4px 8px',
-                        color: 'var(--text-secondary)',
-                        fontSize: 11
-                      }}
+                      style={{ minHeight: 34, padding: '4px 10px', fontSize: 12.5 }}
                     >
                       <option value="info">Info</option>
                       <option value="update">Update</option>
                       <option value="success">Success</option>
                       <option value="warning">Warning</option>
                     </select>
-                    <button
+                    <SylvaButton
                       type="submit"
-                      disabled={isSending}
-                      style={{
-                        background: '#ffffff',
-                        border: 'none',
-                        color: '#fff',
-                        borderRadius: 4,
-                        padding: '5px 12px',
-                        fontSize: 12,
-                        fontWeight: 600,
-                        cursor: 'pointer',
-                        display: 'flex',
-                        alignItems: 'center',
-                        gap: 5
-                      }}
+                      size="sm"
+                      variant="primary"
+                      icon={Send}
+                      loading={isSending}
                     >
-                      <Send size={12} />
-                      <span>{isSending ? 'Sending...' : 'Send Broadcast'}</span>
-                    </button>
+                      {isSending ? 'Sending...' : 'Send Broadcast'}
+                    </SylvaButton>
                   </div>
                 </form>
               )}
 
               <div style={{ overflowY: 'auto', flex: 1, padding: 8 }}>
                 {notifications.length === 0 ? (
-                  <div style={{ padding: 40, textAlign: 'center', color: 'var(--text-muted)', fontSize: 13 }}>
+                  <div style={{ padding: 40, textAlign: 'center', color: 'var(--faint)', fontSize: 13.5 }}>
                     No notifications yet.
                   </div>
                 ) : (
-                  notifications.map(n => {
+                  notifications.map((n) => {
                     let Icon = Info;
-                    let color = 'var(--brand)';
-                    if (n.type === 'success') { Icon = Check; color = 'var(--success)'; }
-                    if (n.type === 'warning') { Icon = AlertTriangle; color = 'var(--warning)'; }
-                    if (n.type === 'error') { Icon = AlertCircle; color = 'var(--danger)'; }
-                    if (n.type === 'update') { Icon = Radio; color = '#ffffff'; }
+                    let color = 'var(--sky)';
+                    if (n.type === 'success') { Icon = Check; color = 'var(--good)'; }
+                    if (n.type === 'warning') { Icon = AlertTriangle; color = 'var(--sand)'; }
+                    if (n.type === 'error') { Icon = AlertCircle; color = 'var(--coral)'; }
+                    if (n.type === 'update') { Icon = Radio; color = 'var(--brand)'; }
 
                     return (
-                      <div 
-                        key={n.id} 
+                      <div
+                        key={n.id}
                         onClick={() => !n.read && markItemRead(n.id)}
-                        style={{ 
-                          display: 'flex', gap: 12, padding: '12px 14px', 
-                          background: n.read ? 'transparent' : 'rgba(255, 255, 255, 0.06)',
-                          border: n.read ? '1px solid transparent' : '1px solid rgba(255, 255, 255, 0.06)',
-                          borderRadius: 6, margin: '4px 0',
-                          cursor: n.read ? 'default' : 'pointer'
+                        style={{
+                          display: 'flex',
+                          gap: 12,
+                          padding: '12px 14px',
+                          background: n.read ? 'transparent' : 'var(--well)',
+                          border: n.read ? '1px solid transparent' : '1px solid var(--line)',
+                          borderRadius: 14,
+                          margin: '3px 0',
+                          cursor: n.read ? 'default' : 'pointer',
+                          transition: 'background 0.14s var(--ease)',
                         }}
                         title={n.read ? '' : 'Click to mark as read'}
                       >
-                        <div style={{ flexShrink: 0, width: 32, height: 32, borderRadius: 6, background: `${color}15`, color, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                        <div
+                          style={{
+                            flexShrink: 0,
+                            width: 32,
+                            height: 32,
+                            borderRadius: 10,
+                            background: `color-mix(in oklab, ${color} 16%, transparent)`,
+                            color,
+                            display: 'flex',
+                            alignItems: 'center',
+                            justifyContent: 'center',
+                          }}
+                        >
                           <Icon size={16} />
                         </div>
-                        <div style={{ flex: 1 }}>
-                          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline' }}>
-                            <div style={{ fontSize: 13, fontWeight: n.read ? 600 : 700, color: 'var(--text-primary)', marginBottom: 3 }}>
+                        <div style={{ flex: 1, minWidth: 0 }}>
+                          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', gap: 8 }}>
+                            <div style={{ fontSize: 13.5, fontWeight: n.read ? 600 : 700, color: 'var(--text)', marginBottom: 2 }}>
                               {n.title}
                             </div>
                             {!n.read && (
-                              <span style={{ width: 6, height: 6, borderRadius: 999, background: color, display: 'inline-block' }} />
+                              <span style={{ width: 7, height: 7, borderRadius: 999, background: color, flexShrink: 0 }} />
                             )}
                           </div>
-                          <div style={{ fontSize: 12, color: 'var(--text-secondary)', lineHeight: 1.4 }}>{n.message}</div>
-                          <div style={{ fontSize: 11, color: 'var(--text-muted)', marginTop: 6 }}>
+                          <div style={{ fontSize: 12.5, color: 'var(--muted)', lineHeight: 1.4 }}>{n.message}</div>
+                          <div style={{ fontSize: 11, color: 'var(--faint)', marginTop: 5 }}>
                             {n.created_at ? new Date(n.created_at).toLocaleString() : ''}
                           </div>
                         </div>
                       </div>
-                    )
+                    );
                   })
                 )}
               </div>
@@ -311,6 +324,6 @@ export default function NotificationCenter() {
           </>
         )}
       </AnimatePresence>
-    </>
+    </div>
   );
 }

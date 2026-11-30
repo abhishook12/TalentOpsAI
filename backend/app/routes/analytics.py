@@ -6,6 +6,7 @@ import logging
 import time
 import asyncio
 import functools
+from heapq import nsmallest
 import re
 
 from fastapi import APIRouter, Depends, Query, Request, Response, HTTPException
@@ -24,6 +25,7 @@ from ..utils.logo_domains import select_logo_domain
 from ..utils.state_sql import EFFECTIVE_RECRUITER_STATE_SQL_R, UNKNOWN_STATE_SENTINEL
 from ..utils.normalizer import extract_domain
 from ..core.limiter import limiter
+from ..config import is_primary_admin
 
 
 from collections import OrderedDict
@@ -345,8 +347,7 @@ def get_scraper_ingestion_summary(
     from ..services.ingestion_telemetry import get_live_scraper_ingestion_summary
     is_admin = False
     if current_user:
-        email_lower = (current_user.email or "").lower().strip()
-        if email_lower == "abhishekjadon824@gmail.com":
+        if is_primary_admin(current_user.email):
             is_admin = True
     return get_live_scraper_ingestion_summary(db, current_user.id if current_user else None, is_admin=is_admin, org_id=getattr(current_user, "org_id", None))
 
@@ -797,9 +798,23 @@ def company_states(
 
 
 @router.post("/invalidate-company-cache")
-def invalidate_company_cache_endpoint():
+def invalidate_company_cache_endpoint(admin: User = Depends(require_admin)):
     invalidate_company_analytics_cache()
     return {"status": "success", "message": "Company analytics cache invalidated"}
+
+
+def _rank_company_page(rows, skip, limit):
+    if skip >= len(rows):
+        return []
+    end = skip + limit
+
+    def rank(row):
+        return -int(row.get("recruiter_count") or 0), str(row.get("company_key") or "")
+
+    if end <= len(rows) // 10:
+        return nsmallest(end, rows, key=rank)[skip:]
+    rows.sort(key=rank)
+    return rows[skip:end]
 
 
 @router.get("/companies-search")
@@ -1004,10 +1019,8 @@ def companies_search(
         active_companies = [row for row in active_companies if row['recruiter_count'] >= min_recruiters]
 
     # Always sort by recruiter_count DESC so top companies and most relevant search results appear first
-    active_companies.sort(key=lambda r: (-int(r.get('recruiter_count') or 0), str(r.get('company_key') or '')))
-
     total_count = len(active_companies)
-    paginated_companies = active_companies[skip:skip+limit]
+    paginated_companies = _rank_company_page(active_companies, skip, limit)
 
     # Resolve company metadata
     metadata = {}
@@ -1176,8 +1189,7 @@ def visit_stats(db: Session = Depends(get_db), current_user: User = Depends(get_
 
     is_admin = False
     if current_user:
-        email_lower = (current_user.email or "").lower().strip()
-        if email_lower == "abhishekjadon824@gmail.com":
+        if is_primary_admin(current_user.email):
             is_admin = True
 
     if is_admin:

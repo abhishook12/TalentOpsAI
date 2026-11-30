@@ -1,11 +1,13 @@
 import React, { useState, useEffect, useCallback } from 'react'
 import api from '../../services/api'
 import { CompanyIdentity } from '../../components/CompanyIdentity'
+import DuplicateReviewsPanel from '../../components/DuplicateReviewsPanel'
 
 export default function ReviewQueue({ setToast }) {
   const [queue, setQueue] = useState([])
   const [total, setTotal] = useState(0)
   const [loading, setLoading] = useState(true)
+  const [tab, setTab] = useState('duplicates')
 
   const fetchQueue = useCallback(async () => {
     setLoading(true)
@@ -46,14 +48,34 @@ export default function ReviewQueue({ setToast }) {
       margin: '0 auto',
       animation: 'ccFadeUp 0.6s cubic-bezier(0.16, 1, 0.3, 1) forwards'
     }}>
-      <div style={{ marginBottom: '2rem' }}>
-        <h1 style={{ margin: '0 0 0.5rem 0', color: 'var(--text-bright)' }}>Manual Review Queue</h1>
-        <p style={{ margin: 0, color: 'var(--text-muted)' }}>
-          Review low-confidence company matches inferred by the Sentinel Engine. ({total} pending)
-        </p>
+      <div style={{ marginBottom: '1.5rem', display: 'flex', justifyContent: 'space-between', alignItems: 'flex-end', flexWrap: 'wrap', gap: 12 }}>
+        <div>
+          <h1 style={{ margin: '0 0 0.5rem 0', color: 'var(--text-bright)' }}>Manual Review Queue</h1>
+          <p style={{ margin: 0, color: 'var(--text-muted)' }}>
+            Review medium-confidence duplicate people and Sentinel matches. ({total} Sentinel pending)
+          </p>
+        </div>
+        <div style={{ display: 'flex', gap: 8 }}>
+          <button
+            type="button"
+            className={`sylva-btn sylva-btn--sm ${tab === 'duplicates' ? 'sylva-btn--primary' : 'sylva-btn--glass'}`}
+            onClick={() => setTab('duplicates')}
+          >
+            Review Duplicates
+          </button>
+          <button
+            type="button"
+            className={`sylva-btn sylva-btn--sm ${tab === 'sentinel' ? 'sylva-btn--primary' : 'sylva-btn--glass'}`}
+            onClick={() => setTab('sentinel')}
+          >
+            Company Matches ({total})
+          </button>
+        </div>
       </div>
 
-      {queue.length === 0 ? (
+      {tab === 'duplicates' ? (
+        <DuplicateReviewsPanel onToast={(msg, type = 'success') => setToast && setToast({ type, message: msg })} />
+      ) : queue.length === 0 ? (
         <div className="glass-panel" style={{ padding: '3rem', textAlign: 'center', color: 'var(--text-muted)' }}>
           Queue is empty! All matches are highly confident.
         </div>
@@ -83,22 +105,22 @@ export default function ReviewQueue({ setToast }) {
                 ) : (
                   <div style={{ color: 'var(--text-muted)' }}>None suggested</div>
                 )}
-                <div style={{ color: '#d4d4d8', fontSize: '0.85rem', marginTop: '0.5rem' }}>
+                <div style={{ color: 'var(--muted)', fontSize: '0.85rem', marginTop: '0.5rem' }}>
                   {item.review_reason}
                 </div>
               </div>
 
-              <div style={{ display: 'flex', gap: '1rem' }}>
-                <button 
-                  className="btn-secondary" 
-                  style={{ color: '#e41937', borderColor: 'rgba(255, 68, 68, 0.2)' }}
+              <div style={{ display: 'flex', gap: '0.75rem' }}>
+                <button
+                  type="button"
+                  className="sylva-btn sylva-btn--sm sylva-btn--danger"
                   onClick={() => handleAction(item.recruiter_id, 'reject')}
                 >
                   Reject
                 </button>
-                <button 
-                  className="btn-primary" 
-                  style={{ background: '#ffffff', color: '#000' }}
+                <button
+                  type="button"
+                  className="sylva-btn sylva-btn--sm sylva-btn--primary"
                   onClick={() => handleAction(item.recruiter_id, 'approve')}
                 >
                   Approve

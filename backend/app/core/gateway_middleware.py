@@ -34,6 +34,30 @@ BYPASS_CONTENT_TYPES = (
     b"application/zip",
 )
 
+def _inject_security_headers_to_list(headers: list, req_id: str) -> list:
+    header_dict = {k.lower(): (k, v) for k, v in headers}
+    header_dict[b"x-request-id"] = (b"x-request-id", req_id.encode())
+    header_dict[b"x-content-type-options"] = (b"x-content-type-options", b"nosniff")
+    header_dict[b"x-frame-options"] = (b"x-frame-options", b"DENY")
+    header_dict[b"x-xss-protection"] = (b"x-xss-protection", b"1; mode=block")
+    header_dict[b"strict-transport-security"] = (
+        b"strict-transport-security",
+        b"max-age=31536000; includeSubDomains; preload",
+    )
+    header_dict[b"referrer-policy"] = (
+        b"referrer-policy",
+        b"strict-origin-when-cross-origin",
+    )
+    header_dict[b"content-security-policy"] = (
+        b"content-security-policy",
+        b"default-src 'self'; script-src 'self' https://cdn.jsdelivr.net https://accounts.google.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com data:; img-src 'self' data: https: blob:; connect-src 'self' https: wss:; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none';",
+    )
+    header_dict[b"permissions-policy"] = (
+        b"permissions-policy",
+        b"camera=(), microphone=(), geolocation=(), payment=(), usb=(), screen-wake-lock=()",
+    )
+    return list(header_dict.values())
+
 
 class TalentOpsGatewayMiddleware:
     """
@@ -136,22 +160,7 @@ class TalentOpsGatewayMiddleware:
 
                 # Inject security and tracking headers immediately if bypassing
                 if is_bypassed:
-                    headers.append((b"x-request-id", req_id.encode()))
-                    headers.append((b"x-content-type-options", b"nosniff"))
-                    headers.append((b"x-frame-options", b"DENY"))
-                    headers.append((b"x-xss-protection", b"1; mode=block"))
-                    headers.append(
-                        (
-                            b"strict-transport-security",
-                            b"max-age=31536000; includeSubDomains; preload",
-                        )
-                    )
-                    headers.append(
-                        (b"referrer-policy", b"strict-origin-when-cross-origin")
-                    )
-                    headers.append(
-                        (b"content-security-policy", b"frame-ancestors 'none';")
-                    )
+                    headers = _inject_security_headers_to_list(headers, req_id)
                     message["headers"] = headers
                     await send(message)
                     return
@@ -163,7 +172,7 @@ class TalentOpsGatewayMiddleware:
                         for bct in BYPASS_CONTENT_TYPES:
                             if bct in hv_lower:
                                 is_bypassed = True
-                                headers.append((b"x-request-id", req_id.encode()))
+                                headers = _inject_security_headers_to_list(headers, req_id)
                                 message["headers"] = headers
                                 await send(message)
                                 return
@@ -184,7 +193,7 @@ class TalentOpsGatewayMiddleware:
                     if total_len > 1_000_000:
                         is_bypassed = True
                         headers = list(response_start.get("headers", []))
-                        headers.append((b"x-request-id", req_id.encode()))
+                        headers = _inject_security_headers_to_list(headers, req_id)
                         response_start["headers"] = headers
                         await send(response_start)
                         for c in body_chunks:
@@ -229,7 +238,11 @@ class TalentOpsGatewayMiddleware:
                 )
                 header_dict[b"content-security-policy"] = (
                     b"content-security-policy",
-                    b"frame-ancestors 'none';",
+                    b"default-src 'self'; script-src 'self' https://cdn.jsdelivr.net https://accounts.google.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com data:; img-src 'self' data: https: blob:; connect-src 'self' https: wss:; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none';",
+                )
+                header_dict[b"permissions-policy"] = (
+                    b"permissions-policy",
+                    b"camera=(), microphone=(), geolocation=(), payment=(), usb=(), screen-wake-lock=()",
                 )
 
                 full_body = b"".join(body_chunks)

@@ -1,119 +1,98 @@
 import React, { useState } from 'react'
+import { Sparkles, ChevronUp, ChevronDown } from 'lucide-react'
 import EvidenceBadge from './EvidenceBadge'
+import { SylvaButton, SylvaBadge } from '../sylva'
 
 /**
  * AI Insight & Evidence Card
- * Displays an intelligence claim with calibrated uncertainty, provenance attribution,
- * and an inline/modal "Why?" explainability trigger.
  */
 export default function AIInsightCard({
   title,
   claim,
-  confidence = 0.90,
+  confidence = 0.9,
   provenanceStatus = 'OBSERVED',
   source = 'TalentOps Scout',
   evidence = [],
   onExplain,
-  category = 'TALENT_SIGNAL'
+  category = 'TALENT_SIGNAL',
 }) {
   const [expanded, setExpanded] = useState(false)
 
   return (
     <div
+      className="sylva-card"
       style={{
-        backgroundColor: 'var(--bg-card, #121214)',
-        border: '1px solid var(--border-ai, rgba(161, 161, 170, 0.25))',
-        borderRadius: '10px',
-        padding: '16px',
+        padding: 16,
         display: 'flex',
         flexDirection: 'column',
-        gap: '12px',
-        transition: 'all 0.2s ease',
-        boxShadow: '0 4px 12px rgba(0, 0, 0, 0.2)'
+        gap: 12,
       }}
     >
-      {/* Top row: Category, Provenance Badge, and Source */}
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-          <span style={{ fontSize: '12px', color: '#a1a1aa' }}>✦</span>
-          <span style={{ fontSize: '11px', fontWeight: 800, textTransform: 'uppercase', letterSpacing: '0.05em', color: 'var(--text-secondary)' }}>
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+          <Sparkles size={13} style={{ color: 'var(--tone-lime-ink)' }} />
+          <span style={{ fontSize: 11, fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.05em', color: 'var(--text-muted)' }}>
             {title || category}
           </span>
         </div>
-        <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
           <EvidenceBadge status={provenanceStatus} confidence={confidence} size="sm" />
-          <span style={{ fontSize: '10px', color: 'var(--text-secondary)', background: 'rgba(255,255,255,0.04)', padding: '2px 6px', borderRadius: '4px' }}>
-            {source}
-          </span>
+          <SylvaBadge tone="neutral">{source}</SylvaBadge>
         </div>
       </div>
 
-      {/* Main Claim */}
-      <div style={{ fontSize: '13px', fontWeight: 600, lineHeight: 1.5, color: 'var(--text-primary, #fafafa)' }}>
+      <div style={{ fontSize: 13.5, fontWeight: 600, lineHeight: 1.5, color: 'var(--text-primary)' }}>
         {claim}
       </div>
 
-      {/* Expandable Evidence Points */}
       {evidence && evidence.length > 0 && (
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
           {(expanded ? evidence : evidence.slice(0, 2)).map((ev, i) => (
             <div
               key={i}
               style={{
                 display: 'flex',
                 alignItems: 'flex-start',
-                gap: '6px',
-                fontSize: '11px',
+                gap: 6,
+                fontSize: 11.5,
                 color: 'var(--text-secondary)',
-                lineHeight: 1.4
+                lineHeight: 1.45,
               }}
             >
-              <span style={{ color: '#e4e4e7', fontWeight: 700 }}>•</span>
+              <span style={{ color: 'var(--tone-lime-ink)', fontWeight: 700 }}>•</span>
               <span>{ev}</span>
             </div>
           ))}
           {evidence.length > 2 && (
             <button
+              type="button"
               onClick={() => setExpanded(!expanded)}
               style={{
                 background: 'transparent',
                 border: 'none',
-                color: '#e4e4e7',
-                fontSize: '11px',
-                fontWeight: 700,
+                color: 'var(--tone-sky-ink)',
+                fontSize: 11.5,
+                fontWeight: 600,
                 cursor: 'pointer',
                 textAlign: 'left',
-                padding: '2px 0'
+                padding: '2px 0',
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: 4,
               }}
             >
-              {expanded ? '▲ Show less' : `▼ +${evidence.length - 2} more corroborating facts`}
+              {expanded ? <ChevronUp size={13} /> : <ChevronDown size={13} />}
+              <span>{expanded ? 'Show less' : `+${evidence.length - 2} more corroborating facts`}</span>
             </button>
           )}
         </div>
       )}
 
-      {/* Action footer */}
       {onExplain && (
-        <div style={{ display: 'flex', justifyContent: 'flex-end', borderTop: '1px solid var(--border, #232326)', paddingTop: '8px' }}>
-          <button
-            onClick={onExplain}
-            style={{
-              display: 'flex',
-              alignItems: 'center',
-              gap: '4px',
-              background: 'rgba(161, 161, 170, 0.1)',
-              border: '1px solid rgba(161, 161, 170, 0.25)',
-              borderRadius: '6px',
-              color: '#d4d4d8',
-              fontSize: '11px',
-              fontWeight: 700,
-              padding: '4px 10px',
-              cursor: 'pointer'
-            }}
-          >
-            <span>[Why?]</span>
-            <span>Inspect Evidence</span>
-          </button>
+        <div style={{ display: 'flex', justifyContent: 'flex-end', borderTop: '1px solid var(--card-border)', paddingTop: 10 }}>
+          <SylvaButton type="button" variant="glass" size="sm" onClick={onExplain}>
+            Why? Inspect Evidence
+          </SylvaButton>
         </div>
       )}
     </div>

@@ -10,7 +10,8 @@ import re
 from datetime import datetime, timezone
 from typing import Any, Dict, List, Optional
 
-from fastapi import APIRouter, Depends, HTTPException, Query, status
+from fastapi import APIRouter, Depends, HTTPException, Query, status, Request
+from ..core.limiter import limiter
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 from sqlalchemy import text
@@ -68,7 +69,9 @@ def get_company_tech_stack(
 
 
 @router.post("/enrich-profile")
+@limiter.limit("30/minute")
 def enrich_single_profile(
+    request: Request,
     req: EnrichProfileRequest,
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user_from_request),
@@ -213,7 +216,9 @@ def enrich_single_profile(
 
 
 @router.post("/batch-enrich")
+@limiter.limit("10/minute")
 def batch_enrich_profiles(
+    request: Request,
     req: BatchEnrichRequest,
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user_from_request),
@@ -1217,7 +1222,9 @@ def enrich_existing_candidate_endpoint(
 
 
 @router.post("/batch-enrich-existing")
+@limiter.limit("10/minute")
 def batch_enrich_existing_candidates(
+    request: Request,
     req: BatchExistingEnrichRequest,
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user_from_request),

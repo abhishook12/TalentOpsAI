@@ -67,10 +67,12 @@ class ScoutRelease(Base):
 
     @property
     def failure_rate(self) -> float:
-        total = self.failure_count + self.success_count
+        f_count = self.failure_count or 0
+        s_count = self.success_count or 0
+        total = f_count + s_count
         if total == 0:
             return 0.0
-        return round((self.failure_count / total) * 100.0, 2)
+        return round((f_count / total) * 100.0, 2)
 
 
 class ScoutDownloadEvent(Base):

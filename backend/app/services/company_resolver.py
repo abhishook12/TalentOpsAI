@@ -222,11 +222,8 @@ class CompanyResolver:
     @classmethod
     def _clean_company_stem(cls, name: str) -> str:
         """Removes legal suffixes to derive bare corporate stem."""
-        res = name.strip()
-        for suffix_pat in COMMON_COMPANY_SUFFIXES:
-            res = re.sub(suffix_pat, "", res, flags=re.IGNORECASE).strip()
-        res = re.sub(r"[,\.-]+$", "", res).strip()
-        return res
+        from ..utils.company_identity import company_stem
+        return company_stem(name)
 
     @classmethod
     def _infer_domain(cls, company_name: str) -> Optional[str]:

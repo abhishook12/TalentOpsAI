@@ -1,4 +1,5 @@
 import React, { createContext, useContext, useEffect, useRef, useState, useCallback } from 'react';
+import { useLocation } from '@tanstack/react-router';
 import { API } from '../services/api';
 
 const AnalyticsContext = createContext({});
@@ -6,6 +7,7 @@ const AnalyticsContext = createContext({});
 export const useAnalytics = () => useContext(AnalyticsContext);
 
 export function AnalyticsProvider({ children }) {
+  const pathname = useLocation({ select: location => location.pathname });
   const [anonymousId, setAnonymousId] = useState('');
   const [sessionId, setSessionId] = useState('');
   const idleTimeoutRef = useRef(null);
@@ -80,33 +82,15 @@ export function AnalyticsProvider({ children }) {
     });
   }, [anonymousId, sessionId, sendAnalytics]);
 
-  // 2. Page Views — use popstate + MutationObserver to detect navigation without useRouter
   useEffect(() => {
-    if (!sessionStartedRef.current) return;
-
-    const checkPathChange = () => {
-      const currentPath = getCurrentPath();
-      if (prevPathRef.current !== null && prevPathRef.current !== currentPath) {
-        sendAnalytics('/analytics/session/event', {
-          event_type: 'page_view',
-          current_page: currentPath,
-          previous_page: prevPathRef.current
-        });
-      }
-      prevPathRef.current = currentPath;
-    };
-
-    // Listen for browser navigation
-    window.addEventListener('popstate', checkPathChange);
-    
-    // Poll for SPA navigation changes every 10 seconds
-    const pathPoll = setInterval(checkPathChange, 10000);
-
-    return () => {
-      window.removeEventListener('popstate', checkPathChange);
-      clearInterval(pathPoll);
-    };
-  }, [sendAnalytics]);
+    if (!sessionStartedRef.current || prevPathRef.current === pathname) return;
+    sendAnalytics('/analytics/session/event', {
+      event_type: 'page_view',
+      current_page: pathname,
+      previous_page: prevPathRef.current
+    });
+    prevPathRef.current = pathname;
+  }, [pathname, sendAnalytics]);
 
   // 3. Activity Tracking & Heartbeat
   const resetIdle = useCallback(() => {

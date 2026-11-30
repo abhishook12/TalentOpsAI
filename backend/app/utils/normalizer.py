@@ -340,6 +340,10 @@ def is_job_posting_title(text: Optional[str]) -> bool:
     ]):
         return True
 
+    # Legal corporate suffixes override job-title misclassification (e.g. "Technical Recruiting Associates LLC")
+    if any(w in {'inc', 'llc', 'corp', 'ltd', 'gmbh', 'plc', 'llp'} for w in words):
+        return False
+
     # Check if any word is a common job role noun
     role_words = {w for w in words if w in JOB_ROLE_NOUNS}
     discipline_words = {w for w in words if w in {
@@ -349,7 +353,12 @@ def is_job_posting_title(text: Optional[str]) -> bool:
         'collector', 'specimen', 'software', 'data', 'quality', 'full-time',
         'part-time', 'contract', 'remote', 'hybrid', 'entry-level', 'computing',
         'network', 'security', 'infrastructure', 'systems', 'operations',
-        'technical', 'talent', 'recruiting', 'hr', 'sales', 'marketing'
+        'technical', 'talent', 'recruiting', 'hr', 'sales', 'marketing',
+        'solutions', 'dynamics', 'digital', 'product', 'business', 'enterprise',
+        'erp', 'crm', 'aem', 'oracle', 'salesforce', 'sap', 'devops',
+        'program', 'delivery', 'integration', 'platform', 'functional',
+        'analytics', 'machine', 'learning', 'stack', 'frontend', 'backend',
+        'fullstack'
     }}
 
     # Handle "head":
@@ -513,10 +522,14 @@ def validate_company_for_person(company_name: Optional[str], person_name: Option
     known_digit_corps = {"level 3", "factor 75", "studio 54", "3m", "8x8", "carbon3d", "360learning", "web3", "s3",
                           "channel 4", "route 66", "formula 1", "studio 1", "365 media", "724 solutions", "1000heads",
                           "unit 4", "unit4", "g2", "h2o", "k2", "c3", "v2", "s4", "pi3"}
+    has_legal_suffix = bool(re.search(r"\b(?:inc|llc|corp|corporation|ltd|plc|gmbh|llp|lp|co)\b\.?$", raw, re.IGNORECASE))
     if raw[-1].isdigit():
         if lower not in known_digit_corps and not re.search(r"\b(?:level|factor|studio|channel|route|formula|unit|phase|stage|version|tier|gen|series|step|lab|group)\s*\d+\b", lower):
             return False, f"Company ends with invalid trailing digit: '{raw}'"
-    elif raw[-1] in "-–—_%#@!~`^&*()[]{}<>|\\;:\"'/?.,":
+    elif raw[-1] == ".":
+        if not has_legal_suffix:
+            return False, f"Company ends with invalid trailing period: '{raw}'"
+    elif raw[-1] in "-–—_%#@!~`^&*()[]{}<>|\\;:\"'/?,":
         return False, f"Company ends with invalid punctuation: '{raw}'"
     if any(c in raw for c in [";", ":", "?", "!", "~", "*", "=", "<", ">"]):
         return False, f"Company contains invalid syntax characters: '{raw}'"
@@ -525,9 +538,18 @@ def validate_company_for_person(company_name: Optional[str], person_name: Option
     if re.search(r"\b\d{3,}[-.\s]\d{3,}[-.\s]?\d{0,4}\b", raw) or re.search(r"\b\d{7,}\b", raw):
         return False, f"Company contains phone or area code digits: '{raw}'"
 
-    # Reject strings containing individual professional job titles (e.g. "Cindy Davis Consultant") unless corporate designators present
-    has_comp_org_suffix = bool(re.search(r"\b(?:group|partners|associates|consulting|consultancy|advisors?|advisers?|agency|capital|systems|inc|llc|corp|board|holdings|services|solutions|firm|network)\b", raw, re.IGNORECASE))
-    if not has_comp_org_suffix and re.search(r"\b(?:consultant|recruiter|sourcer|coordinator|advisor|specialist|manager|director|officer)\b", lower):
+    # Reject role-prefixed strings even when followed by a valid company suffix (e.g. "CEO, Manifest Solutions Corp.")
+    if re.match(
+        r"^(?:ceo|cfo|cto|coo|cio|ciso|cmo|cro|president|vice\s+president|vp|svp|evp|founder|co-?founder|owner|partner|director|manager|lead|head|principal|recruiter|consultant|architect|engineer|developer|analyst|advisor)\s*[,|\-/]\s+",
+        lower,
+    ):
+        return False, f"Company string starts with a job-role prefix: '{raw}'"
+
+    # Reject strings containing individual professional job titles (e.g. "Cindy Davis Consultant", "MS Dynamics Solutions Architect")
+    # unless an explicit legal entity suffix is present or it does not end with an individual role noun.
+    has_comp_org_suffix = bool(re.search(r"\b(?:group|partners|associates|consulting|consultancy|advisors?|advisers?|agency|capital|inc|llc|corp|board|holdings|services|firm|network|technologies|technology|staffing|recruiting|resources)\b", raw, re.IGNORECASE))
+    ends_with_role_noun = bool(re.search(r"\b(?:architect|engineer|developer|analyst|administrator|programmer|consultant|recruiter|sourcer|coordinator|advisor|specialist|manager|director|officer|designer|strategist|representative)(?:\s+(?:[1-9]|I{1,3}|IV|Jr|Sr))?$", lower))
+    if not has_legal_suffix and (ends_with_role_noun or (not has_comp_org_suffix and (re.search(r"\b(?:consultant|recruiter|sourcer|coordinator|advisor|specialist|manager|director|officer|architect|engineer|developer|analyst|administrator|representative)\b", lower) or is_job_posting_title(raw)))):
         return False, f"Company contains person job title words: '{raw}'"
 
     # Reject chat status and system phrases
@@ -919,7 +941,8 @@ def clean_company(raw_company: Optional[str], page_context: Optional[str] = None
     # Reject if company string contains emojis, alert words, or is a sentence
     if re.search(r'[🚨⚠️❗❓❌✅]', comp) or re.search(r'\b(?:greater risk|watch for|signs of|illness|warning|alert|sponsored|weather|news)\b', comp, flags=re.IGNORECASE):
         return None
-    if len(comp.split()) > 6 or comp.count('.') >= 2 or comp.endswith('.'):
+    has_legal_period_suffix = bool(re.search(r"\b(?:inc|corp|corporation|ltd|co|llc|plc|llp|lp)\.$", comp, re.IGNORECASE))
+    if len(comp.split()) > 6 or comp.count('.') >= 2 or (comp.endswith('.') and not has_legal_period_suffix):
         return None
 
     # Validate against company noise validator
@@ -1605,3 +1628,16 @@ def is_valid_email(email: Optional[str]) -> bool:
         return False
 
     return True
+
+
+def extract_normalized_city(location: Optional[str]) -> Optional[str]:
+    """Extracts a clean lowercase city token from a location string."""
+    if not location:
+        return None
+    parts = str(location).split(",")
+    if not parts:
+        return None
+    candidate = re.sub(r"[\d#@*()\[\]{}]+", "", parts[0]).strip()
+    if 2 <= len(candidate) <= 50:
+        return candidate.lower()
+    return None

@@ -1,7 +1,9 @@
 import React, { useEffect, useState, useCallback } from "react";
+import { Building2, Cpu, Fingerprint, Flag, History, Mail, MapPin, Monitor, Network, Phone, RefreshCw, Settings, TrendingUp, UserPlus } from "lucide-react";
 import api from "../services/api";
 import { useSessionState } from '../hooks/useSessionState';
 import { motion, AnimatePresence } from "framer-motion";
+import { SylvaPageHeader } from "../components/sylva";
 
 export default function ActivityLog() {
   const [activeTab, setActiveTab] = useSessionState('al_activeTab', "database"); // 'database' or 'visitors'
@@ -86,119 +88,95 @@ export default function ActivityLog() {
   };
 
   const getDbBadgeClasses = (category) =>
-    category === "added" ? "bg-white text-black" : "bg-surface-container-high text-white";
+    category === "added" ? "sylva-badge sylva-badge--lime" : "sylva-badge";
 
   return (
-    <div className="min-h-screen bg-background text-on-surface selection:bg-primary selection:text-on-primary">
-      <style>{`
-        .custom-scrollbar::-webkit-scrollbar { width: 4px; }
-        .custom-scrollbar::-webkit-scrollbar-track { background: #000000; }
-        .custom-scrollbar::-webkit-scrollbar-thumb { background: #333535; border-radius: 2px; }
-        .activity-pulse { position: relative; }
-        .activity-pulse::after { content: ''; position: absolute; left: 0; top: 0; bottom: 0; width: 2px; background: #ffffff; box-shadow: 0 0 8px rgba(255,255,255,0.3); }
-        .no-scrollbar::-webkit-scrollbar { display: none; }
-        .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
-      `}</style>
-
-      <header className="fixed top-0 left-0 right-0 z-50 flex w-full items-center justify-between border-b border-outline-variant bg-surface px-4 py-4">
-        <div className="flex items-center gap-3">
-          <i className="ti ti-cpu text-primary text-2xl" />
-          <h1 className="text-xl font-bold tracking-tighter text-on-surface">TalentOps</h1>
-        </div>
-        <div className="flex gap-2 bg-surface-container-low p-1 rounded-full border border-outline-variant">
-          <button 
-            onClick={() => setActiveTab('database')}
-            className={`px-4 py-1.5 rounded-full text-xs font-bold transition-all ${activeTab === 'database' ? 'bg-inverse-surface text-inverse-on-surface shadow' : 'text-on-surface-variant hover:text-on-surface'}`}
-          >
-            Database Activity
-          </button>
-          <button 
-            onClick={() => setActiveTab('visitors')}
-            className={`px-4 py-1.5 rounded-full text-xs font-bold transition-all ${activeTab === 'visitors' ? 'bg-inverse-surface text-inverse-on-surface shadow' : 'text-on-surface-variant hover:text-on-surface'}`}
-          >
-            Visitor Traffic
-          </button>
-        </div>
-        <button className="flex h-10 w-10 items-center justify-center rounded-full transition-transform duration-150 hover:bg-surface-container active:scale-95">
-          <i className="ti ti-search text-primary text-lg" />
-        </button>
-      </header>
-
-      <main className="mx-auto min-h-screen max-w-2xl px-4 pb-24 pt-24">
-        <div className="mb-8">
-          <p className="mb-1 text-xs font-mono uppercase tracking-[0.2em] text-on-surface-variant">
-            {activeTab === 'database' ? 'Global Activity Log' : 'Live Traffic Monitor'}
-          </p>
-          <div className="flex items-baseline justify-between">
-            <h2 className="text-3xl font-bold text-on-surface">
-              {activeTab === 'database' ? 'Database Activity' : 'Visitor Logs'}
-            </h2>
-            <div className="flex items-center gap-3">
-              <button onClick={fetchAll} className="flex h-8 w-8 items-center justify-center rounded-full border border-outline-variant bg-surface-container-low transition-colors hover:bg-surface-container-high active:scale-95">
-                <i className="ti ti-refresh text-[16px] text-on-surface-variant" />
+    <div style={{ maxWidth: 960, margin: '0 auto', width: '100%', display: 'flex', flexDirection: 'column', gap: 20 }}>
+      <SylvaPageHeader
+        eyebrow={activeTab === 'database' ? 'Global Activity Log' : 'Live Traffic Monitor'}
+        title={activeTab === 'database' ? 'Database Activity' : 'Visitor Logs'}
+        highlight={activeTab === 'database' ? 'Activity' : 'Logs'}
+        subtitle={activeTab === 'database' ? 'Real-time database mutations and enrichments.' : 'Real-time human traffic and session tracking.'}
+        actions={
+          <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
+            <div style={{ display: 'flex', gap: 4, background: 'var(--well)', padding: 4, borderRadius: 999, border: '1px solid var(--line)' }}>
+              <button
+                type="button"
+                onClick={() => setActiveTab('database')}
+                className={`sylva-btn sylva-btn--sm ${activeTab === 'database' ? 'sylva-btn--primary' : 'sylva-btn--ghost'}`}
+              >
+                Database Activity
               </button>
-              <div className="flex items-center gap-1.5 rounded-full border border-outline-variant bg-surface-container-low px-2 py-1">
-                <span className="h-2 w-2 animate-pulse rounded-full bg-[#ffffff]"></span>
-                <span className="text-[10px] font-mono tracking-widest text-on-surface-variant">LIVE FEED</span>
-              </div>
+              <button
+                type="button"
+                onClick={() => setActiveTab('visitors')}
+                className={`sylva-btn sylva-btn--sm ${activeTab === 'visitors' ? 'sylva-btn--primary' : 'sylva-btn--ghost'}`}
+              >
+                Visitor Traffic
+              </button>
             </div>
+            <button type="button" onClick={fetchAll} className="sylva-circle-btn" title="Refresh activity">
+              <RefreshCw size={15} />
+            </button>
+            <span className="sylva-badge sylva-badge--lime" style={{ fontFamily: 'var(--mono)', fontSize: 10 }}>
+              <span className="sylva-dot" style={{ background: 'var(--brand)' }} />
+              LIVE FEED
+            </span>
           </div>
-          <p className="mt-1 text-sm text-on-surface-variant">
-            {activeTab === 'database' ? 'Real-time database mutations and enrichments.' : 'Real-time human traffic and session tracking.'}
-          </p>
-        </div>
+        }
+      />
+
+      <div>
 
         {activeTab === 'database' && (
           <>
-            <div className="mb-8">
-              <div className="flex items-center gap-2 mb-3">
-                <h3 className="text-sm font-bold text-on-surface">TODAY'S PROGRESS</h3>
-                <div className="h-px flex-1 bg-outline-variant"></div>
+            <div style={{ marginBottom: 24 }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 12 }}>
+                <h3 style={{ margin: 0, fontSize: 12.5, fontWeight: 700, color: 'var(--text)', textTransform: 'uppercase', letterSpacing: '0.06em' }}>Today&apos;s Progress</h3>
+                <div style={{ height: 1, flex: 1, background: 'var(--line)' }} />
               </div>
-              <div className="grid grid-cols-2 gap-3">
-                <div className="rounded-lg border border-outline-variant bg-surface-container p-4">
-                  <div className="mb-2 flex items-start justify-between">
-                    <span className="text-[10px] font-mono uppercase text-on-surface-variant">NEW ADDITIONS</span>
-                    <i className="ti ti-user-plus text-[16px] text-primary" />
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))', gap: 12 }}>
+                <div className="sylva-card" style={{ padding: 16 }}>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 8 }}>
+                    <span style={{ fontSize: 10, fontFamily: 'var(--mono)', textTransform: 'uppercase', color: 'var(--faint)' }}>New Additions</span>
+                    <UserPlus size={15} style={{ color: 'var(--brand)' }} />
                   </div>
-                  <div className="text-2xl font-bold text-primary">{dailyStats.added}</div>
+                  <div style={{ fontSize: 24, fontWeight: 750, color: 'var(--brand)' }}>{dailyStats.added}</div>
                 </div>
-                <div className="rounded-lg border border-outline-variant bg-surface-container p-4">
-                  <div className="mb-2 flex items-start justify-between">
-                    <span className="text-[10px] font-mono uppercase text-on-surface-variant">IMPROVED</span>
-                    <i className="ti ti-trending-up text-[16px] text-primary" />
+                <div className="sylva-card" style={{ padding: 16 }}>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 8 }}>
+                    <span style={{ fontSize: 10, fontFamily: 'var(--mono)', textTransform: 'uppercase', color: 'var(--faint)' }}>Improved</span>
+                    <TrendingUp size={15} style={{ color: 'var(--brand)' }} />
                   </div>
-                  <div className="text-2xl font-bold text-primary">{dailyStats.improved}</div>
+                  <div style={{ fontSize: 24, fontWeight: 750, color: 'var(--text)' }}>{dailyStats.improved}</div>
                 </div>
-                <div className="rounded-lg border border-outline-variant bg-surface-container-low p-4 opacity-60">
-                  <div className="mb-2 flex items-start justify-between">
-                    <span className="text-[10px] font-mono uppercase text-on-surface-variant">REMOVED</span>
-                    <i className="ti ti-flag text-[16px] text-on-surface-variant" />
+                <div className="sylva-card" style={{ padding: 16 }}>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 8 }}>
+                    <span style={{ fontSize: 10, fontFamily: 'var(--mono)', textTransform: 'uppercase', color: 'var(--faint)' }}>Removed</span>
+                    <Flag size={15} style={{ color: 'var(--faint)' }} />
                   </div>
-                  <div className="text-2xl font-bold text-on-surface-variant">{dailyStats.removed}</div>
+                  <div style={{ fontSize: 24, fontWeight: 750, color: 'var(--muted)' }}>{dailyStats.removed}</div>
                 </div>
-                <div className="rounded-lg border border-outline-variant bg-surface-container-low p-4 opacity-60">
-                  <div className="mb-2 flex items-start justify-between">
-                    <span className="text-[10px] font-mono uppercase text-on-surface-variant">RECENT ACTIVITY</span>
-                    <i className="ti ti-history text-[16px] text-on-surface-variant" />
+                <div className="sylva-card" style={{ padding: 16 }}>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 8 }}>
+                    <span style={{ fontSize: 10, fontFamily: 'var(--mono)', textTransform: 'uppercase', color: 'var(--faint)' }}>Recent Activity</span>
+                    <History size={15} style={{ color: 'var(--faint)' }} />
                   </div>
-                  <div className="text-2xl font-bold text-on-surface-variant">{activity.length}</div>
+                  <div style={{ fontSize: 24, fontWeight: 750, color: 'var(--muted)' }}>{activity.length}</div>
                 </div>
               </div>
             </div>
 
-            <div className="mb-6 flex gap-2 overflow-x-auto pb-4 no-scrollbar">
+            <div style={{ marginBottom: 18, display: 'flex', gap: 8, overflowX: 'auto', paddingBottom: 6 }}>
               {dbCategoryOptions.map((cat) => {
                 const isActive = dbFilter === cat.key;
                 return (
                   <button
                     key={cat.key}
+                    type="button"
                     onClick={() => setDbFilter(cat.key)}
-                    className={`whitespace-nowrap rounded-full px-4 py-1.5 font-mono text-xs transition-colors ${
-                      isActive
-                        ? "bg-inverse-surface font-bold text-inverse-on-surface"
-                        : "border border-outline-variant bg-surface-container text-on-surface hover:bg-surface-container-highest"
-                    }`}
+                    className={`sylva-btn sylva-btn--sm ${isActive ? 'sylva-btn--primary' : 'sylva-btn--glass'}`}
+                    style={{ whiteSpace: 'nowrap' }}
                   >
                     {cat.label}
                   </button>
@@ -206,7 +184,7 @@ export default function ActivityLog() {
               })}
             </div>
 
-            <div className="space-y-3">
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
               <AnimatePresence>
                 {filteredActivity.map((item, index) => {
                   const label = getDbBadgeLabel(item.category);
@@ -215,41 +193,42 @@ export default function ActivityLog() {
                   return (
                     <motion.div
                       key={item.id || `${item.name}-${index}`}
-                      initial={{ opacity: 0, scale: 0.95 }}
+                      initial={{ opacity: 0, scale: 0.98 }}
                       animate={{ opacity: 1, scale: 1 }}
-                      exit={{ opacity: 0, scale: 0.95 }}
-                      className="activity-pulse flex flex-col gap-2 rounded-lg border border-outline-variant bg-surface-container p-4 transition-all hover:bg-surface-container-high active:scale-[0.98]"
+                      exit={{ opacity: 0, scale: 0.98 }}
+                      className="sylva-card"
+                      style={{ padding: 16, display: 'flex', flexDirection: 'column', gap: 8 }}
                     >
-                      <div className="flex items-start justify-between">
-                        <span className={`rounded px-2 py-0.5 font-mono text-[10px] font-bold uppercase tracking-wider ${badgeClasses}`}>
+                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                        <span className={badgeClasses} style={{ fontFamily: 'var(--mono)', fontSize: 10 }}>
                           {label}
                         </span>
-                        <span className="text-[10px] font-mono text-on-surface-variant">
+                        <span style={{ fontSize: 11, fontFamily: 'var(--mono)', color: 'var(--faint)' }}>
                           {formatTime(item.timestamp)}
                         </span>
                       </div>
                       <div>
-                        <h3 className="text-base font-bold text-on-surface">{item.name || "Unnamed entry"}</h3>
-                        <p className="mt-0.5 text-[11px] uppercase tracking-wide text-primary">
+                        <h3 style={{ margin: 0, fontSize: 15.5, fontWeight: 700, color: 'var(--text)' }}>{item.name || "Unnamed entry"}</h3>
+                        <p style={{ margin: '2px 0 0', fontSize: 11.5, textTransform: 'uppercase', letterSpacing: '0.04em', color: 'var(--brand)', fontWeight: 600 }}>
                           {item.title || "No Designation"}
                         </p>
                       </div>
-                      <div className="mt-2 grid grid-cols-2 gap-y-2 gap-x-4 text-[11px] font-mono">
-                        <div className="flex items-center gap-1.5 overflow-hidden">
-                          <i className="ti ti-building text-[14px] text-on-surface-variant" />
-                          <span className="truncate uppercase text-on-surface">{item.company || "Unknown Company"}</span>
+                      <div style={{ marginTop: 4, display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(190px, 1fr))', gap: '6px 14px', fontSize: 11.5, fontFamily: 'var(--mono)' }}>
+                        <div style={{ display: 'flex', alignItems: 'center', gap: 6, overflow: 'hidden' }}>
+                          <Building2 size={13} style={{ color: 'var(--faint)', flexShrink: 0 }} />
+                          <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', color: 'var(--text)' }}>{item.company || "Unknown Company"}</span>
                         </div>
-                        <div className="flex items-center gap-1.5 overflow-hidden">
-                          <i className="ti ti-map-pin text-[14px] text-on-surface-variant" />
-                          <span className="truncate uppercase text-on-surface">{item.location || "Unknown Location"}</span>
+                        <div style={{ display: 'flex', alignItems: 'center', gap: 6, overflow: 'hidden' }}>
+                          <MapPin size={13} style={{ color: 'var(--faint)', flexShrink: 0 }} />
+                          <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', color: 'var(--text)' }}>{item.location || "Unknown Location"}</span>
                         </div>
-                        <div className="flex items-center gap-1.5 overflow-hidden">
-                          <i className="ti ti-mail text-[14px] text-primary" />
-                          <span className="truncate text-on-surface">{item.email || "No Email"}</span>
+                        <div style={{ display: 'flex', alignItems: 'center', gap: 6, overflow: 'hidden' }}>
+                          <Mail size={13} style={{ color: 'var(--brand)', flexShrink: 0 }} />
+                          <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', color: 'var(--text)' }}>{item.email || "No Email"}</span>
                         </div>
-                        <div className="flex items-center gap-1.5 overflow-hidden opacity-60">
-                          <i className="ti ti-phone text-[14px] text-on-surface-variant" />
-                          <span className="truncate text-on-surface-variant">{item.phone || "No Phone"}</span>
+                        <div style={{ display: 'flex', alignItems: 'center', gap: 6, overflow: 'hidden' }}>
+                          <Phone size={13} style={{ color: 'var(--faint)', flexShrink: 0 }} />
+                          <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', color: 'var(--muted)' }}>{item.phone || "No Phone"}</span>
                         </div>
                       </div>
                     </motion.div>
@@ -257,7 +236,7 @@ export default function ActivityLog() {
                 })}
 
                 {filteredActivity.length === 0 && (
-                  <div className="rounded-lg border border-dashed border-outline-variant p-8 text-center font-mono text-sm text-on-surface-variant">
+                  <div className="sylva-card" style={{ borderStyle: 'dashed', padding: 32, textAlign: 'center', fontFamily: 'var(--mono)', fontSize: 13, color: 'var(--muted)' }}>
                     {dbLoading ? "Loading live data streams..." : "No activity found for this filter."}
                   </div>
                 )}
@@ -267,56 +246,57 @@ export default function ActivityLog() {
         )}
 
         {activeTab === 'visitors' && (
-          <div className="space-y-3">
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
             <AnimatePresence>
               {visitors.map((v, index) => (
                 <motion.div
                   key={v.id || index}
-                  initial={{ opacity: 0, scale: 0.95 }}
+                  initial={{ opacity: 0, scale: 0.98 }}
                   animate={{ opacity: 1, scale: 1 }}
-                  exit={{ opacity: 0, scale: 0.95 }}
-                  className="flex flex-col gap-2 rounded-lg border border-outline-variant bg-surface-container p-4 transition-all hover:bg-surface-container-high active:scale-[0.98]"
+                  exit={{ opacity: 0, scale: 0.98 }}
+                  className="sylva-card"
+                  style={{ padding: 16, display: 'flex', flexDirection: 'column', gap: 8 }}
                 >
-                  <div className="flex items-start justify-between">
-                    <div className="flex items-center gap-2">
-                      <span className={`h-2 w-2 rounded-full ${v.session_id ? 'bg-[#ffffff]' : 'bg-outline-variant'}`} />
-                      <span className="text-[11px] font-mono text-on-surface-variant tracking-wider uppercase">
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                      <span style={{ width: 8, height: 8, borderRadius: '50%', background: v.session_id ? 'var(--brand)' : 'var(--line-2)' }} />
+                      <span style={{ fontSize: 11, fontFamily: 'var(--mono)', color: 'var(--faint)', letterSpacing: '0.06em', textTransform: 'uppercase' }}>
                         SESSION {v.session_id ? v.session_id.slice(0,8) : 'ANON'}
                       </span>
                     </div>
-                    <span className="text-[10px] font-mono text-on-surface-variant">
+                    <span style={{ fontSize: 11, fontFamily: 'var(--mono)', color: 'var(--faint)' }}>
                       {formatTime(v.timestamp)}
                     </span>
                   </div>
-                  
+
                   <div>
-                    <h3 className="text-base font-bold text-on-surface flex items-center gap-2">
+                    <h3 style={{ margin: 0, fontSize: 15, fontWeight: 700, color: 'var(--text)', display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
                       {v.page}
-                      <span className="text-[10px] font-mono font-normal text-on-surface-variant bg-surface-container-high px-2 py-0.5 rounded">
+                      <span className="sylva-badge" style={{ fontFamily: 'var(--mono)', fontSize: 10.5 }}>
                         {v.path}
                       </span>
                     </h3>
                   </div>
 
-                  <div className="mt-2 grid grid-cols-2 gap-y-2 gap-x-4 text-[11px] font-mono">
-                    <div className="flex items-center gap-1.5 overflow-hidden">
-                      <i className="ti ti-device-desktop text-[14px] text-primary" />
-                      <span className="truncate text-on-surface">{v.os} • {v.browser}</span>
+                  <div style={{ marginTop: 4, display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(190px, 1fr))', gap: '6px 14px', fontSize: 11.5, fontFamily: 'var(--mono)' }}>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: 6, overflow: 'hidden' }}>
+                      <Monitor size={13} style={{ color: 'var(--brand)', flexShrink: 0 }} />
+                      <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', color: 'var(--text)' }}>{v.os} · {v.browser}</span>
                     </div>
-                    <div className="flex items-center gap-1.5 overflow-hidden">
-                      <i className="ti ti-network text-[14px] text-on-surface-variant" />
-                      <span className="truncate uppercase text-on-surface">{v.ip_address}</span>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: 6, overflow: 'hidden' }}>
+                      <Network size={13} style={{ color: 'var(--faint)', flexShrink: 0 }} />
+                      <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', color: 'var(--text)' }}>{v.ip_address}</span>
                     </div>
-                    <div className="flex items-center gap-1.5 overflow-hidden col-span-2 opacity-60" title={v.raw_ua}>
-                      <i className="ti ti-fingerprint text-[14px] text-on-surface-variant" />
-                      <span className="truncate text-on-surface-variant">{v.raw_ua || 'Unknown Device'}</span>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: 6, overflow: 'hidden', gridColumn: '1 / -1' }} title={v.raw_ua}>
+                      <Fingerprint size={13} style={{ color: 'var(--faint)', flexShrink: 0 }} />
+                      <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', color: 'var(--muted)' }}>{v.raw_ua || 'Unknown Device'}</span>
                     </div>
                   </div>
                 </motion.div>
               ))}
 
               {visitors.length === 0 && (
-                <div className="rounded-lg border border-dashed border-outline-variant p-8 text-center font-mono text-sm text-on-surface-variant">
+                <div className="sylva-card" style={{ borderStyle: 'dashed', padding: 32, textAlign: 'center', fontFamily: 'var(--mono)', fontSize: 13, color: 'var(--muted)' }}>
                   {visLoading ? "Scanning for active visitors..." : "No visitor data found."}
                 </div>
               )}
@@ -324,18 +304,18 @@ export default function ActivityLog() {
           </div>
         )}
 
-        <div className="mb-8 mt-16 flex flex-col items-center gap-4 text-center">
-          <div className="flex items-center gap-2">
-            <i className="ti ti-settings text-sm text-on-surface-variant" />
-            <p className="text-[10px] font-mono uppercase tracking-widest text-on-surface-variant">
-              REC-INTEL v4.0
+        <div style={{ marginTop: 48, marginBottom: 24, display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 10, textAlign: 'center' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 8, color: 'var(--faint)' }}>
+            <Settings size={14} />
+            <p style={{ margin: 0, fontSize: 10.5, fontFamily: 'var(--mono)', textTransform: 'uppercase', letterSpacing: '0.12em' }}>
+              TALENTOPS ACTIVITY FEED
             </p>
           </div>
-          <p className="text-[10px] font-mono text-on-surface-variant/40">
-            BUILT BY ABHISHEK • SERVER NODE US-EAST-01A
+          <p style={{ margin: 0, fontSize: 10.5, fontFamily: 'var(--mono)', color: 'var(--faint)' }}>
+            LIVE DATABASE & TELEMETRY STREAM
           </p>
         </div>
-      </main>
+      </div>
     </div>
   );
 }

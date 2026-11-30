@@ -113,6 +113,8 @@ class FieldClassifier:
             or t_low in BROWSER_CHROME_NOISE
             or t_low in QUALIFICATION_AND_REQUIREMENT_WORDS
             or any(c in CHECKMARK_AND_STATUS_SYMBOLS for c in text)
+            or re.search(r"\b(?:followed\s+by|mutual\s+connections?|\d+\+?\s*connections?|connections?\s+in\s+common|people\s+you\s+may)\b", t_low)
+            or re.match(r"^\d+\+?\s*(?:connections?|followers?)$", t_low)
             or re.match(r"^(?:all|every|other|another|any)\s+(?:bookmarks?|tabs?|windows?|files?|profiles?|candidates?|pages?|apps?|tools?|items?|results?|shortcuts?|folders?)$", t_low)
         ):
             return True
@@ -289,14 +291,20 @@ class FieldClassifier:
 
     @classmethod
     def extract_linkedin_affiliation_company(cls, header_lines: List[str]) -> Optional[str]:
-        """Recover a current employer from LinkedIn's visible affiliation rail.
+        """Recover a current employer from LinkedIn's visible affiliation rail."""
+        # Pass 1: Explicit '+ N more' LinkedIn affiliation pills (e.g. 'Temporary Staffing Professionals + 1 more')
+        for line in header_lines:
+            if not line or cls.is_ui_noise(line) or "|" in line:
+                continue
+            if re.search(r"\+\s*\d+\s+more\b", line, re.IGNORECASE):
+                cl_raw = re.sub(r"\s*\+\s*\d+\s*(?:more)?\b.*$", "", line, flags=re.IGNORECASE).strip()
+                cl_raw = re.sub(r"\s*[-–—·•|,.:/\\]+\s*[Cc]ontact\s*[Ii]nfo.*$", "", cl_raw).strip()
+                cl_raw = re.sub(r"[\s\-_–—·•|:;.,]+$", "", cl_raw).strip()
+                cand = clean_company_name(cl_raw)
+                if cand and is_valid_company_name(cand) and not is_valid_location(cand):
+                    return cand
 
-        The recovery is intentionally narrow: the candidate must be a clean,
-        title-cased label directly followed by a visible educational institution.
-        That relationship occurs in LinkedIn's profile affiliation rail and
-        prevents a person card, button, title, or location from being accepted
-        as a company merely because it has capitalised words.
-        """
+        # Pass 2: Proper-name affiliation directly followed by a visible school
         for idx, line in enumerate(header_lines[:-1]):
             candidate = clean_company_name(line)
             if not candidate or cls.is_ui_noise(candidate):

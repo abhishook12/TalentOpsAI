@@ -180,7 +180,7 @@ export default function TeamsHarvestAdmin() {
                   borderRadius: 8,
                   border: '1px solid rgba(239, 68, 68, 0.3)',
                   background: 'rgba(239, 68, 68, 0.12)',
-                  color: '#ef4444',
+                  color: 'var(--bad)',
                   fontSize: 13,
                   fontWeight: 600,
                   cursor: actionLoading ? 'default' : 'pointer',

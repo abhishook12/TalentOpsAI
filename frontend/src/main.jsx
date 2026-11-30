@@ -25,6 +25,21 @@ if (VITE_SENTRY_DSN) {
     replaysOnErrorSampleRate: 1.0,
     environment: import.meta.env.MODE || 'development',
     beforeSend(event) {
+      // 1. Filter benign browser layout & transient network noise
+      const message = (event.message || (event.exception?.values?.[0]?.value) || '').toLowerCase()
+      if (
+        message.includes('resizeobserver loop') ||
+        message.includes('failed to fetch') ||
+        message.includes('network error') ||
+        message.includes('aborterror') ||
+        message.includes('load failed') ||
+        message.includes('chrome-extension://') ||
+        message.includes('moz-extension://')
+      ) {
+        return null
+      }
+
+      // 2. Scrub sensitive authorization and session tokens
       if (event.request && event.request.headers) {
         delete event.request.headers['Authorization']
         delete event.request.headers['Cookie']
@@ -45,11 +60,12 @@ const queryClient = new QueryClient({
   },
 })
 
-// Strict Mandate: Enforce Apple True Black and White text across entire site
-localStorage.setItem('theme', 'dark')
-document.documentElement.setAttribute('data-theme', 'dark')
-document.documentElement.classList.add('dark')
-document.documentElement.classList.remove('light')
+// Hydrate user's persisted theme ('dark' or 'light') cleanly without overriding Light Mode
+const savedTheme = localStorage.getItem('theme')
+const initialTheme = savedTheme === 'light' || savedTheme === 'dark' ? savedTheme : 'dark'
+document.documentElement.setAttribute('data-theme', initialTheme)
+document.documentElement.classList.toggle('dark', initialTheme === 'dark')
+document.documentElement.classList.toggle('light', initialTheme === 'light')
 axios.defaults.withCredentials = true
 
 import { RouterProvider } from '@tanstack/react-router'
@@ -61,12 +77,18 @@ const GOOGLE_CLIENT_ID = import.meta.env.VITE_GOOGLE_CLIENT_ID || 'dummy-client-
 
 function ErrorFallback({ error, resetError }) {
   return (
-    <div className="min-h-screen bg-black text-white flex flex-col items-center justify-center p-6 text-center select-none">
-      <div className="w-12 h-12 rounded-full bg-red-500/10 border border-red-500/20 flex items-center justify-center mb-4">
-        <span className="text-red-400 font-bold text-lg">!</span>
+    <div
+      className="min-h-screen flex flex-col items-center justify-center p-6 text-center select-none"
+      style={{ background: 'var(--bg, #111513)', color: 'var(--text, #f2f4f0)' }}
+    >
+      <div
+        className="w-12 h-12 rounded-full flex items-center justify-center mb-4"
+        style={{ background: 'color-mix(in oklab, var(--coral, #ff9a7c) 16%, transparent)', border: '1px solid color-mix(in oklab, var(--coral, #ff9a7c) 35%, transparent)' }}
+      >
+        <span style={{ color: 'var(--bad, #ff9a7c)', fontWeight: 700, fontSize: 18 }}>!</span>
       </div>
       <h1 className="text-xl font-bold mb-2 tracking-tight">Application Interface Notice</h1>
-      <p className="text-zinc-400 text-sm max-w-md mb-6 leading-relaxed">
+      <p className="text-sm max-w-md mb-6 leading-relaxed" style={{ color: 'var(--muted, #c2c7c1)' }}>
         An unexpected interface exception occurred. The runtime protection layer has intercepted this state to safeguard your session data.
       </p>
       <div className="flex gap-3">
@@ -75,7 +97,7 @@ function ErrorFallback({ error, resetError }) {
             if (resetError) resetError()
             window.location.reload()
           }}
-          className="px-5 py-2.5 bg-white text-black font-semibold rounded-xl text-sm hover:bg-zinc-200 transition-colors"
+          className="sylva-btn sylva-btn--primary"
         >
           Reload Interface
         </button>

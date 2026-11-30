@@ -7,6 +7,16 @@ from sqlalchemy.orm import Session
 from backend.app.models.models import Company, Recruiter
 from backend.app.models.staging_models import DiscoveryStaging
 from backend.app.services import ingestion_funnel
+from backend.app.services.person_capture_fields import person_employer
+
+
+def test_headline_must_describe_current_employment():
+    for headline in ("Seeking opportunities at Globex", "Student at Globex",
+                     "Former analyst at Globex"):
+        record = SimpleNamespace(raw_title=headline, raw_company=None, source_page_title=None)
+        assert person_employer(record)[0] is None
+        record.raw_company = "Acme Labs"
+        assert person_employer(record)[0] == "Acme Labs"
 
 
 def test_person_capture_to_saved_record(monkeypatch):

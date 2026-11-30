@@ -87,6 +87,7 @@ class CanonicalCandidate:
             "raw_company": self.current_company,
             "location": self.location,
             "raw_location": self.location,
+            "education": getattr(self.raw_cluster, "education", None),
             "linkedin_url": self.canonical_profile_url,
             "raw_linkedin": self.canonical_profile_url,
             "confidence": int(self.overall_confidence * 100),

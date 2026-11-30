@@ -8,6 +8,7 @@ from datetime import datetime, timedelta, timezone
 from ..database import get_db
 from ..models.auth_models import User, Role, Session as DBSession, LoginHistory
 from ..services.auth_service import require_role, get_password_hash, log_audit, get_current_user_from_request, invalidate_user_sessions_cache
+from ..config import PRIMARY_ADMIN_EMAIL, is_primary_admin
 from ..services.image_service import process_avatar_bytes, process_avatar_data_uri_or_bytes
 
 router = APIRouter()
@@ -160,7 +161,7 @@ def create_user(
     password = user_data.get("password") or "TempPass123!"
     
     role_name = user_data.get("role_name", "user")
-    if role_name.lower() in ("admin", "superadmin") and email.lower().strip() != "abhishekjadon824@gmail.com":
+    if role_name.lower() in ("admin", "superadmin") and not is_primary_admin(email):
         role_name = "user"
     role_record = db.query(Role).filter(Role.name == role_name).first()
     if not role_record:
@@ -269,8 +270,8 @@ def update_user_status(
         
     if "role_name" in status_data:
         requested_role = status_data["role_name"]
-        if requested_role.lower() in ("admin", "superadmin") and user.email.lower().strip() != "abhishekjadon824@gmail.com":
-            raise HTTPException(status_code=403, detail="Administrative roles are strictly restricted to the platform owner (abhishekjadon824@gmail.com).")
+        if requested_role.lower() in ("admin", "superadmin") and not is_primary_admin(user.email):
+            raise HTTPException(status_code=403, detail=f"Administrative roles are strictly restricted to the platform owner ({PRIMARY_ADMIN_EMAIL}).")
         role = db.query(Role).filter(Role.name == requested_role).first()
         if not role:
             raise HTTPException(status_code=400, detail="Invalid role")
@@ -290,10 +291,15 @@ def delete_user(
     if not user:
         raise HTTPException(status_code=404, detail="User not found")
         
+    if is_primary_admin(user.email):
+        raise HTTPException(status_code=403, detail="The primary administrator account cannot be deleted.")
+
     # Soft delete
     user.status = "Deleted"
-    # Or hard delete: db.delete(user)
+    # Invalidate sessions and cache
+    db.query(DBSession).filter(DBSession.user_id == user_id).update({"is_active": False})
     db.commit()
+    invalidate_user_sessions_cache(user_id)
     log_audit(db, admin.id, f"Deleted user {user.email}")
     return {"status": "success"}
 
@@ -307,6 +313,7 @@ def force_logout_user(
     for s in sessions:
         s.is_active = False
     db.commit()
+    invalidate_user_sessions_cache(user_id)
     log_audit(db, admin.id, f"Force logged out user {user_id}")
     return {"status": "success", "message": f"Logged out user {user_id}"}
 

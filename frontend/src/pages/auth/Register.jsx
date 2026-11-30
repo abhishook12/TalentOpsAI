@@ -1,61 +1,61 @@
-import React, { useState } from 'react'
-import { useAuth } from '../../context/AuthContext'
-import { useNavigate, Link } from '@tanstack/react-router'
-import { GoogleLogin } from '@react-oauth/google'
-import AuthFrame from './AuthFrame'
+import React, { useState } from 'react';
+import { useAuth } from '../../context/AuthContext';
+import { useNavigate, Link } from '@tanstack/react-router';
+import { GoogleLogin } from '@react-oauth/google';
+import { AlertCircle, Check, Circle, Eye, EyeOff, Loader2 } from 'lucide-react';
+import AuthFrame from './AuthFrame';
+import { SylvaDialog } from '../../components/sylva';
 
 export default function Register() {
-  const [firstName, setFirstName] = useState('')
-  const [lastName, setLastName] = useState('')
-  const [email, setEmail] = useState('')
-  const [company, setCompany] = useState('')
-  const [country, setCountry] = useState('US')
-  const [password, setPassword] = useState('')
-  const [confirmPassword, setConfirmPassword] = useState('')
-  const [showPassword, setShowPassword] = useState(false)
-  const [agreeTerms, setAgreeTerms] = useState(false)
-  const [error, setError] = useState('')
-  const [isSubmitting, setIsSubmitting] = useState(false)
-  const [showTermsModal, setShowTermsModal] = useState(false)
-  const [showPrivacyModal, setShowPrivacyModal] = useState(false)
+  const [firstName, setFirstName] = useState('');
+  const [lastName, setLastName] = useState('');
+  const [email, setEmail] = useState('');
+  const [company, setCompany] = useState('');
+  const [country, setCountry] = useState('US');
+  const [password, setPassword] = useState('');
+  const [confirmPassword, setConfirmPassword] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
+  const [agreeTerms, setAgreeTerms] = useState(false);
+  const [error, setError] = useState('');
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [showTermsModal, setShowTermsModal] = useState(false);
+  const [showPrivacyModal, setShowPrivacyModal] = useState(false);
 
-  const { register, googleLogin } = useAuth()
-  const navigate = useNavigate()
+  const { register, googleLogin } = useAuth();
+  const navigate = useNavigate();
 
   const getPasswordStrength = () => {
-    let score = 0
-    if (password.length >= 8) score++
-    if (/[A-Z]/.test(password)) score++
-    if (/[0-9]/.test(password)) score++
-    if (/[^A-Za-z0-9]/.test(password)) score++
-    return score
-  }
+    let score = 0;
+    if (password.length >= 8) score++;
+    if (/[A-Z]/.test(password)) score++;
+    if (/[0-9]/.test(password)) score++;
+    if (/[^A-Za-z0-9]/.test(password)) score++;
+    return score;
+  };
 
-  const strength = getPasswordStrength()
-  const strengthColors = ['#e41937', '#e41937', '#d4d4d8', '#ffffff', '#ffffff']
-  const strengthLabels = ['Weak', 'Weak', 'Fair', 'Good', 'Strong']
+  const strength = getPasswordStrength();
+  const strengthLabels = ['Weak', 'Weak', 'Fair', 'Good', 'Strong'];
+  const strengthColors = ['var(--bad)', 'var(--bad)', 'var(--warning)', 'var(--sky)', 'var(--good)'];
 
   const handleSubmit = async (e) => {
-    e.preventDefault()
-    setError('')
-    setIsSubmitting(true)
+    e.preventDefault();
+    setError('');
+    setIsSubmitting(true);
 
     if (strength < 4) {
-      setError('Please meet all password requirements.')
-      setIsSubmitting(false)
-      return
+      setError('Please meet all password requirements.');
+      setIsSubmitting(false);
+      return;
     }
-
     if (password !== confirmPassword) {
-      setError('Passwords do not match.')
-      setIsSubmitting(false)
-      return
+      setError('Passwords do not match.');
+      setIsSubmitting(false);
+      return;
     }
-
     if (!agreeTerms) {
-      setError('You must agree to the Terms of Service and Privacy Policy.')
-      setIsSubmitting(false)
-      return
+      setError('You must agree to the Terms of Service and Privacy Policy.');
+      setIsSubmitting(false);
+      return;
     }
 
     try {
@@ -65,206 +65,228 @@ export default function Register() {
         email,
         company,
         password,
-      })
-      navigate({ to: '/login' })
+      });
+      navigate({ to: '/login' });
     } catch (err) {
-      setError(err?.response?.data?.detail || 'Failed to register account')
+      setError(err?.response?.data?.detail || 'Failed to register account');
     } finally {
-      setIsSubmitting(false)
+      setIsSubmitting(false);
     }
-  }
+  };
 
   const handleGoogleSuccess = async (credentialResponse) => {
-    setError('')
-    setIsSubmitting(true)
+    setError('');
+    setIsSubmitting(true);
     try {
-        await googleLogin(credentialResponse.credential)
-        navigate({ to: '/' })
+      await googleLogin(credentialResponse.credential);
+      navigate({ to: '/' });
     } catch (err) {
-        let errorDetail = err?.response?.data?.detail || 'Google Login failed'
-        setError(errorDetail)
+      setError(err?.response?.data?.detail || 'Google Login failed');
     } finally {
-        setIsSubmitting(false)
+      setIsSubmitting(false);
     }
-  }
+  };
 
-  const handleGoogleError = () => {
-    setError('Google Sign-In was unsuccessful. Try again later.')
-  }
+  const rules = [
+    { ok: password.length >= 8, label: 'At least 8 characters' },
+    { ok: /[A-Z]/.test(password), label: 'At least 1 uppercase letter' },
+    { ok: /[0-9]/.test(password), label: 'At least 1 number' },
+    { ok: /[^A-Za-z0-9]/.test(password), label: 'At least 1 special character' },
+  ];
 
   return (
-    <>
-    <AuthFrame
-      eyebrow="Create account"
-      title="Sign Up for TalentOps"
-      subtitle="Enter your details to get started"
-      footerText="Already have an account?"
-      footerLink="Sign in"
-      footerLinkTo="/login"
-    >
-      {error ? (
-        <div className="bg-red-500/10 border border-red-500/20 text-red-500 px-3 py-3 rounded-lg text-sm flex items-center gap-2 mb-4">
-          <i className="ti ti-alert-circle" />
-          {error}
+    <AuthFrame isAuthenticating={isSubmitting}>
+      <div style={{ marginBottom: 18 }}>
+        <div className="sylva-eyebrow" style={{ padding: '0 0 4px' }}>
+          Create account
         </div>
-      ) : null}
-
-      <div style={{ marginBottom: '1.5rem', display: 'flex', justifyContent: 'center' }}>
-          <GoogleLogin
-              onSuccess={handleGoogleSuccess}
-              onError={handleGoogleError}
-              useOneTap
-              theme="outline"
-              size="large"
-              shape="rectangular"
-              width="320"
-          />
+        <h1 style={{ fontFamily: 'var(--font-display)', fontSize: 24, fontWeight: 700, color: 'var(--text)', margin: '0 0 4px' }}>
+          Sign Up for TalentOps
+        </h1>
+        <p style={{ fontSize: 13.5, color: 'var(--muted)', margin: 0 }}>
+          Enter your details to request workspace access
+        </p>
       </div>
 
-      <div className="flex items-center text-center text-[#666] text-[13px] my-4 before:content-[''] before:flex-1 before:border-b before:border-[#333] after:content-[''] after:flex-1 after:border-b after:border-[#333]">
-          <span className="px-4">or register with email</span>
+      {error && (
+        <div
+          role="alert"
+          style={{
+            background: 'color-mix(in oklab, var(--coral) 16%, transparent)',
+            border: '1px solid color-mix(in oklab, var(--coral) 35%, transparent)',
+            color: 'var(--bad)',
+            padding: '10px 14px',
+            borderRadius: 14,
+            marginBottom: 14,
+            fontSize: 13,
+            display: 'flex',
+            alignItems: 'center',
+            gap: 8,
+          }}
+        >
+          <AlertCircle size={15} />
+          <span>{error}</span>
+        </div>
+      )}
+
+      <div style={{ marginBottom: 14, display: 'flex', justifyContent: 'center', width: '100%', maxWidth: '100%', overflow: 'hidden' }}>
+        <GoogleLogin
+          onSuccess={handleGoogleSuccess}
+          onError={() => setError('Google Sign-In was unsuccessful. Try again later.')}
+          useOneTap
+          theme="outline"
+          size="large"
+          shape="rectangular"
+          width="290"
+        />
       </div>
 
-      <form onSubmit={handleSubmit} className="w-full flex flex-col gap-4">
-        <div className="flex gap-4 w-full">
-          <div className="flex flex-col gap-1.5 flex-1">
-            <label className="text-[13px] text-[#a0a0a0]">First name</label>
-            <input className="w-full h-11 rounded-lg border border-[#333] bg-[var(--bg-surface)] text-white px-4 text-sm outline-none transition-all placeholder:text-[#555] focus:border-[var(--brand)] focus:shadow-[0_0_0_4px_var(--brand-bg)]" type="text" required value={firstName} onChange={(e) => setFirstName(e.target.value)} placeholder="First name" />
+      <div style={{ display: 'flex', alignItems: 'center', gap: 12, margin: '10px 0 14px', color: 'var(--faint)', fontSize: 12.5 }}>
+        <span style={{ flex: 1, height: 1, background: 'var(--line)' }} />
+        <span>or register with email</span>
+        <span style={{ flex: 1, height: 1, background: 'var(--line)' }} />
+      </div>
+
+      <form onSubmit={handleSubmit} style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+        <div className="auth-two-col">
+          <div className="sylva-field">
+            <label className="sylva-field__label">First name</label>
+            <input type="text" required value={firstName} onChange={(e) => setFirstName(e.target.value)} placeholder="First name" />
           </div>
-          <div className="flex flex-col gap-1.5 flex-1">
-            <label className="text-[13px] text-[#a0a0a0]">Last name</label>
-            <input className="w-full h-11 rounded-lg border border-[#333] bg-[var(--bg-surface)] text-white px-4 text-sm outline-none transition-all placeholder:text-[#555] focus:border-[var(--brand)] focus:shadow-[0_0_0_4px_var(--brand-bg)]" type="text" required value={lastName} onChange={(e) => setLastName(e.target.value)} placeholder="Last name" />
+          <div className="sylva-field">
+            <label className="sylva-field__label">Last name</label>
+            <input type="text" required value={lastName} onChange={(e) => setLastName(e.target.value)} placeholder="Last name" />
           </div>
         </div>
 
-        <div className="flex flex-col gap-1.5">
-          <label className="text-[13px] text-[#a0a0a0]">Work Email</label>
-          <input className="w-full h-11 rounded-lg border border-[#333] bg-[var(--bg-surface)] text-white px-4 text-sm outline-none transition-all placeholder:text-[#555] focus:border-[var(--brand)] focus:shadow-[0_0_0_4px_var(--brand-bg)]" type="email" required value={email} onChange={(e) => setEmail(e.target.value)} placeholder="name@company.com" />
+        <div className="sylva-field">
+          <label className="sylva-field__label">Work Email</label>
+          <input type="email" required value={email} onChange={(e) => setEmail(e.target.value)} placeholder="name@company.com" />
         </div>
 
-        <div className="flex flex-col gap-1.5">
-          <label className="text-[13px] text-[#a0a0a0]">Company (Optional)</label>
-          <input className="w-full h-11 rounded-lg border border-[#333] bg-[var(--bg-surface)] text-white px-4 text-sm outline-none transition-all placeholder:text-[#555] focus:border-[var(--brand)] focus:shadow-[0_0_0_4px_var(--brand-bg)]" type="text" value={company} onChange={(e) => setCompany(e.target.value)} placeholder="Acme Corp" />
+        <div className="auth-two-col">
+          <div className="sylva-field">
+            <label className="sylva-field__label">Company</label>
+            <input type="text" value={company} onChange={(e) => setCompany(e.target.value)} placeholder="Acme Corp" />
+          </div>
+          <div className="sylva-field">
+            <label className="sylva-field__label">Country</label>
+            <select value={country} onChange={(e) => setCountry(e.target.value)}>
+              <option value="US">United States</option>
+              <option value="CA">Canada</option>
+              <option value="UK">United Kingdom</option>
+              <option value="AU">Australia</option>
+              <option value="OTHER">Other</option>
+            </select>
+          </div>
         </div>
 
-        <div className="flex flex-col gap-1.5">
-          <label className="text-[13px] text-[#a0a0a0]">Country</label>
-          <select className="w-full h-11 rounded-lg border border-[#333] bg-[var(--bg-surface)] text-white px-4 text-sm outline-none appearance-none transition-all focus:border-[var(--brand)] focus:shadow-[0_0_0_4px_var(--brand-bg)]" value={country} onChange={(e) => setCountry(e.target.value)}>
-            <option value="US">United States</option>
-            <option value="CA">Canada</option>
-            <option value="UK">United Kingdom</option>
-            <option value="AU">Australia</option>
-            <option value="OTHER">Other</option>
-          </select>
-        </div>
-
-        <div className="flex flex-col gap-1.5">
-          <label className="text-[13px] text-[#a0a0a0]">Password</label>
-          <div className="relative flex items-center">
-            <input className="w-full h-11 rounded-lg border border-[#333] bg-[var(--bg-surface)] text-white px-4 text-sm outline-none transition-all placeholder:text-[#555] focus:border-[var(--brand)] focus:shadow-[0_0_0_4px_var(--brand-bg)]" type={showPassword ? 'text' : 'password'} required value={password} onChange={(e) => setPassword(e.target.value)} placeholder="Create a strong password" />
-            <button type="button" onClick={() => setShowPassword(!showPassword)} className="absolute right-3.5 bg-transparent border-none text-[#666] cursor-pointer p-1 flex items-center justify-center text-base transition-colors hover:text-white" aria-label="Toggle password visibility">
-              <i className={`ti ${showPassword ? 'ti-eye-off' : 'ti-eye'}`} />
+        <div className="sylva-field">
+          <label className="sylva-field__label">Password</label>
+          <div style={{ position: 'relative', display: 'flex', alignItems: 'center' }}>
+            <input
+              type={showPassword ? 'text' : 'password'}
+              required
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+              placeholder="Create a strong password"
+              style={{ width: '100%', paddingRight: 42 }}
+            />
+            <button
+              type="button"
+              onClick={() => setShowPassword(!showPassword)}
+              aria-label="Toggle password visibility"
+              style={{ position: 'absolute', right: 12, background: 'transparent', color: 'var(--faint)', cursor: 'pointer', display: 'grid', placeItems: 'center' }}
+            >
+              {showPassword ? <EyeOff size={16} /> : <Eye size={16} />}
             </button>
           </div>
 
-          {password.length > 0 ? (
-            <div className="mt-2 text-[13px]">
+          {password.length > 0 && (
+            <div style={{ fontSize: 12.5, color: 'var(--muted)', marginTop: 2 }}>
               Strength: <strong style={{ color: strengthColors[strength] }}>{strengthLabels[strength]}</strong>
             </div>
-          ) : null}
+          )}
 
-          <div className="grid gap-1 mt-1 text-[13px]">
-            <div style={{ color: password.length >= 8 ? '#ffffff' : 'rgba(255,255,255,0.46)' }}>
-              <i className={`ti ${password.length >= 8 ? 'ti-check' : 'ti-circle'}`} style={{ marginRight: 6 }} />
-              At least 8 characters
-            </div>
-            <div style={{ color: /[A-Z]/.test(password) ? '#ffffff' : 'rgba(255,255,255,0.46)' }}>
-              <i className={`ti ${/[A-Z]/.test(password) ? 'ti-check' : 'ti-circle'}`} style={{ marginRight: 6 }} />
-              At least 1 uppercase letter
-            </div>
-            <div style={{ color: /[0-9]/.test(password) ? '#ffffff' : 'rgba(255,255,255,0.46)' }}>
-              <i className={`ti ${/[0-9]/.test(password) ? 'ti-check' : 'ti-circle'}`} style={{ marginRight: 6 }} />
-              At least 1 number
-            </div>
-            <div style={{ color: /[^A-Za-z0-9]/.test(password) ? '#ffffff' : 'rgba(255,255,255,0.46)' }}>
-              <i className={`ti ${/[^A-Za-z0-9]/.test(password) ? 'ti-check' : 'ti-circle'}`} style={{ marginRight: 6 }} />
-              At least 1 special character
-            </div>
+          <div style={{ display: 'grid', gap: 4, marginTop: 4, fontSize: 12 }}>
+            {rules.map((r) => (
+              <div key={r.label} style={{ display: 'flex', alignItems: 'center', gap: 6, color: r.ok ? 'var(--good)' : 'var(--faint)' }}>
+                {r.ok ? <Check size={13} /> : <Circle size={11} />}
+                <span>{r.label}</span>
+              </div>
+            ))}
           </div>
         </div>
 
-        <div className="flex flex-col gap-1.5">
-          <label className="text-[13px] text-[#a0a0a0]">Confirm Password</label>
-          <input className="w-full h-11 rounded-lg border border-[#333] bg-[var(--bg-surface)] text-white px-4 text-sm outline-none transition-all placeholder:text-[#555] focus:border-[var(--brand)] focus:shadow-[0_0_0_4px_var(--brand-bg)]" type={showPassword ? 'text' : 'password'} required value={confirmPassword} onChange={(e) => setConfirmPassword(e.target.value)} placeholder="Confirm your password" />
+        <div className="sylva-field">
+          <label className="sylva-field__label">Confirm Password</label>
+          <input
+            type={showPassword ? 'text' : 'password'}
+            required
+            value={confirmPassword}
+            onChange={(e) => setConfirmPassword(e.target.value)}
+            placeholder="Confirm your password"
+          />
         </div>
 
-        <div className="flex flex-col gap-1.5">
-          <label className="flex items-start gap-2 text-[13px] text-[#a1a1aa] cursor-pointer">
-            <input
-              className="w-4 h-4 cursor-pointer rounded flex-shrink-0 mt-[2px]"
-              type="checkbox"
-              checked={agreeTerms}
-              onChange={(e) => setAgreeTerms(e.target.checked)}
-            />
-            <span>
-              I agree to the{' '}
-              <button type="button" onClick={(e) => { e.preventDefault(); setShowTermsModal(true) }} className="text-[var(--brand)] underline underline-offset-2 font-medium cursor-pointer bg-transparent border-none p-0 hover:text-[var(--brand-strong)]">
-                Terms of Service
-              </button>{' '}
-              and{' '}
-              <button type="button" onClick={(e) => { e.preventDefault(); setShowPrivacyModal(true) }} className="text-[var(--brand)] underline underline-offset-2 font-medium cursor-pointer bg-transparent border-none p-0 hover:text-[var(--brand-strong)]">
-                Privacy Policy
-              </button>
-            </span>
-          </label>
-        </div>
+        <label style={{ display: 'flex', alignItems: 'flex-start', gap: 8, fontSize: 12.5, color: 'var(--muted)', cursor: 'pointer', marginTop: 2 }}>
+          <input
+            type="checkbox"
+            checked={agreeTerms}
+            onChange={(e) => setAgreeTerms(e.target.checked)}
+            style={{ width: 16, height: 16, minHeight: 16, marginTop: 2, accentColor: 'var(--accent)' }}
+          />
+          <span>
+            I agree to the{' '}
+            <button type="button" onClick={() => setShowTermsModal(true)} style={{ color: 'var(--brand)', textDecoration: 'underline', background: 'transparent', cursor: 'pointer' }}>
+              Terms of Service
+            </button>{' '}
+            and{' '}
+            <button type="button" onClick={() => setShowPrivacyModal(true)} style={{ color: 'var(--brand)', textDecoration: 'underline', background: 'transparent', cursor: 'pointer' }}>
+              Privacy Policy
+            </button>
+          </span>
+        </label>
 
-        <button type="submit" disabled={isSubmitting || !agreeTerms || strength < 4 || password !== confirmPassword} className="w-full h-11 border-none rounded-lg bg-[var(--brand)] text-[var(--text-inverse)] text-sm font-semibold cursor-pointer transition-all flex items-center justify-center gap-2 mt-4 hover:not-disabled:bg-[var(--brand-strong)] disabled:opacity-50 disabled:cursor-not-allowed">
+        <button
+          type="submit"
+          disabled={isSubmitting || !agreeTerms || strength < 4 || password !== confirmPassword}
+          className="sylva-btn sylva-btn--primary"
+          style={{ width: '100%', height: 44, marginTop: 4 }}
+        >
           {isSubmitting ? (
             <>
-              <i className="ti ti-loader animate-spin" /> Creating account...
+              <Loader2 size={16} className="animate-spin" />
+              <span>Creating account...</span>
             </>
           ) : (
-            'Create Account'
+            <span>Create Account</span>
           )}
         </button>
       </form>
 
-      <div className="text-center mt-6 text-[13px] text-[#a0a0a0]">
-        Need a quick login instead? <Link to="/login" className="text-[var(--brand)] no-underline font-medium hover:underline">Sign in</Link>
+      <div style={{ textAlign: 'center', marginTop: 18, fontSize: 13, color: 'var(--muted)' }}>
+        Already have an account?{' '}
+        <Link to="/login" style={{ color: 'var(--brand)', fontWeight: 650 }}>
+          Sign in
+        </Link>
       </div>
 
-      {(showTermsModal || showPrivacyModal) ? (
-        <div
-          role="dialog"
-          aria-modal="true"
-          aria-labelledby="register-legal-modal-title"
-          onClick={(e) => { if (e.target === e.currentTarget) { setShowTermsModal(false); setShowPrivacyModal(false) } }}
-          onKeyDown={(e) => { if (e.key === 'Escape') { setShowTermsModal(false); setShowPrivacyModal(false) } }}
-          style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.65)', display: 'grid', placeItems: 'center', zIndex: 1000, backdropFilter: 'blur(2px)', padding: 20 }}
-        >
-          <div style={{ width: 'min(440px, 100%)', background: '#18181b', padding: 24, borderRadius: 8, border: '1px solid #343b35' }}>
-            <h2 id="register-legal-modal-title" style={{ margin: '0 0 12px', fontSize: 18, color: 'var(--text-primary)' }}>
-              {showTermsModal ? 'Terms of Service' : 'Privacy Policy'}
-            </h2>
-            <p style={{ color: '#b0b7ae', fontSize: 14, lineHeight: 1.6, marginBottom: 20 }}>
-              {showTermsModal
-                ? 'TalentOps is provided for authorized enterprise recruiting intelligence and talent pipeline management. Users agree to protect candidate data, comply with applicable outreach regulations, and keep credentials confidential.'
-                : 'TalentOps processes recruiter and workspace account data solely to power platform authentication, enrichment workflows, and audit logging. Session tokens are encrypted in transit and never shared with unauthorized third parties.'}
-            </p>
-            <button
-              type="button"
-              autoFocus
-              onClick={() => { setShowTermsModal(false); setShowPrivacyModal(false) }}
-              style={{ width: '100%', minHeight: 44, padding: 10, background: '#e4e4e7', color: '#101211', border: 'none', borderRadius: 8, cursor: 'pointer', fontWeight: 600 }}
-            >
-              Close
-            </button>
-          </div>
-        </div>
-      ) : null}
+      <SylvaDialog
+        isOpen={showTermsModal || showPrivacyModal}
+        onClose={() => {
+          setShowTermsModal(false);
+          setShowPrivacyModal(false);
+        }}
+        title={showTermsModal ? 'Terms of Service' : 'Privacy Policy'}
+        maxWidth={420}
+      >
+        <p style={{ margin: 0, color: 'var(--muted)', fontSize: 14, lineHeight: 1.6 }}>
+          {showTermsModal
+            ? 'TalentOps Enterprise Workspace Terms of Service apply to authorized organizational users.'
+            : 'TalentOps processes recruiter intelligence in accordance with organizational data governance policies.'}
+        </p>
+      </SylvaDialog>
     </AuthFrame>
-    </>
-  )
+  );
 }
-

@@ -281,6 +281,7 @@ class RecruiterStore:
         self._lock = threading.Lock()
         self._loaded = False
         self._record_count = 0
+        self._company_count = 0
         self._last_load_time = None
         self._last_error = None
         self._email_cache: Dict[str, bool] = {}
@@ -336,6 +337,16 @@ class RecruiterStore:
         finally:
             self._lock.release()
 
+    def release_connection(self):
+        """Release open DuckDB file handles before file replacement."""
+        with self._lock:
+            if self._conn is not None:
+                try:
+                    self._conn.close()
+                except Exception:
+                    pass
+                self._conn = None
+
     def _get_conn(self):
         """Ensure store is loaded and return active DuckDB connection."""
         self._ensure_loaded()
@@ -366,8 +377,8 @@ class RecruiterStore:
         temp_conn = duckdb.connect(":memory:")
         
         is_render = bool(os.getenv("RENDER") or os.getenv("RENDER_SERVICE_ID") or os.getenv("IS_PRODUCTION", "false").lower() == "true")
-        max_mem = os.getenv("DUCKDB_MAX_MEMORY", "128MB" if is_render else "512MB")
-        num_threads = int(os.getenv("DUCKDB_THREADS", "1" if is_render else "4"))
+        max_mem = os.getenv("DUCKDB_MAX_MEMORY", "128MB" if is_render else "2GB")
+        num_threads = int(os.getenv("DUCKDB_THREADS", "1" if is_render else "2"))
 
         try:
             temp_conn.execute(f"SET memory_limit='{max_mem}';")
@@ -477,6 +488,7 @@ class RecruiterStore:
             self._record_count = loaded_count
             self._company_domains = loaded_company_domains
             self._company_states_index = loaded_company_states_index
+            self._company_count = len(loaded_company_states_index)
             self._last_error = None
             self._loaded = True
             self._last_load_time = time.time()
@@ -517,6 +529,7 @@ class RecruiterStore:
                 self._conn = fallback_conn
                 self._company_domains = {}
                 self._record_count = 0
+                self._company_count = 0
                 self._loaded = True
                 self._last_load_time = time.time()
 
@@ -1050,38 +1063,125 @@ class RecruiterStore:
         specialization: Optional[str] = None,
         seniority_level: Optional[str] = None,
         limit: int = 50,
+        extra_company_ids: Optional[List[str]] = None,
+        extra_company_names: Optional[List[str]] = None,
+        extra_domains: Optional[List[str]] = None,
     ) -> List[Dict[str, Any]]:
         """
-        Smart search across recruiter name, email, company, specialization.
-        Returns ranked results.
+        Smart search across recruiter name, email, email domains, company IDs/names/aliases, and fuzzy similarity.
+        Returns deduplicated, ranked results.
         """
         self._ensure_loaded()
-        q_lower = q.lower()
+        q_clean = (q or "").strip()
+        q_lower = q_clean.lower()
         q_like = f"%{q_lower}%"
 
-        where_parts = ["""(
-            LOWER(COALESCE(recruiter_name, '')) LIKE ?
-            OR LOWER(COALESCE(title, '')) LIKE ?
-            OR LOWER(COALESCE(company_id, '')) LIKE ?
-            OR LOWER(COALESCE(canonical_company_id, '')) LIKE ?
-            OR LOWER(COALESCE(email, '')) LIKE ?
-            OR LOWER(COALESCE(phone, '')) LIKE ?
-            OR LOWER(COALESCE(specialization, '')) LIKE ?
-            OR LOWER(COALESCE(taxonomy_category, '')) LIKE ?
-        )"""]
-        params = [q_like] * 8
+        from ..utils.company_identity import LEGAL_SUFFIXES, company_key, company_stem
+
+        is_at_domain = q_lower.startswith("@")
+        is_domain_like = ("." in q_lower.lstrip("@") and "@" not in q_lower.lstrip("@") and " " not in q_lower)
+        domain_target = q_lower.lstrip("@")
+
+        suffix = r"(?:[[:space:][:punct:]]+(" + "|".join(sorted(LEGAL_SUFFIXES)) + r"))+[[:space:][:punct:]]*$"
+        compact = company_key(q_clean)
+        stem = company_stem(q_clean)
+
+        match_ors: List[str] = []
+        params: List[Any] = []
+
+        if is_at_domain or is_domain_like:
+            dom_like = f"%@{domain_target}%"
+            match_ors.append("""(
+                LOWER(COALESCE(email, '')) LIKE ?
+                OR LOWER(COALESCE(email2, '')) LIKE ?
+                OR LOWER(COALESCE(email3, '')) LIKE ?
+                OR LOWER(COALESCE(email4, '')) LIKE ?
+                OR LOWER(COALESCE(alternate_emails, '')) LIKE ?
+                OR LOWER(COALESCE(company_id, '')) LIKE ?
+            )""")
+            params.extend([dom_like, dom_like, dom_like, dom_like, f"%{domain_target}%", f"%{domain_target}%"])
+        else:
+            match_ors.append("""(
+                LOWER(COALESCE(recruiter_name, '')) LIKE ?
+                OR LOWER(COALESCE(title, '')) LIKE ?
+                OR LOWER(COALESCE(company_id, '')) LIKE ?
+                OR LOWER(COALESCE(canonical_company_id, '')) LIKE ?
+                OR LOWER(COALESCE(email, '')) LIKE ?
+                OR LOWER(COALESCE(email2, '')) LIKE ?
+                OR LOWER(COALESCE(alternate_emails, '')) LIKE ?
+                OR LOWER(COALESCE(phone, '')) LIKE ?
+                OR LOWER(COALESCE(specialization, '')) LIKE ?
+                OR LOWER(COALESCE(taxonomy_category, '')) LIKE ?
+            )""")
+            params.extend([q_like] * 10)
+
+            if compact and len(compact) >= 3:
+                for column in ("company_id", "canonical_company_id"):
+                    match_ors.append(
+                        f"regexp_replace(regexp_replace(lower(strip_accents(CAST({column} AS VARCHAR))), ?, ''), '[^[:alnum:]]', '', 'g') LIKE ?"
+                    )
+                    params.extend([suffix, f"%{compact}%"])
+
+            # Fuzzy Jaro-Winkler similarity inside DuckDB for typo resilience on company strings & names
+            if compact and len(compact) >= 4:
+                match_ors.append(
+                    "jaro_winkler_similarity(regexp_replace(regexp_replace(lower(strip_accents(CAST(COALESCE(company_id, '') AS VARCHAR))), ?, ''), '[^[:alnum:]]', '', 'g'), ?) >= 0.84"
+                )
+                params.extend([suffix, compact])
+            if stem and len(stem) >= 4:
+                match_ors.append(
+                    "jaro_winkler_similarity(lower(strip_accents(COALESCE(recruiter_name, ''))), ?) >= 0.84"
+                )
+                params.append(stem)
+
+        # Bridge canonical company IDs, alias strings, and corporate domains discovered from PostgreSQL
+        if extra_company_ids:
+            id_strs = [str(cid).strip() for cid in extra_company_ids if str(cid).strip()]
+            if id_strs:
+                ph = ", ".join("?" for _ in id_strs)
+                match_ors.append(f"CAST(company_id AS VARCHAR) IN ({ph})")
+                params.extend(id_strs)
+                match_ors.append(f"CAST(canonical_company_id AS VARCHAR) IN ({ph})")
+                params.extend(id_strs)
+
+        if extra_company_names:
+            norm_names = sorted({company_key(n) for n in extra_company_names if company_key(n)})
+            if norm_names:
+                ph = ", ".join("?" for _ in norm_names)
+                match_ors.append(
+                    f"regexp_replace(regexp_replace(lower(strip_accents(CAST(COALESCE(company_id, '') AS VARCHAR))), ?, ''), '[^[:alnum:]]', '', 'g') IN ({ph})"
+                )
+                params.append(suffix)
+                params.extend(norm_names)
+
+        if extra_domains:
+            doms = sorted({str(d).strip().lower() for d in extra_domains if str(d).strip()})
+            if doms:
+                ph = ", ".join("?" for _ in doms)
+                match_ors.append(f"LOWER(SPLIT_PART(COALESCE(email, ''), '@', 2)) IN ({ph})")
+                params.extend(doms)
+
+        where_parts: List[str] = [f"({' OR '.join(match_ors)})"]
+
+        # Exclude merged/inactive Parquet rows cleanly
+        where_parts.append("merged_into_id IS NULL")
+        where_parts.append("COALESCE(is_active, true) = true")
 
         if company:
-            where_parts.append("(LOWER(COALESCE(company_id,'')) LIKE ? OR LOWER(COALESCE(canonical_company_id,'')) LIKE ?)")
-            params.extend([f"%{company.lower()}%", f"%{company.lower()}%"])
+            c_key = company_key(company)
+            where_parts.append(
+                "(LOWER(COALESCE(company_id,'')) LIKE ? OR LOWER(COALESCE(canonical_company_id,'')) LIKE ? "
+                "OR regexp_replace(regexp_replace(lower(strip_accents(CAST(COALESCE(company_id,'') AS VARCHAR))), ?, ''), '[^[:alnum:]]', '', 'g') LIKE ?)"
+            )
+            params.extend([f"%{company.lower()}%", f"%{company.lower()}%", suffix, f"%{c_key or company.lower()}%"])
 
         if location:
             where_parts.append("UPPER(COALESCE(state, '')) = ?")
             params.append(location.upper()[:2])
 
         if specialization:
-            where_parts.append("(LOWER(COALESCE(specialization, '')) LIKE ? OR LOWER(COALESCE(taxonomy_category, '')) LIKE ?)")
-            params.extend([f"%{specialization.lower()}%", f"%{specialization.lower()}%"])
+            where_parts.append("(LOWER(COALESCE(specialization, '')) LIKE ? OR LOWER(COALESCE(title, '')) LIKE ? OR LOWER(COALESCE(taxonomy_category, '')) LIKE ?)")
+            params.extend([f"%{specialization.lower()}%"] * 3)
 
         if seniority_level:
             from ..utils.title_normalizer import normalize_seniority_query_param, SENIORITY_LEGACY_MAP
@@ -1092,22 +1192,18 @@ class RecruiterStore:
 
         where_sql = " AND ".join(where_parts)
 
-        # Score-based ranking
         sql = f"""
             SELECT *,
-                (CASE WHEN LOWER(COALESCE(recruiter_name,'')) = ? THEN 200
-                      WHEN LOWER(COALESCE(recruiter_name,'')) LIKE ? || '%' THEN 130
-                      WHEN LOWER(COALESCE(recruiter_name,'')) LIKE ? THEN 100
+                (CASE WHEN LOWER(COALESCE(email,'')) = ? THEN 300
+                      WHEN LOWER(SPLIT_PART(COALESCE(email,''), '@', 2)) = ? THEN 260
+                      WHEN LOWER(COALESCE(recruiter_name,'')) = ? THEN 240
+                      WHEN LOWER(COALESCE(recruiter_name,'')) LIKE ? || '%' THEN 150
+                      WHEN LOWER(COALESCE(recruiter_name,'')) LIKE ? THEN 110
                       ELSE 0 END
-                 + CASE WHEN LOWER(COALESCE(email,'')) = ? THEN 200
-                        WHEN LOWER(COALESCE(email,'')) LIKE ? THEN 80
-                        ELSE 0 END
-                 + CASE WHEN LOWER(COALESCE(title,'')) LIKE ? THEN 80
-                        ELSE 0 END
-                 + CASE WHEN LOWER(COALESCE(company_id,'')) LIKE ? OR LOWER(COALESCE(canonical_company_id,'')) LIKE ? THEN 70
-                        ELSE 0 END
-                 + CASE WHEN LOWER(COALESCE(specialization,'')) LIKE ? THEN 40
-                        ELSE 0 END
+                 + CASE WHEN LOWER(COALESCE(email,'')) LIKE ? THEN 90 ELSE 0 END
+                 + CASE WHEN LOWER(COALESCE(title,'')) LIKE ? THEN 80 ELSE 0 END
+                 + CASE WHEN LOWER(COALESCE(company_id,'')) LIKE ? OR LOWER(COALESCE(canonical_company_id,'')) LIKE ? THEN 95 ELSE 0 END
+                 + CASE WHEN ? != '' AND jaro_winkler_similarity(lower(strip_accents(COALESCE(recruiter_name,''))), ?) >= 0.84 THEN 60 ELSE 0 END
                  + COALESCE(completeness_score, 0) / 4
                 ) AS relevance_score
             FROM recruiters
@@ -1115,8 +1211,12 @@ class RecruiterStore:
             ORDER BY relevance_score DESC, completeness_score DESC NULLS LAST
             LIMIT ?
         """
-        score_params = [q_lower, q_lower, q_like, q_lower, q_like, q_like, q_like, q_like, q_like]
-        all_params = score_params + params + [limit]
+        score_params = [
+            q_lower, domain_target, q_lower, q_lower, q_like,
+            q_like, q_like, q_like, q_like,
+            stem or "", stem or "",
+        ]
+        all_params = score_params + params + [max(limit * 3, 150)]
 
         try:
             cur = self._conn.cursor()
@@ -1126,7 +1226,21 @@ class RecruiterStore:
             self.reload()
             cur = self._conn.cursor()
             df = cur.execute(sql, all_params).fetchdf()
-        return self._df_to_dict(df)
+
+        rows = self._df_to_dict(df)
+        # Strict deduplication by recruiter_id before returning to route merger
+        seen_ids = set()
+        deduped = []
+        for r in rows:
+            rid = r.get("recruiter_id")
+            if rid is not None and rid in seen_ids:
+                continue
+            if rid is not None:
+                seen_ids.add(rid)
+            deduped.append(r)
+            if len(deduped) >= limit:
+                break
+        return deduped
 
     def count_by_company(self, company_id: int) -> int:
         """Count recruiters for a given company."""
@@ -1331,19 +1445,27 @@ class RecruiterStore:
                     has_phone=has_phone
                 )
             
+            def _safe_csv_val(val):
+                if val is None:
+                    return ""
+                s = str(val)
+                if s and s[0] in ("=", "+", "-", "@", "\t", "\r"):
+                    return "'" + s
+                return s
+
             for r in results:
                 writer.writerow([
-                    r.get("recruiter_id", ""),
-                    r.get("recruiter_name", ""),
-                    r.get("title", ""),
-                    r.get("company_id", ""),
-                    r.get("email", ""),
-                    r.get("phone", ""),
-                    r.get("location", ""),
-                    r.get("state", ""),
-                    r.get("specialization", ""),
-                    r.get("linkedin", ""),
-                    r.get("quality_score", "")
+                    _safe_csv_val(r.get("recruiter_id", "")),
+                    _safe_csv_val(r.get("recruiter_name", "")),
+                    _safe_csv_val(r.get("title", "")),
+                    _safe_csv_val(r.get("company_id", "")),
+                    _safe_csv_val(r.get("email", "")),
+                    _safe_csv_val(r.get("phone", "")),
+                    _safe_csv_val(r.get("location", "")),
+                    _safe_csv_val(r.get("state", "")),
+                    _safe_csv_val(r.get("specialization", "")),
+                    _safe_csv_val(r.get("linkedin", "")),
+                    _safe_csv_val(r.get("quality_score", ""))
                 ])
         except Exception as e:
             logger.error(f"Error during CSV export: {e}")

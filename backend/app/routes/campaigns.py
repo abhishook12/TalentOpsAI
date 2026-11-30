@@ -1,8 +1,11 @@
 import json
 import re
 import time
+import logging
 from datetime import datetime, timedelta, timezone
 from typing import Any, Optional
+
+logger = logging.getLogger("talentops.campaigns")
 
 import asyncio
 import os
@@ -15,6 +18,7 @@ from sqlalchemy import func
 from sqlalchemy.orm import Session, joinedload
 
 from ..database import get_db
+from ..core.limiter import limiter
 from ..services.auth_service import get_current_user_from_request
 from ..models.auth_models import User
 from ..models.campaigns import (
@@ -28,6 +32,7 @@ from ..models.campaigns import (
     ensure_campaign_tables,
 )
 from ..models.models import Recruiter
+from ..utils.title_normalizer import classify_taxonomy_category
 
 from ..database import get_db, SessionLocal
 
@@ -60,7 +65,7 @@ class LaunchCampaignRequest(BaseModel):
     recipients: list[RecipientItem]
     ab_test: Optional[ABTestConfig] = None
     smart_timezone: bool = False
-    exclude_risky: bool = False
+    exclude_risky: bool = True
 
 
 from ..services.corporate_intel_enricher import (
@@ -113,9 +118,26 @@ async def _launch_campaign_background(
             db.add(t)
             db.flush()
             if not first_step:
-                first_step = SequenceStep(campaign_id=campaign_id, step_order=1, template_id=t.template_id)
-                db.add(first_step)
-                db.flush()
+                first_step = db.query(SequenceStep).filter(
+                    SequenceStep.campaign_id == campaign_id,
+                    SequenceStep.step_order == 1
+                ).first()
+                if not first_step:
+                    try:
+                        first_step = SequenceStep(campaign_id=campaign_id, step_order=1, template_id=t.template_id)
+                        db.add(first_step)
+                        db.flush()
+                    except Exception:
+                        db.rollback()
+                        first_step = db.query(SequenceStep).filter(
+                            SequenceStep.campaign_id == campaign_id,
+                            SequenceStep.step_order == 1
+                        ).first()
+                        if first_step:
+                            first_step.template_id = t.template_id
+                            db.flush()
+                else:
+                    first_step.template_id = t.template_id
             else:
                 first_step.template_id = t.template_id
         else:
@@ -143,46 +165,88 @@ async def _launch_campaign_background(
         if email_map:
             from ..services.corporate_intel_enricher import (
                 extract_clean_person_name,
-                resolve_or_create_company,
                 scrape_and_enrich_company_site,
                 PUBLIC_EMAIL_DOMAINS
             )
-            
-            emails_list = list(email_map.keys())
-            existing_recs = db.query(Recruiter).filter(func.lower(Recruiter.email).in_(emails_list)).all()
+            from ..services.company_canonical_service import resolve_or_create_company as resolve_canonical_company
+            from ..services.email_validation_service import validate_recruiter_email
+            from ..services.person_dedup_service import compute_completeness_score
+            from ..utils.company_identity import is_suspicious_domain_syntax
+
+            emails_list = [e for e in email_map.keys() if not is_suspicious_domain_syntax(e.split('@')[-1])]
+            email_map = {e: email_map[e] for e in emails_list}
+            if not emails_list:
+                existing_recs = []
+            else:
+                existing_recs = db.query(Recruiter).filter(func.lower(Recruiter.email).in_(emails_list)).all()
             rec_by_email = {r.email.lower(): r for r in existing_recs}
             for r in existing_recs:
                 if r.user_id is None:
                     r.user_id = user_id
-                    
+
             new_recs = []
             companies_to_enrich = set()
+            blocked_existing_emails = set()
 
             for email, rec_item in email_map.items():
                 domain = email.split('@')[-1] if '@' in email else ""
                 comp = None
-                if domain and domain not in PUBLIC_EMAIL_DOMAINS:
-                    comp = resolve_or_create_company(db, domain, explicit_name=rec_item.company, user_id=user_id)
+                if (domain and domain not in PUBLIC_EMAIL_DOMAINS) or (rec_item.company and str(rec_item.company).strip()):
+                    comp, _ = resolve_canonical_company(
+                        db,
+                        raw_company_name=rec_item.company,
+                        email=email,
+                        user_id=user_id,
+                    )
                     if comp:
                         companies_to_enrich.add(comp.company_id)
 
                 whole_name = extract_clean_person_name(email, rec_item.name)
 
                 if email not in rec_by_email:
-                    new_recs.append(Recruiter(
+                    resolved_name = whole_name or "Recruiter"
+                    val_report = validate_recruiter_email(
+                        email,
+                        person_name=resolved_name,
+                        company_name=comp.canonical_name if comp else rec_item.company,
+                        company_domain=comp.primary_domain if comp else None,
+                        check_mx=False,
+                    )
+                    if val_report.email_status in ("invalid", "suspicious", "domain_mismatch"):
+                        blocked_existing_emails.add(email)
+                        continue
+                    new_rec = Recruiter(
                         user_id=user_id,
                         email=email,
-                        recruiter_name=whole_name or "Recruiter",
-                        normalized_recruiter_name=whole_name.lower() if whole_name else None,
+                        email_domain=domain or None,
+                        email_status=val_report.email_status,
+                        email_confidence=val_report.email_confidence,
+                        is_deliverable=val_report.is_deliverable,
+                        suggested_email=val_report.suggested_email,
+                        email_validation_reason=val_report.reason,
+                        recruiter_name=resolved_name,
+                        normalized_recruiter_name=resolved_name.lower(),
                         company_id=comp.company_id if comp else None,
+                        company_name_raw=(rec_item.company or (comp.canonical_name if comp else None)),
                         title=rec_item.role,
+                        title_source="campaign_import" if rec_item.role else None,
+                        taxonomy_category=classify_taxonomy_category(rec_item.role),
                         data_source="campaign_import",
                         trust_score=95
-                    ))
+                    )
+                    new_rec.completeness_score = compute_completeness_score(new_rec)
+                    new_recs.append(new_rec)
                 else:
                     existing_r = rec_by_email[email]
+                    if getattr(existing_r, "email_status", None) in ("invalid", "suspicious", "domain_mismatch"):
+                        blocked_existing_emails.add(email)
+                        continue
                     if comp and not existing_r.company_id:
                         existing_r.company_id = comp.company_id
+                    if rec_item.company and not getattr(existing_r, "company_name_raw", None):
+                        existing_r.company_name_raw = rec_item.company
+                    if domain and not getattr(existing_r, "email_domain", None):
+                        existing_r.email_domain = domain
                     curr_name = str(existing_r.recruiter_name or "").strip()
                     if whole_name:
                         if not curr_name or curr_name == email.split('@')[0] or curr_name.lower() == email or curr_name == "Recruiter":
@@ -191,7 +255,7 @@ async def _launch_campaign_background(
                     elif not curr_name:
                         existing_r.recruiter_name = "Recruiter"
                         existing_r.normalized_recruiter_name = None
-            
+
             if new_recs:
                 db.add_all(new_recs)
                 db.flush()
@@ -205,15 +269,19 @@ async def _launch_campaign_background(
                 except Exception as scrape_err:
                     logger.debug("Background site scraping skipped for %s: %s", cid, scrape_err)
 
-            all_rec_ids = [r.recruiter_id for r in rec_by_email.values()]
+            enroll_candidates = [
+                r for e, r in rec_by_email.items()
+                if e not in blocked_existing_emails and getattr(r, "merged_into_id", None) is None
+            ]
+            all_rec_ids = [r.recruiter_id for r in enroll_candidates]
             existing_enrollments = db.query(CampaignRecruiter.recruiter_id).filter(
                 CampaignRecruiter.campaign_id == campaign_id,
                 CampaignRecruiter.recruiter_id.in_(all_rec_ids)
-            ).all()
+            ).all() if all_rec_ids else []
             existing_cr_ids = {row[0] for row in existing_enrollments}
-            
+
             new_crs = []
-            for r in rec_by_email.values():
+            for r in enroll_candidates:
                 if r.recruiter_id not in existing_cr_ids:
                     existing_cr_ids.add(r.recruiter_id)
                     new_crs.append(CampaignRecruiter(
@@ -248,16 +316,17 @@ async def _launch_campaign_background(
             }
         campaign.metadata_json = json.dumps(meta)
 
-        # 4. Filter risky if exclude_risky requested
-        if request.exclude_risky:
-            cr_records = db.query(CampaignRecruiter).options(joinedload(CampaignRecruiter.recruiter)).filter(
-                CampaignRecruiter.campaign_id == campaign_id,
-                CampaignRecruiter.status.in_([CampaignRecruiterStatus.pending.value, CampaignRecruiterStatus.queued.value])
-            ).all()
+        # 4. Always exclude blocked (invalid/suspicious/domain_mismatch) emails, and exclude unverified if exclude_risky
+        cr_records = db.query(CampaignRecruiter).options(joinedload(CampaignRecruiter.recruiter)).filter(
+            CampaignRecruiter.campaign_id == campaign_id,
+            CampaignRecruiter.status.in_([CampaignRecruiterStatus.pending.value, CampaignRecruiterStatus.queued.value])
+        ).all()
+        if cr_records:
             emails = [cr.recruiter.email for cr in cr_records if cr.recruiter and cr.recruiter.email]
             names = [cr.recruiter.recruiter_name or '' for cr in cr_records if cr.recruiter]
             pf = run_preflight_check(campaign_id, emails, names)
-            excluded_emails = {r.email.lower() for r in pf.recipients if r.action in ('review', 'block')}
+            exclude_actions = ('review', 'block') if request.exclude_risky else ('block',)
+            excluded_emails = {r.email.lower() for r in pf.recipients if r.action in exclude_actions}
             for cr in cr_records:
                 if cr.recruiter and cr.recruiter.email and cr.recruiter.email.lower() in excluded_emails:
                     cr.status = CampaignRecruiterStatus.cancelled.value
@@ -273,8 +342,10 @@ async def _launch_campaign_background(
 
 
 @router.post("/launch")
+@limiter.limit("20/minute")
 async def api_launch_campaign(
-    request: LaunchCampaignRequest,
+    request: Request,
+    payload: LaunchCampaignRequest,
     background_tasks: BackgroundTasks,
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user_from_request)
@@ -286,22 +357,22 @@ async def api_launch_campaign(
     """
     from ..services.send_engine import _check_account_health
     
-    if not request.from_email:
+    if not payload.from_email:
         raise HTTPException(status_code=400, detail="Your sending account needs attention. No sender selected.")
         
-    valid_recs = [r for r in request.recipients if r.email and r.email.strip()]
+    valid_recs = [r for r in payload.recipients if r.email and r.email.strip()]
     if not valid_recs:
         raise HTTPException(status_code=400, detail="Please add at least one valid recipient.")
         
     if len(valid_recs) > 200:
         raise HTTPException(status_code=400, detail=f"Cannot launch campaign: Max 200 recipients allowed, but found {len(valid_recs)}.")
         
-    healthy, error = _check_account_health(request.sender_account_id, current_user.id)
+    healthy, error = _check_account_health(payload.sender_account_id, current_user.id)
     if not healthy:
         raise HTTPException(status_code=400, detail=f"Your sending account needs attention: {error}")
         
     # Get or create campaign
-    campaign_id = request.campaign_id
+    campaign_id = payload.campaign_id
     if campaign_id:
         campaign = db.query(Campaign).filter(
             Campaign.user_id == current_user.id,
@@ -313,9 +384,9 @@ async def api_launch_campaign(
             return {"status": "already_running", "campaign_id": campaign_id, "message": "Campaign is already running"}
             
         # Intelligent automatic company naming if default or empty
-        chosen_name = request.name
+        chosen_name = payload.name
         if not chosen_name or chosen_name.strip() in ["New Campaign", "Draft", ""]:
-            auto_name = detect_dominant_company_from_recipients(request.recipients, db)
+            auto_name = detect_dominant_company_from_recipients(payload.recipients, db)
             if auto_name:
                 chosen_name = auto_name
             elif campaign.name and campaign.name not in ["New Campaign", "Draft", ""]:
@@ -324,22 +395,22 @@ async def api_launch_campaign(
                 chosen_name = "New Campaign"
 
         campaign.name = chosen_name
-        campaign.from_email = request.from_email
-        campaign.sender_account_id = request.sender_account_id
-        campaign.signature_id = request.signature_id
+        campaign.from_email = payload.from_email
+        campaign.sender_account_id = payload.sender_account_id
+        campaign.signature_id = payload.signature_id
         campaign.status = "active"
     else:
-        chosen_name = request.name
+        chosen_name = payload.name
         if not chosen_name or chosen_name.strip() in ["New Campaign", "Draft", ""]:
-            auto_name = detect_dominant_company_from_recipients(request.recipients, db)
+            auto_name = detect_dominant_company_from_recipients(payload.recipients, db)
             chosen_name = auto_name or "New Campaign"
 
         campaign = Campaign(
             user_id=current_user.id,
             name=chosen_name,
-            from_email=request.from_email,
-            sender_account_id=request.sender_account_id,
-            signature_id=request.signature_id,
+            from_email=payload.from_email,
+            sender_account_id=payload.sender_account_id,
+            signature_id=payload.signature_id,
             status="active"
         )
         db.add(campaign)
@@ -354,7 +425,7 @@ async def api_launch_campaign(
         _launch_campaign_background,
         campaign_id=campaign_id,
         user_id=current_user.id,
-        request=request
+        request=payload
     )
 
     return {
@@ -573,7 +644,7 @@ def api_deliverability_report(
 
 
 class StartCampaignPayload(BaseModel):
-    exclude_risky: Optional[bool] = False
+    exclude_risky: Optional[bool] = True
 
 
 @router.post("/{campaign_id}/start")
@@ -593,15 +664,17 @@ async def api_start_campaign(
     if campaign.status in ["active"]:
         return {"status": "started", "campaign_id": campaign_id, "message": "Campaign is already running"}
 
-    if payload and payload.exclude_risky:
-        cr_records = db.query(CampaignRecruiter).options(joinedload(CampaignRecruiter.recruiter)).filter(
-            CampaignRecruiter.campaign_id == campaign_id,
-            CampaignRecruiter.status.in_([CampaignRecruiterStatus.pending.value, CampaignRecruiterStatus.queued.value])
-        ).all()
+    cr_records = db.query(CampaignRecruiter).options(joinedload(CampaignRecruiter.recruiter)).filter(
+        CampaignRecruiter.campaign_id == campaign_id,
+        CampaignRecruiter.status.in_([CampaignRecruiterStatus.pending.value, CampaignRecruiterStatus.queued.value])
+    ).all()
+    if cr_records:
         emails = [cr.recruiter.email for cr in cr_records if cr.recruiter and cr.recruiter.email]
         names = [cr.recruiter.recruiter_name or '' for cr in cr_records if cr.recruiter]
         pf = run_preflight_check(campaign_id, emails, names)
-        excluded_emails = {r.email.lower() for r in pf.recipients if r.action in ('review', 'block')}
+        should_exclude_risky = True if (payload is None or payload.exclude_risky is None) else bool(payload.exclude_risky)
+        exclude_actions = ('review', 'block') if should_exclude_risky else ('block',)
+        excluded_emails = {r.email.lower() for r in pf.recipients if r.action in exclude_actions}
         for cr in cr_records:
             if cr.recruiter and cr.recruiter.email and cr.recruiter.email.lower() in excluded_emails:
                 cr.status = CampaignRecruiterStatus.cancelled.value
@@ -894,11 +967,14 @@ def enroll_emails(campaign_id: int, payload: EnrollEmailsRequest, db: Session = 
         new_recs = []
         for email, rec_data in email_map.items():
             if email not in rec_by_email:
+                resolved_name = rec_data.name or email.split('@')[0]
                 new_recs.append(Recruiter(
                     user_id=current_user.id,
                     email=email,
-                    recruiter_name=rec_data.name or email.split('@')[0],
+                    recruiter_name=resolved_name,
+                    normalized_recruiter_name=resolved_name.strip().lower()[:250],
                     title=rec_data.role,
+                    taxonomy_category=classify_taxonomy_category(rec_data.role),
                     data_source="campaign_import"
                 ))
         
@@ -1259,23 +1335,28 @@ def get_recent_recipients(
         try:
             from ..services.recruiter_store import recruiter_store
             recruiter_store._ensure_loaded()
-            safe_q = query_str.replace("'", "''") if query_str else ""
-            where_clause = ""
-            if safe_q:
-                where_clause = f"""
-                  AND (
-                    LOWER(email) LIKE '%{safe_q}%'
-                    OR LOWER(recruiter_name) LIKE '%{safe_q}%'
-                    OR LOWER(company_id) LIKE '%{safe_q}%'
-                  )
-                """
-            duck_res = recruiter_store._conn.execute(f"""
-                SELECT recruiter_name, email, company_id, location
-                FROM recruiters
-                WHERE email IS NOT NULL AND email LIKE '%@%'
-                {where_clause}
-                LIMIT {limit - len(suggestions)}
-            """).fetchall()
+            remaining_limit = limit - len(suggestions)
+            clean_q = (query_str or "").strip().lower()
+            if clean_q:
+                param_pattern = f"%{clean_q}%"
+                duck_res = recruiter_store._conn.execute("""
+                    SELECT recruiter_name, email, company_id, location
+                    FROM recruiters
+                    WHERE email IS NOT NULL AND email LIKE '%@%'
+                      AND (
+                        LOWER(email) LIKE ?
+                        OR LOWER(recruiter_name) LIKE ?
+                        OR LOWER(company_id) LIKE ?
+                      )
+                    LIMIT ?
+                """, [param_pattern, param_pattern, param_pattern, remaining_limit]).fetchall()
+            else:
+                duck_res = recruiter_store._conn.execute("""
+                    SELECT recruiter_name, email, company_id, location
+                    FROM recruiters
+                    WHERE email IS NOT NULL AND email LIKE '%@%'
+                    LIMIT ?
+                """, [remaining_limit]).fetchall()
             for row in duck_res:
                 em = (row[1] or "").strip().lower()
                 if em and em not in seen_emails:
@@ -1298,7 +1379,7 @@ class DeliverabilityCheckRequest(BaseModel):
     body: Optional[str] = ""
 
 @router.post("/check-deliverability")
-def check_deliverability(req: DeliverabilityCheckRequest):
+def check_deliverability(req: DeliverabilityCheckRequest, current_user: User = Depends(get_current_user_from_request)):
     from ..services.deliverability_guard import deliverability_guard
     return deliverability_guard.analyze_content(req.subject or "", req.body or "")
 
@@ -1574,18 +1655,20 @@ def list_campaigns(
     status: Optional[str] = Query(default=None),
     is_test: Optional[bool] = Query(default=None),
     include_archived: bool = Query(default=False),
+    sort_by: Optional[str] = Query(default="created_at"),
+    sort_order: Optional[str] = Query(default="desc"),
     page: int = Query(default=1, ge=1),
     limit: int = Query(default=50, ge=1, le=100),
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user_from_request),
 ):
-    cache_key = f"camp_{current_user.id}_{page}_{limit}_{search or ''}_{status or ''}_{is_test}_{include_archived}"
+    cache_key = f"camp_{current_user.id}_{page}_{limit}_{search or ''}_{status or ''}_{is_test}_{include_archived}_{sort_by or 'created_at'}_{sort_order or 'desc'}"
     now_ts = time.time()
     cached = _CAMPAIGNS_CACHE.get(cache_key)
     if cached and (now_ts - cached[1] < _CAMPAIGNS_CACHE_TTL):
         return cached[0]
 
-    from sqlalchemy import func, case, or_
+    from sqlalchemy import func, case, or_, select
     from ..models.models import Recruiter, Company
     
     base_query = db.query(Campaign).filter(Campaign.user_id == current_user.id)
@@ -1635,8 +1718,42 @@ def list_campaigns(
     # Get total count before pagination, without the massive outerjoin
     total_count = base_query.with_entities(func.count(Campaign.campaign_id)).scalar()
         
+    # Determine sorting order expression
+    order_direction = (sort_order or "desc").lower()
+    if order_direction not in ["asc", "desc"]:
+        order_direction = "desc"
+    sb = (sort_by or "created_at").lower()
+
+    if sb == "name":
+        order_expr = func.lower(Campaign.name).asc() if order_direction == "asc" else func.lower(Campaign.name).desc()
+    elif sb == "status":
+        order_expr = Campaign.status.asc() if order_direction == "asc" else Campaign.status.desc()
+    elif sb == "updated_at":
+        order_expr = Campaign.updated_at.asc() if order_direction == "asc" else Campaign.updated_at.desc()
+    elif sb == "recipients":
+        rec_count_subq = (
+            select(func.count(CampaignRecruiter.campaign_recruiter_id))
+            .where(CampaignRecruiter.campaign_id == Campaign.campaign_id)
+            .correlate_except(CampaignRecruiter)
+            .scalar_subquery()
+        )
+        order_expr = rec_count_subq.asc() if order_direction == "asc" else rec_count_subq.desc()
+    elif sb == "delivery":
+        sent_subq = (
+            select(func.count(CampaignRecruiter.campaign_recruiter_id))
+            .where(
+                CampaignRecruiter.campaign_id == Campaign.campaign_id,
+                CampaignRecruiter.status.in_(['Sent', 'Delivered', 'Opened', 'Replied', 'Bounced'])
+            )
+            .correlate_except(CampaignRecruiter)
+            .scalar_subquery()
+        )
+        order_expr = sent_subq.asc() if order_direction == "asc" else sent_subq.desc()
+    else:  # default created_at
+        order_expr = Campaign.created_at.asc() if order_direction == "asc" else Campaign.created_at.desc()
+
     # 1. Get the actual campaigns for this page (LIMIT 50)
-    campaigns = base_query.order_by(Campaign.created_at.desc()).offset((page - 1) * limit).limit(limit).all()
+    campaigns = base_query.order_by(order_expr, Campaign.campaign_id.desc()).offset((page - 1) * limit).limit(limit).all()
     
     # 2. Extract their IDs
     campaign_ids = [c.campaign_id for c in campaigns]
@@ -2135,9 +2252,26 @@ def api_prepare_preview(campaign_id: int, request: PreparePreviewRequest, db: Se
         db.flush() # flush to get template_id
         
         if not first_step:
-            first_step = SequenceStep(campaign_id=campaign_id, step_order=1, template_id=t.template_id)
-            db.add(first_step)
-            db.flush()
+            first_step = db.query(SequenceStep).filter(
+                SequenceStep.campaign_id == campaign_id,
+                SequenceStep.step_order == 1
+            ).first()
+            if not first_step:
+                try:
+                    first_step = SequenceStep(campaign_id=campaign_id, step_order=1, template_id=t.template_id)
+                    db.add(first_step)
+                    db.flush()
+                except Exception:
+                    db.rollback()
+                    first_step = db.query(SequenceStep).filter(
+                        SequenceStep.campaign_id == campaign_id,
+                        SequenceStep.step_order == 1
+                    ).first()
+                    if first_step:
+                        first_step.template_id = t.template_id
+                        db.flush()
+            else:
+                first_step.template_id = t.template_id
         else:
             first_step.template_id = t.template_id
     else:
@@ -2163,11 +2297,14 @@ def api_prepare_preview(campaign_id: int, request: PreparePreviewRequest, db: Se
         new_recs = []
         for email, rec_data in email_map.items():
             if email not in rec_by_email:
+                resolved_name = rec_data.get("name") or email.split('@')[0]
                 new_recs.append(Recruiter(
                     user_id=current_user.id,
                     email=email,
-                    recruiter_name=rec_data.get("name") or email.split('@')[0],
+                    recruiter_name=resolved_name,
+                    normalized_recruiter_name=resolved_name.strip().lower()[:250],
                     title=rec_data.get("role"),
+                    taxonomy_category=classify_taxonomy_category(rec_data.get("role")),
                     data_source="campaign_import"
                 ))
         

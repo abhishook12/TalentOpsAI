@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import { Eye, ChevronLeft, ChevronRight, Mail, User, Briefcase, MapPin, Loader2 } from 'lucide-react';
 import api from '../services/api';
+import { sanitizeHtml } from '../utils/sanitize';
 
 export default function EmailPreview({ campaignId, subjectTemplate, bodyTemplate, signatureId, recipients }) {
   const [currentIndex, setCurrentIndex] = useState(0);
@@ -121,21 +122,21 @@ export default function EmailPreview({ campaignId, subjectTemplate, bodyTemplate
             
             {/* Recipient Context Card */}
             {currentRecipient.company_name && (
-              <div className="mx-4 mt-4 p-3 bg-[#e41937]/10 border border-[#e41937]/50/20 rounded-lg flex items-center gap-4">
-                <div className="text-[#fe063f]"><Briefcase className="w-4 h-4" /></div>
+              <div className="mx-4 mt-4 p-3 rounded-lg flex items-center gap-3 border border-[var(--card-border)]" style={{ background: 'var(--tone-sky-bg)' }}>
+                <div style={{ color: 'var(--tone-sky-ink)' }}><Briefcase className="w-4 h-4" /></div>
                 <div>
-                  <div className="text-xs text-[#fe063f] font-medium">Context</div>
-                  <div className="text-xs text-[#fe063f]/80">Company: {currentRecipient.company_name}</div>
+                  <div className="text-xs font-semibold" style={{ color: 'var(--tone-sky-ink)' }}>Context</div>
+                  <div className="text-xs text-[var(--text-secondary)]">Company: {currentRecipient.company_name}</div>
                 </div>
               </div>
             )}
             
             {/* Email Body */}
-            <div className="flex-1 p-6 bg-[var(--bg-surface)] dark:bg-[var(--bg-surface)] text-[#fff] dark:text-[#d4d4d4] m-4 rounded-lg border border-[var(--border)] shadow-sm">
+            <div className="flex-1 p-6 bg-[var(--bg-elevated)] text-[var(--text-primary)] m-4 rounded-xl border border-[var(--card-border)] shadow-sm">
               <div 
                 className="prose dark:prose-invert max-w-none text-sm font-sans"
                 style={{ fontFamily: 'Inter, sans-serif' }}
-                dangerouslySetInnerHTML={{ __html: previewData.body }} 
+                dangerouslySetInnerHTML={{ __html: sanitizeHtml(previewData.body) }} 
               />
             </div>
           </div>

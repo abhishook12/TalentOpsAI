@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
+import { RefreshCw, ArrowRight, GitCompareArrows } from 'lucide-react'
 import api from '../services/api'
 import { ShellCard, SectionHeader, Badge, PrimaryButton, GhostButton } from './CommandCenter'
 import AnimatedNumber from './ui/AnimatedNumber'
@@ -60,10 +61,10 @@ export default function LiveIngestionPipeline() {
 
   // Status badge styling
   const statusConfig = {
-    RECEIVING_DATA: { tone: 'success', text: 'RECEIVING DATA', color: '#ffffff', bg: 'rgba(255, 255, 255, 0.08)' },
+    RECEIVING_DATA: { tone: 'success', text: 'RECEIVING DATA', color: 'var(--good)', bg: 'var(--brand-bg)' },
     PROCESSING: { tone: 'warning', text: 'BATCH PROCESSING', color: '#d4d4d8', bg: 'rgba(212, 212, 216,0.15)' },
     IDLE: { tone: 'neutral', text: 'IDLE', color: '#d4d4d8', bg: 'rgba(255, 255, 255, 0.05)' },
-    NO_INGESTION_WARNING: { tone: 'danger', text: 'NO INGESTION (>10m)', color: '#e41937', bg: 'rgba(239,68,68,0.15)' },
+    NO_INGESTION_WARNING: { tone: 'danger', text: 'NO INGESTION (>10m)', color: 'var(--bad)', bg: 'color-mix(in oklab, var(--coral) 16%, transparent)' },
   }[derivedStatus] || { tone: 'neutral', text: 'STANDBY', color: '#9ca3af', bg: 'rgba(156,163,175,0.15)' }
 
   return (
@@ -102,67 +103,67 @@ export default function LiveIngestionPipeline() {
 
         <div style={{ display: 'flex', gap: 8 }}>
           <GhostButton onClick={() => refetch()} style={{ padding: '6px 12px', fontSize: 12 }}>
-            <i className="ti ti-refresh" /> Refresh Pipeline
+            <RefreshCw size={13} /> Refresh Pipeline
           </GhostButton>
         </div>
       </div>
 
       {/* 1. Visual 6-Stage Pipeline Flow Banner */}
-      <div style={{ background: 'var(--bg-surface, #121214)', border: '1px solid var(--border)', borderRadius: 10, padding: '14px 16px', marginBottom: 20, overflowX: 'auto' }}>
+      <div style={{ background: 'var(--card-bg)', border: '1px solid var(--card-border)', borderRadius: 16, padding: '14px 16px', marginBottom: 20, overflowX: 'auto' }}>
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', minWidth: 800, gap: 8 }}>
           {/* Stage 1 */}
           <div style={{ textAlign: 'center', flex: 1 }}>
             <div style={{ fontSize: 10, fontWeight: 700, color: 'var(--text-secondary)', textTransform: 'uppercase', marginBottom: 2 }}>1. BROWSER OBSERVED</div>
-            <div style={{ fontSize: 18, fontWeight: 800, color: '#d4d4d8' }}><AnimatedNumber value={metrics.raw_observations_received} /></div>
-            <div style={{ fontSize: 10, color: 'var(--text-secondary)' }}>Raw Viewport Frames</div>
+            <div style={{ fontSize: 18, fontWeight: 800, color: 'var(--text-secondary)' }}><AnimatedNumber value={metrics.raw_observations_received} /></div>
+            <div style={{ fontSize: 10, color: 'var(--text-muted)' }}>Raw Viewport Frames</div>
           </div>
-          <i className="ti ti-arrow-right" style={{ color: 'var(--text-secondary)', fontSize: 16 }} />
+          <ArrowRight size={15} style={{ color: 'var(--text-muted)', flexShrink: 0 }} />
 
           {/* Stage 2 */}
           <div style={{ textAlign: 'center', flex: 1 }}>
             <div style={{ fontSize: 10, fontWeight: 700, color: 'var(--text-secondary)', textTransform: 'uppercase', marginBottom: 2 }}>2. STAGING BUFFER</div>
-            <div style={{ fontSize: 18, fontWeight: 800, color: '#a1a1aa' }}><AnimatedNumber value={metrics.staging_records} /></div>
-            <div style={{ fontSize: 10, color: 'var(--text-secondary)' }}>Pending Intelligence</div>
+            <div style={{ fontSize: 18, fontWeight: 800, color: 'var(--warning)' }}><AnimatedNumber value={metrics.staging_records} /></div>
+            <div style={{ fontSize: 10, color: 'var(--text-muted)' }}>Pending Intelligence</div>
           </div>
-          <i className="ti ti-arrow-right" style={{ color: 'var(--text-secondary)', fontSize: 16 }} />
+          <ArrowRight size={15} style={{ color: 'var(--text-muted)', flexShrink: 0 }} />
 
           {/* Stage 3 */}
           <div style={{ textAlign: 'center', flex: 1 }}>
             <div style={{ fontSize: 10, fontWeight: 700, color: 'var(--text-secondary)', textTransform: 'uppercase', marginBottom: 2 }}>3. VALIDATED</div>
-            <div style={{ fontSize: 18, fontWeight: 800, color: '#ffffff' }}><AnimatedNumber value={metrics.useful_discoveries} /></div>
-            <div style={{ fontSize: 10, color: 'var(--text-secondary)' }}>Grounded Evidence</div>
+            <div style={{ fontSize: 18, fontWeight: 800, color: 'var(--sky)' }}><AnimatedNumber value={metrics.useful_discoveries} /></div>
+            <div style={{ fontSize: 10, color: 'var(--text-muted)' }}>Grounded Evidence</div>
           </div>
-          <i className="ti ti-arrow-right" style={{ color: 'var(--text-secondary)', fontSize: 16 }} />
+          <ArrowRight size={15} style={{ color: 'var(--text-muted)', flexShrink: 0 }} />
 
           {/* Stage 4 */}
           <div style={{ textAlign: 'center', flex: 1 }}>
             <div style={{ fontSize: 10, fontWeight: 700, color: 'var(--text-secondary)', textTransform: 'uppercase', marginBottom: 2 }}>4. IDENTITY MATCHED</div>
-            <div style={{ fontSize: 18, fontWeight: 800, color: '#d4d4d8' }}><AnimatedNumber value={metrics.existing_people_enriched + metrics.new_people_created} /></div>
-            <div style={{ fontSize: 10, color: 'var(--text-secondary)' }}>Clustered Persons</div>
+            <div style={{ fontSize: 18, fontWeight: 800, color: 'var(--text-primary)' }}><AnimatedNumber value={metrics.existing_people_enriched + metrics.new_people_created} /></div>
+            <div style={{ fontSize: 10, color: 'var(--text-muted)' }}>Clustered Persons</div>
           </div>
-          <i className="ti ti-arrow-right" style={{ color: 'var(--text-secondary)', fontSize: 16 }} />
+          <ArrowRight size={15} style={{ color: 'var(--text-muted)', flexShrink: 0 }} />
 
           {/* Stage 5 */}
           <div style={{ textAlign: 'center', flex: 1 }}>
             <div style={{ fontSize: 10, fontWeight: 700, color: 'var(--text-secondary)', textTransform: 'uppercase', marginBottom: 2 }}>5. ENRICHED TODAY</div>
-            <div style={{ fontSize: 18, fontWeight: 800, color: '#d4d4d8' }}>+<AnimatedNumber value={metrics.existing_people_enriched} /></div>
-            <div style={{ fontSize: 10, color: 'var(--text-secondary)' }}>{metrics.fields_added} fields added</div>
+            <div style={{ fontSize: 18, fontWeight: 800, color: 'var(--brand)' }}>+<AnimatedNumber value={metrics.existing_people_enriched} /></div>
+            <div style={{ fontSize: 10, color: 'var(--text-muted)' }}>{metrics.fields_added} fields added</div>
           </div>
-          <i className="ti ti-arrow-right" style={{ color: 'var(--text-secondary)', fontSize: 16 }} />
+          <ArrowRight size={15} style={{ color: 'var(--text-muted)', flexShrink: 0 }} />
 
           {/* Stage 6 */}
           <div style={{ textAlign: 'center', flex: 1 }}>
             <div style={{ fontSize: 10, fontWeight: 700, color: 'var(--text-secondary)', textTransform: 'uppercase', marginBottom: 2 }}>6. MASTER DB INSERTS</div>
-            <div style={{ fontSize: 18, fontWeight: 800, color: '#ffffff' }}>+<AnimatedNumber value={metrics.new_people_created} /></div>
-            <div style={{ fontSize: 10, color: 'var(--text-secondary)' }}>New Canonical People</div>
+            <div style={{ fontSize: 18, fontWeight: 800, color: 'var(--good)' }}>+<AnimatedNumber value={metrics.new_people_created} /></div>
+            <div style={{ fontSize: 10, color: 'var(--text-muted)' }}>New Canonical People</div>
           </div>
         </div>
       </div>
 
       {/* 2. Three Column Metric Breakdown */}
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 16, marginBottom: 20 }}>
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))', gap: 16, marginBottom: 20 }}>
         {/* Column A: Scraper Ingestion Volume */}
-        <div style={{ background: 'var(--bg-surface, #121214)', border: '1px solid var(--border)', borderRadius: 10, padding: 16 }}>
+        <div style={{ background: 'var(--card-bg)', border: '1px solid var(--card-border)', borderRadius: 16, padding: 16 }}>
           <div style={{ fontSize: 12, fontWeight: 800, color: 'var(--text-secondary)', marginBottom: 12, textTransform: 'uppercase', letterSpacing: '0.05em' }}>
             Ingestion Volume (Today)
           </div>
@@ -173,7 +174,7 @@ export default function LiveIngestionPipeline() {
             </div>
             <div style={{ display: 'flex', justifyContent: 'space-between' }}>
               <span style={{ color: 'var(--text-secondary)' }}>Useful Discoveries:</span>
-              <span style={{ fontWeight: 700, color: '#ffffff' }}><AnimatedNumber value={metrics.useful_discoveries} /></span>
+              <span style={{ fontWeight: 700, color: 'var(--text-primary)' }}><AnimatedNumber value={metrics.useful_discoveries} /></span>
             </div>
             <div style={{ display: 'flex', justifyContent: 'space-between' }}>
               <span style={{ color: 'var(--text-secondary)' }}>Companies Discovered:</span>
@@ -202,11 +203,11 @@ export default function LiveIngestionPipeline() {
             </div>
             <div style={{ display: 'flex', justifyContent: 'space-between' }}>
               <span style={{ color: 'var(--text-secondary)' }}>Fields Added Today:</span>
-              <span style={{ fontWeight: 800, color: '#ffffff' }}>+<AnimatedNumber value={metrics.fields_added} /></span>
+              <span style={{ fontWeight: 800, color: 'var(--good)' }}>+<AnimatedNumber value={metrics.fields_added} /></span>
             </div>
             <div style={{ display: 'flex', justifyContent: 'space-between' }}>
               <span style={{ color: 'var(--text-secondary)' }}>New Canonical People:</span>
-              <span style={{ fontWeight: 800, color: '#ffffff' }}>+<AnimatedNumber value={metrics.new_people_created} /></span>
+              <span style={{ fontWeight: 800, color: 'var(--brand)' }}>+<AnimatedNumber value={metrics.new_people_created} /></span>
             </div>
             <div style={{ display: 'flex', justifyContent: 'space-between' }}>
               <span style={{ color: 'var(--text-secondary)' }}>Duplicates Ignored:</span>
@@ -214,7 +215,7 @@ export default function LiveIngestionPipeline() {
             </div>
             <div style={{ display: 'flex', justifyContent: 'space-between' }}>
               <span style={{ color: 'var(--text-secondary)' }}>Rejected / Ungrounded:</span>
-              <span style={{ fontWeight: 700, color: '#e41937' }}><AnimatedNumber value={metrics.rejected_low_confidence} /></span>
+              <span style={{ fontWeight: 700, color: 'var(--bad)' }}><AnimatedNumber value={metrics.rejected_low_confidence} /></span>
             </div>
           </div>
         </div>
@@ -243,17 +244,17 @@ export default function LiveIngestionPipeline() {
             </div>
             <div style={{ display: 'flex', justifyContent: 'space-between' }}>
               <span style={{ color: 'var(--text-secondary)' }}>Last Master DB Update:</span>
-              <span style={{ fontWeight: 700, fontFamily: 'var(--mono)', color: '#ffffff' }}>{timestamps.last_master_db_update}</span>
+              <span style={{ fontWeight: 700, fontFamily: 'var(--mono)', color: 'var(--text-primary)' }}>{timestamps.last_master_db_update}</span>
             </div>
           </div>
         </div>
       </div>
 
       {/* 3. "Where Is This Data Going?" Traceable Before/After Enrichment Diffs Table */}
-      <div style={{ background: 'var(--bg-surface, #121214)', border: '1px solid var(--border)', borderRadius: 10, overflow: 'hidden' }}>
-        <div style={{ padding: '12px 18px', borderBottom: '1px solid var(--border)', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+      <div style={{ background: 'var(--card-bg)', border: '1px solid var(--card-border)', borderRadius: 16, overflow: 'hidden' }}>
+        <div style={{ padding: '12px 18px', borderBottom: '1px solid var(--card-border)', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-            <i className="ti ti-git-compare" style={{ color: '#d4d4d8', fontSize: 16 }} />
+            <GitCompareArrows size={16} style={{ color: 'var(--brand)' }} />
             <span style={{ fontSize: 13, fontWeight: 700, color: 'var(--text-primary)' }}>
               Traceable Enrichment Stream (Before & After Field Diffs)
             </span>
@@ -310,7 +311,7 @@ export default function LiveIngestionPipeline() {
                             diff.decision === 'ENRICHED'
                               ? '#d4d4d8'
                               : diff.decision === 'NEW_DISCOVERY'
-                              ? '#ffffff'
+                              ? 'var(--good)'
                               : '#9ca3af',
                         }}
                       >
@@ -320,7 +321,7 @@ export default function LiveIngestionPipeline() {
                     <td style={{ padding: '10px 14px' }}>
                       <div style={{ display: 'flex', flexWrap: 'wrap', gap: 4 }}>
                         {diff.fields_added.map((f, fi) => (
-                          <span key={fi} style={{ background: 'rgba(255, 255, 255, 0.08)', color: '#ffffff', padding: '1px 6px', borderRadius: 4, fontSize: 10, fontWeight: 700 }}>
+                          <span key={fi} className="sylva-badge sylva-badge--lime" style={{ fontSize: 10, padding: '1px 6px' }}>
                             +{f}
                           </span>
                         ))}
@@ -329,7 +330,7 @@ export default function LiveIngestionPipeline() {
                     <td style={{ padding: '10px 14px', fontFamily: 'var(--mono)', color: 'var(--text-secondary)' }}>
                       {diff.capture_id}
                     </td>
-                    <td style={{ padding: '10px 14px', fontWeight: 700, color: '#ffffff' }}>
+                    <td style={{ padding: '10px 14px', fontWeight: 700, color: 'var(--text-primary)' }}>
                       {diff.db_status}
                     </td>
                   </tr>

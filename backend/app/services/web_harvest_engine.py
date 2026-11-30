@@ -633,14 +633,16 @@ class WebHarvestEngine:
             r'(?:^|/)(?:[a-zA-Z0-9_\-]+/)*(?:[a-zA-Z0-9_\-]*?(?:team|people|leadership|staff|about|executive|who-we-are|directory|board|advisor)[a-zA-Z0-9_\-]*)(?:[/?#]|$)',
             re.IGNORECASE
         )
-        hrefs = re.findall(r'href=["\']([^"\']+)["\']', html)
+        from scrapling.parser import Selector
+        hrefs = Selector(content=html).css("a::attr(href)").getall()
         discovered = []
         for h in hrefs:
             clean = h.strip()
             if clean.startswith('#') or clean.startswith('mailto:') or clean.startswith('javascript:'):
                 continue
             parsed = urlparse(clean)
-            if parsed.netloc and domain.lower() not in parsed.netloc.lower():
+            host = (parsed.hostname or "").lower()
+            if parsed.netloc and host != domain.lower() and not host.endswith("." + domain.lower()):
                 continue
             path = parsed.path if parsed.path else clean
             if not path.startswith('/'):
@@ -797,7 +799,12 @@ class WebHarvestEngine:
         return unique_profiles[:self.max_profiles_per_cycle]
 
     def _fetch_page(self, url: str) -> Tuple[Optional[str], str]:
-        """Fetches a web page using multi-tiered dynamic scraping cascade."""
+        """Fetches a web page using multi-tiered dynamic scraping cascade with SSRF protection."""
+        from ..core.ssrf_guard import is_safe_url
+        if not is_safe_url(url):
+            logger.warning("[WEBHARVEST] Blocked potentially unsafe or internal URL: %s", url)
+            return None, "ssrf_blocked"
+
         # Tier 1 & 2: Dynamic scraper worker (TLS impersonation + automatic headless elevation)
         try:
             from .dynamic_scraper_worker import dynamic_scraper_worker
@@ -822,13 +829,30 @@ class WebHarvestEngine:
                 "Referer": "https://www.google.com/",
             }
 
+            target_url = url
+            response = None
+            max_redirects = 5
+            redirect_count = 0
+
             with httpx.Client(
                 timeout=self.request_timeout,
-                follow_redirects=True,
+                follow_redirects=False,
             ) as client:
-                response = client.get(url, headers=headers)
+                while redirect_count <= max_redirects:
+                    response = client.get(target_url, headers=headers)
+                    if response.is_redirect:
+                        location = response.headers.get("Location")
+                        from ..core.ssrf_guard import validate_redirect_url
+                        safe_redirect = validate_redirect_url(target_url, location)
+                        if not safe_redirect:
+                            logger.warning("[WEBHARVEST] Redirect to unsafe destination blocked: %s", location)
+                            return None, "ssrf_redirect_blocked"
+                        target_url = safe_redirect
+                        redirect_count += 1
+                        continue
+                    break
 
-                if response.status_code == 200:
+                if response and response.status_code == 200:
                     content_type = response.headers.get("content-type", "")
                     if "text/html" in content_type or "text" in content_type:
                         return response.text, "httpx_fallback"

@@ -19,9 +19,22 @@ from datetime import datetime, timezone
 from typing import Dict, List, Any, Optional
 from dataclasses import dataclass, asdict, field
 
+from sqlalchemy import bindparam, text as sa_text
+
+from app.database import engine
 from app.services.recruiter_store import recruiter_store
 
 logger = logging.getLogger("campaign_preflight")
+
+
+class _RecipientRow(dict):
+    """Dict subclass supporting both r['email'] and r.email attribute access."""
+
+    def __getattr__(self, name: str):
+        try:
+            return self[name]
+        except KeyError as exc:
+            raise AttributeError(name) from exc
 
 
 @dataclass
@@ -63,13 +76,18 @@ STATUS_TO_TIER = {
     'likely_deliverable': (2, 'Tier 2 — Likely Deliverable'),
     'likely_valid': (2, 'Tier 2 — Likely Deliverable'),
     'pattern_inferred': (2, 'Tier 2 — Pattern Inferred'),
-    'syntax_valid': (2, 'Tier 2 — Syntax Valid'),
+    'pattern_verified': (2, 'Tier 2 — Pattern Verified'),
+    'catchall_verified': (2, 'Tier 2 — Catch-All Verified'),
     'active': (2, 'Tier 2 — Active'),
+    'syntax_valid': (3, 'Tier 3 — Unverified Syntax Only'),
     'risky_catchall': (3, 'Tier 3 — Risky Catch-All'),
     'catchall': (3, 'Tier 3 — Catch-All Domain'),
     'needs_monitoring': (3, 'Tier 3 — Needs Monitoring'),
+    'unverified': (3, 'Tier 3 — Unverified MX'),
+    'unknown': (3, 'Tier 3 — Unverified'),
     'undeliverable': (4, 'Tier 4 — Undeliverable'),
-    'suspicious': (4, 'Tier 4 — Suspicious'),
+    'suspicious': (4, 'Tier 4 — Suspicious Domain'),
+    'domain_mismatch': (4, 'Tier 4 — Domain Mismatch'),
     'likely_invalid': (4, 'Tier 4 — Likely Invalid'),
     'invalid': (4, 'Tier 4 — Invalid'),
     'missing': (5, 'Tier 5 — Missing Email'),
@@ -134,28 +152,49 @@ def run_preflight_check(
     while len(recipient_names) < len(recipient_emails):
         recipient_names.append('')
     
-    recruiter_store._ensure_loaded()
-    conn = recruiter_store._conn
-    
-    # Bulk fetch all matching records in 1 single vectorized query (100x faster)
+    # Bulk fetch from authoritative SQL DB (PostgreSQL / test SQLite) first, then Parquet/DuckDB fallback
     unique_clean_emails = list({e.lower().strip() for e in recipient_emails if e and e.strip()})
     email_map = {}
-    if unique_clean_emails:
+    if unique_clean_emails and engine is not None:
         try:
-            placeholders = ', '.join(['?'] * len(unique_clean_emails))
-            rows = conn.execute(f"""
-                SELECT LOWER(email), recruiter_id, email_status, email_confidence, is_deliverable
+            stmt = sa_text("""
+                SELECT LOWER(email) AS email_l, recruiter_id, email_status, email_confidence, is_deliverable
                 FROM recruiters
-                WHERE LOWER(email) IN ({placeholders})
-            """, unique_clean_emails).fetchall()
-            for r in rows:
+                WHERE LOWER(email) IN :emails AND (merged_into_id IS NULL)
+            """).bindparams(bindparam("emails", expanding=True))
+            with engine.connect() as db_conn:
+                db_rows = db_conn.execute(stmt, {"emails": unique_clean_emails}).fetchall()
+            for r in db_rows:
                 if r and r[0]:
-                    email_map[r[0]] = (
+                    email_map[str(r[0]).lower()] = (
                         int(r[1]) if r[1] else None,
-                        str(r[2]).lower().strip() if r[2] else 'valid',
-                        int(r[3]) if r[3] else 85,
-                        bool(r[4]) if r[4] is not None else True
+                        str(r[2]).lower().strip() if r[2] else 'unverified',
+                        int(r[3]) if r[3] is not None else 50,
+                        bool(r[4]) if r[4] is not None else False,
                     )
+        except Exception as db_err:
+            logger.debug("Preflight SQL DB lookup note: %s", db_err)
+
+    missing_emails = [e for e in unique_clean_emails if e not in email_map]
+    if missing_emails:
+        try:
+            recruiter_store._ensure_loaded()
+            conn = recruiter_store._conn
+            if conn is not None:
+                placeholders = ', '.join(['?'] * len(missing_emails))
+                rows = conn.execute(f"""
+                    SELECT LOWER(email), recruiter_id, email_status, email_confidence, is_deliverable
+                    FROM recruiters
+                    WHERE LOWER(email) IN ({placeholders})
+                """, missing_emails).fetchall()
+                for r in rows:
+                    if r and r[0]:
+                        email_map[str(r[0]).lower()] = (
+                            int(r[1]) if r[1] else None,
+                            str(r[2]).lower().strip() if r[2] else 'unverified',
+                            int(r[3]) if r[3] is not None else 50,
+                            bool(r[4]) if r[4] is not None else False,
+                        )
         except Exception:
             pass
     
@@ -199,15 +238,23 @@ def run_preflight_check(
                         _DOMAIN_DNS_CACHE[domain] = has_dns
                     
                     if has_dns:
-                        email_status = 'valid'
-                        email_confidence = 90
-                        is_deliverable = True
+                        email_status = 'unverified'
+                        email_confidence = 40
+                        is_deliverable = False
                     else:
                         email_status = 'undeliverable'
                         email_confidence = 0
                         is_deliverable = False
-        
-        tier, tier_label = STATUS_TO_TIER.get(email_status, (2, 'Tier 2 — Likely Deliverable'))
+
+        if email_clean and '@' in email_clean:
+            from ..utils.company_identity import is_suspicious_domain_syntax
+            _check_dom = email_clean.split('@')[-1].strip().lower()
+            if is_suspicious_domain_syntax(_check_dom):
+                email_status = 'suspicious'
+                email_confidence = 0
+                is_deliverable = False
+
+        tier, tier_label = STATUS_TO_TIER.get(email_status, (3, 'Tier 3 — Unverified'))
         action = _classify_action(tier)
         
         recipient = PreflightRecipient(
@@ -258,7 +305,7 @@ def run_preflight_check(
         risk_level=risk_level,
         can_proceed=can_proceed,
         warning_message=warning_message,
-        recipients=[asdict(r) for r in results],
+        recipients=[_RecipientRow(asdict(r)) for r in results],
         checked_at=datetime.now(timezone.utc).isoformat(),
         check_duration_ms=round(elapsed, 1)
     )

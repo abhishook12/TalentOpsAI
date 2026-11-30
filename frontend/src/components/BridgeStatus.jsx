@@ -1,71 +1,100 @@
-import React, { useState, useEffect, useCallback } from 'react';
-import { Database, Loader2, CheckCircle2, AlertCircle } from 'lucide-react';
-import api from '../services/api';
-import ConnectOutlookModal from './ConnectOutlookModal';
+import React, { useState, useEffect, useCallback } from 'react'
+import { Database, Loader2 } from 'lucide-react'
+import api from '../services/api'
+import ConnectOutlookModal from './ConnectOutlookModal'
+import { SylvaButton } from './sylva'
 
 export default function BridgeStatus({ onStatusChange, compact = false }) {
-  const [status, setStatus] = useState(null);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState(null);
-  const [isModalOpen, setIsModalOpen] = useState(false);
+  const [status, setStatus] = useState(null)
+  const [loading, setLoading] = useState(true)
+  const [error, setError] = useState(null)
+  const [isModalOpen, setIsModalOpen] = useState(false)
 
   const checkHealth = useCallback(async () => {
     try {
-      const res = await api.get('/health/outlook');
-      setStatus(res.data);
-      setError(null);
-      if (onStatusChange) onStatusChange(res.data.status === 'ok');
+      const res = await api.get('/health/outlook')
+      setStatus(res.data)
+      setError(null)
+      if (onStatusChange) onStatusChange(res.data.status === 'ok')
     } catch {
-      setStatus({ status: 'offline', message: 'Bridge unreachable' });
-      setError('Bridge unreachable');
-      if (onStatusChange) onStatusChange(false);
+      setStatus({ status: 'offline', message: 'Bridge unreachable' })
+      setError('Bridge unreachable')
+      if (onStatusChange) onStatusChange(false)
     } finally {
-      setLoading(false);
+      setLoading(false)
     }
-  }, [onStatusChange]);
+  }, [onStatusChange])
 
   useEffect(() => {
-    checkHealth();
+    checkHealth()
     const interval = setInterval(() => {
-      if (typeof document !== 'undefined' && document.hidden) return;
-      checkHealth();
-    }, 25000);
-    return () => clearInterval(interval);
-  }, [checkHealth]);
+      if (typeof document !== 'undefined' && document.hidden) return
+      checkHealth()
+    }, 25000)
+    return () => clearInterval(interval)
+  }, [checkHealth])
 
   if (loading && !status) {
     return (
-      <div className="flex items-center gap-2 text-xs text-[#8e8e99] py-2 px-3 bg-[#141419] border border-[#22222a] rounded-lg">
-        <Loader2 className="w-3.5 h-3.5 animate-spin text-[#B8D5A0]" />
-        Checking Outlook Bridge connection...
+      <div
+        style={{
+          display: 'flex',
+          alignItems: 'center',
+          gap: 8,
+          fontSize: 12,
+          color: 'var(--text-muted)',
+          padding: '8px 12px',
+          background: 'var(--bg-elevated)',
+          border: '1px solid var(--card-border)',
+          borderRadius: 'var(--radius-sm)',
+        }}
+      >
+        <Loader2 size={14} className="animate-spin" style={{ color: 'var(--tone-lime-ink)' }} />
+        <span>Checking Outlook Bridge connection...</span>
       </div>
-    );
+    )
   }
 
-  const isHealthy = status?.status === 'ok';
+  const isHealthy = status?.status === 'ok'
 
   if (compact) {
     return (
       <>
-        <div className={`flex items-center justify-between px-3.5 py-2 rounded-lg border text-xs ${
-          isHealthy
-            ? 'bg-white/10 border-white/20 text-white'
-            : 'bg-[#E58D87]/10 border-[#E58D87]/25 text-[#E58D87]'
-        }`}>
-          <div className="flex items-center gap-2">
-            <div className={`w-2 h-2 rounded-full ${isHealthy ? 'bg-[#B8D5A0] animate-pulse' : 'bg-[#E58D87]'}`} />
-            <span className="font-bold">{isHealthy ? 'Bridge Online & Healthy' : 'Bridge Offline'}</span>
-            <span className="text-[#8e8e99] text-[11px] hidden sm:inline">
+        <div
+          style={{
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            padding: '8px 14px',
+            borderRadius: 'var(--radius-sm)',
+            border: `1px solid ${
+              isHealthy
+                ? 'color-mix(in srgb, var(--accent) 40%, transparent)'
+                : 'color-mix(in srgb, var(--coral) 40%, transparent)'
+            }`,
+            background: isHealthy ? 'var(--tone-lime-bg)' : 'var(--tone-coral-bg)',
+            color: isHealthy ? 'var(--tone-lime-ink)' : 'var(--tone-coral-ink)',
+            fontSize: 12.5,
+          }}
+        >
+          <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+            <span
+              style={{
+                width: 8,
+                height: 8,
+                borderRadius: '50%',
+                background: isHealthy ? 'var(--accent)' : 'var(--coral)',
+              }}
+            />
+            <strong>{isHealthy ? 'Bridge Online & Healthy' : 'Bridge Offline'}</strong>
+            <span style={{ color: 'var(--text-secondary)', fontSize: 11.5 }}>
               — {isHealthy ? 'Local COM dispatch active' : 'Launch local bridge to send emails'}
             </span>
           </div>
           {!isHealthy && (
-            <button
-              onClick={() => setIsModalOpen(true)}
-              className="px-2.5 py-1 bg-white/10 hover:bg-white/15 text-zinc-300 text-[11px] font-semibold rounded transition cursor-pointer"
-            >
+            <SylvaButton type="button" variant="glass" size="sm" onClick={() => setIsModalOpen(true)}>
               Connect Outlook
-            </button>
+            </SylvaButton>
           )}
         </div>
         <ConnectOutlookModal
@@ -74,63 +103,63 @@ export default function BridgeStatus({ onStatusChange, compact = false }) {
           onSuccess={checkHealth}
         />
       </>
-    );
+    )
   }
 
   return (
-    <div style={{
-      background: 'rgba(25, 25, 25, 0.6)',
-      border: isHealthy ? '1px solid color-mix(in srgb, var(--success) 30%, transparent)' : '1px solid color-mix(in srgb, var(--danger) 30%, transparent)',
-      borderRadius: 6,
-      padding: 24,
-      height: '100%',
-      display: 'flex',
-      flexDirection: 'column',
-      justifyContent: 'center',
-      backdropFilter: 'blur(12px)'
-    }}>
-      <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginBottom: isHealthy ? 0 : 16 }}>
-        <div style={{ 
-          width: 48, height: 48, borderRadius: 6, 
-          background: isHealthy ? 'rgba(255, 255, 255, 0.08)' : 'rgba(255, 170, 0, 0.1)', 
-          display: 'flex', alignItems: 'center', justifyContent: 'center' 
-        }}>
-          <Database size={24} color={isHealthy ? "#ffffff" : "#d4d4d8"} />
+    <div
+      className="sylva-card"
+      style={{
+        padding: 20,
+        height: '100%',
+        display: 'flex',
+        flexDirection: 'column',
+        justifyContent: 'center',
+        gap: 12,
+      }}
+    >
+      <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
+        <div
+          style={{
+            width: 44,
+            height: 44,
+            borderRadius: 12,
+            background: isHealthy ? 'var(--tone-lime-bg)' : 'var(--tone-sand-bg)',
+            color: isHealthy ? 'var(--tone-lime-ink)' : 'var(--tone-sand-ink)',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            flexShrink: 0,
+          }}
+        >
+          <Database size={22} />
         </div>
         <div>
-          <h4 style={{ margin: 0, fontSize: 16, fontWeight: 700, fontFamily: "'Space Grotesk', sans-serif", color: isHealthy ? '#ffffff' : '#d4d4d8' }}>
+          <h4 style={{ margin: 0, fontSize: 15.5, fontWeight: 700, color: 'var(--text-primary)' }}>
             {isHealthy ? 'Bridge Online & Healthy' : 'Bridge Offline / Error'}
           </h4>
-          <p style={{ margin: 0, fontSize: 13, color: 'var(--text-secondary)', fontFamily: "'DM Sans', sans-serif" }}>
+          <p style={{ margin: '2px 0 0', fontSize: 12.5, color: 'var(--text-secondary)' }}>
             {isHealthy ? 'Local SMTP proxy is running' : 'Unable to connect to bridge'}
           </p>
         </div>
       </div>
-      
-      <ConnectOutlookModal 
-        isOpen={isModalOpen} 
+
+      <ConnectOutlookModal
+        isOpen={isModalOpen}
         onClose={() => setIsModalOpen(false)}
-        onSuccess={checkHealth} 
+        onSuccess={checkHealth}
       />
 
       {!isHealthy && (
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 12, marginTop: 'auto' }}>
-          <div style={{ fontSize: 13, fontWeight: 500, color: 'var(--danger)' }}>
-            {status?.error || status?.message || error || "Bridge unreachable"}
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 10, marginTop: 'auto' }}>
+          <div style={{ fontSize: 12.5, fontWeight: 600, color: 'var(--tone-coral-ink)' }}>
+            {status?.error || status?.message || error || 'Bridge unreachable'}
           </div>
-          <button 
-            onClick={() => setIsModalOpen(true)}
-            style={{ 
-              padding: '10px', borderRadius: 8, 
-              border: '1px solid color-mix(in srgb, var(--danger) 30%, transparent)', 
-              background: 'color-mix(in srgb, var(--danger) 10%, transparent)', 
-              color: 'var(--danger)', fontWeight: 600, cursor: 'pointer', fontFamily: "'DM Sans', sans-serif" 
-            }}
-          >
+          <SylvaButton type="button" variant="danger" size="sm" onClick={() => setIsModalOpen(true)}>
             Connect your Outlook
-          </button>
+          </SylvaButton>
         </div>
       )}
     </div>
-  );
+  )
 }

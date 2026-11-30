@@ -31,12 +31,12 @@ export default function ScoutNodesPanel() {
   const streamingNodes = data?.active_nodes_streaming_data || 0
 
   const statusColors = {
-    LIVE_STREAMING: { text: '● LIVE STREAMING', color: '#ffffff', bg: 'rgba(255, 255, 255, 0.08)' },
+    LIVE_STREAMING: { text: '● LIVE STREAMING', color: 'var(--good)', bg: 'var(--brand-bg)' },
     CONNECTED_IDLE: { text: '● CONNECTED (IDLE)', color: '#d4d4d8', bg: 'rgba(255, 255, 255, 0.05)' },
-    IDLE_NO_INGESTION: { text: '⚠ NO INGESTION (>5m)', color: '#e41937', bg: 'rgba(239,68,68,0.15)' },
+    IDLE_NO_INGESTION: { text: '⚠ NO INGESTION (>5m)', color: 'var(--warning)', bg: 'color-mix(in oklab, var(--sand) 20%, transparent)' },
     PREVIOUSLY_ACTIVE: { text: '○ HISTORICAL (OFFLINE)', color: '#9ca3af', bg: 'rgba(156,163,175,0.15)' },
     AWAITING_CONNECTION: { text: '○ AWAITING PAIRING', color: '#71717a', bg: 'rgba(100,116,139,0.15)' },
-    REVOKED: { text: '🔴 REVOKED', color: '#e41937', bg: 'rgba(239,68,68,0.15)' },
+    REVOKED: { text: '🔴 REVOKED', color: 'var(--bad)', bg: 'color-mix(in oklab, var(--coral) 16%, transparent)' },
   }
 
   const handleRevoke = async (deviceId) => {
@@ -86,7 +86,7 @@ export default function ScoutNodesPanel() {
             onClick={() => refetch()}
             style={{
               padding: '8px 12px', background: '#232326', color: '#a1a1aa',
-              border: '1px solid #27272a', borderRadius: 8, fontSize: 12, fontWeight: 600,
+              border: '1px solid var(--card-border)', borderRadius: 999, fontSize: 12, fontWeight: 600,
               cursor: 'pointer', display: 'flex', alignItems: 'center', gap: 6
             }}
           >
@@ -98,9 +98,9 @@ export default function ScoutNodesPanel() {
             href="https://qpetzpxmuofuepvrqedk.supabase.co/storage/v1/object/public/data-assets/TalentOpsScoutSetup.exe"
             download="TalentOpsScoutSetup.exe"
             style={{
-              padding: '8px 14px', background: '#27272a', color: '#fafafa',
-              borderRadius: 8, fontSize: 12, fontWeight: 700, textDecoration: 'none',
-              display: 'flex', alignItems: 'center', gap: 6, border: '1px solid #3f3f46'
+              padding: '8px 14px', background: 'var(--well)', color: 'var(--text-primary)',
+              borderRadius: 999, fontSize: 12, fontWeight: 700, textDecoration: 'none',
+              display: 'flex', alignItems: 'center', gap: 6, border: '1px solid var(--card-border)'
             }}
           >
             <Download size={13} />
@@ -109,12 +109,7 @@ export default function ScoutNodesPanel() {
 
           <button
             onClick={() => setShowAddModal(true)}
-            style={{
-              padding: '8px 16px', background: 'linear-gradient(135deg, #ffffff 0%, #e4e4e7 100%)',
-              color: '#fff', border: 'none', borderRadius: 8, fontSize: 12, fontWeight: 700,
-              cursor: 'pointer', display: 'flex', alignItems: 'center', gap: 6,
-              boxShadow: '0 2px 8px rgba(255, 255, 255, 0.08)'
-            }}
+            className="sylva-btn sylva-btn--primary sylva-btn--sm"
           >
             <Plus size={14} />
             <span>Add Scout Node</span>
@@ -123,15 +118,15 @@ export default function ScoutNodesPanel() {
       </div>
 
       {/* Navigation Tab Bar */}
-      <div style={{ display: 'flex', gap: 8, borderBottom: '1px solid var(--border)', paddingBottom: 10 }}>
+      <div style={{ display: 'flex', gap: 8, borderBottom: '1px solid var(--card-border)', paddingBottom: 10 }}>
         <button
           onClick={() => setActiveTab('updates')}
           style={{
             padding: '8px 16px',
-            borderRadius: 8,
-            border: activeTab === 'updates' ? '1px solid #ffffff' : '1px solid var(--border)',
-            background: activeTab === 'updates' ? 'rgba(255, 255, 255, 0.08)' : 'transparent',
-            color: activeTab === 'updates' ? '#ffffff' : 'var(--text-secondary)',
+            borderRadius: 999,
+            border: activeTab === 'updates' ? '1px solid var(--brand-border)' : '1px solid var(--card-border)',
+            background: activeTab === 'updates' ? 'var(--brand-bg)' : 'transparent',
+            color: activeTab === 'updates' ? 'var(--brand)' : 'var(--text-secondary)',
             fontWeight: 700,
             fontSize: 13,
             cursor: 'pointer',
@@ -141,7 +136,7 @@ export default function ScoutNodesPanel() {
           }}
         >
           <span>🚀 Fleet Updates & Rollouts</span>
-          <span style={{ fontSize: 10, background: 'rgba(255, 255, 255, 0.08)', color: '#ffffff', padding: '1px 6px', borderRadius: 4, fontWeight: 800 }}>CIRCUIT BREAKER</span>
+          <span className="sylva-badge sylva-badge--lime" style={{ fontSize: 10, padding: '1px 7px' }}>CIRCUIT BREAKER</span>
         </button>
 
         <button
@@ -203,7 +198,7 @@ export default function ScoutNodesPanel() {
 
         <div style={{ background: 'var(--card-bg)', border: '1px solid var(--border)', borderRadius: 10, padding: '14px 18px' }}>
           <div style={{ fontSize: 11, color: 'var(--text-secondary)', textTransform: 'uppercase', marginBottom: 2 }}>ACTIVE CONNECTED</div>
-          <div style={{ fontSize: 22, fontWeight: 800, color: '#ffffff' }}><AnimatedNumber value={activeConnected} /></div>
+          <div style={{ fontSize: 22, fontWeight: 800, color: 'var(--good)' }}><AnimatedNumber value={activeConnected} /></div>
           <div style={{ fontSize: 11, color: 'var(--text-secondary)', marginTop: 2 }}>Heartbeat &lt; 45s Recency</div>
         </div>
 
@@ -266,7 +261,7 @@ export default function ScoutNodesPanel() {
                     <div style={{ fontSize: 12, color: 'var(--text-secondary)', marginTop: 2, display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: 6 }}>
                       <span>Device: <strong>{node.device_name}</strong></span>
                       <span>•</span>
-                      <span>Heartbeat: <strong style={{ color: node.heartbeat_seconds_ago < 60 ? '#ffffff' : '#d4d4d8' }}>{node.heartbeat_formatted}</strong></span>
+                      <span>Heartbeat: <strong style={{ color: node.heartbeat_seconds_ago < 60 ? 'var(--good)' : 'var(--text-secondary)' }}>{node.heartbeat_formatted}</strong></span>
                       {node.cpu_percent !== undefined && node.cpu_percent !== null && (
                         <>
                           <span>•</span>
@@ -276,7 +271,7 @@ export default function ScoutNodesPanel() {
                               borderRadius: 4,
                               background: node.load_level === 'OPTIMAL' ? 'rgba(255, 255, 255, 0.08)' : (node.load_level === 'ACTIVE' ? 'rgba(255, 255, 255, 0.06)' : 'rgba(255, 255, 255, 0.05)'),
                               border: `1px solid ${node.load_level === 'OPTIMAL' ? 'rgba(255, 255, 255, 0.08)' : (node.load_level === 'ACTIVE' ? 'rgba(255, 255, 255, 0.06)' : 'rgba(255, 255, 255, 0.05)')}`,
-                              color: node.load_level === 'OPTIMAL' ? '#ffffff' : (node.load_level === 'ACTIVE' ? '#ffffff' : '#d4d4d8'),
+                              color: node.load_level === 'OPTIMAL' ? 'var(--good)' : (node.load_level === 'ACTIVE' ? 'var(--brand)' : 'var(--warning)'),
                               fontSize: 10,
                               fontFamily: 'var(--mono)',
                               fontWeight: 700,
@@ -311,7 +306,7 @@ export default function ScoutNodesPanel() {
                         onClick={() => handleRename(node.device_id, node.device_name)}
                         title="Rename Device"
                         style={{
-                          background: '#232326', border: '1px solid #27272a', color: '#a1a1aa',
+                          background: 'var(--well)', border: '1px solid var(--card-border)', color: 'var(--text-secondary)',
                           borderRadius: 6, padding: '4px 8px', cursor: 'pointer', display: 'flex', alignItems: 'center'
                         }}
                       >
@@ -324,7 +319,7 @@ export default function ScoutNodesPanel() {
                         title="Revoke Device"
                         style={{
                           background: 'rgba(239, 68, 68, 0.1)', border: '1px solid rgba(228, 25, 55, 0.35)',
-                          color: '#e41937', borderRadius: 6, padding: '4px 8px', cursor: 'pointer', display: 'flex', alignItems: 'center'
+                          color: 'var(--bad)', borderRadius: 6, padding: '4px 8px', cursor: 'pointer', display: 'flex', alignItems: 'center'
                         }}
                       >
                         <Trash2 size={12} />
@@ -346,11 +341,11 @@ export default function ScoutNodesPanel() {
                 </div>
                 <div>
                   <div style={{ color: 'var(--text-secondary)', fontSize: 11, marginBottom: 2 }}>LAST MASTER DB UPDATE</div>
-                  <div style={{ fontWeight: 700, fontFamily: 'var(--mono)', color: '#ffffff' }}>{node.last_db_write}</div>
+                  <div style={{ fontWeight: 700, fontFamily: 'var(--mono)', color: 'var(--text-primary)' }}>{node.last_db_write}</div>
                 </div>
                 <div>
                   <div style={{ color: 'var(--text-secondary)', fontSize: 11, marginBottom: 2 }}>SYNC RESULT</div>
-                  <div style={{ fontWeight: 700, color: '#ffffff' }}>{node.db_successes} Success / {node.db_failures} Fail</div>
+                  <div style={{ fontWeight: 700, color: 'var(--text-primary)' }}>{node.db_successes} Success / {node.db_failures} Fail</div>
                 </div>
               </div>
 
@@ -359,8 +354,8 @@ export default function ScoutNodesPanel() {
                 <div style={{ display: 'flex', gap: 16 }}>
                   <span>Captures: <strong>{node.captures_today}</strong></span>
                   <span>Enriched Today: <strong style={{ color: '#d4d4d8' }}>+{node.records_enriched}</strong></span>
-                  <span>New People: <strong style={{ color: '#ffffff' }}>+{node.new_records_created}</strong></span>
-                  <span>Fields Added: <strong style={{ color: '#ffffff' }}>+{node.fields_added}</strong></span>
+                  <span>New People: <strong style={{ color: 'var(--brand)' }}>+{node.new_records_created}</strong></span>
+                  <span>Fields Added: <strong style={{ color: 'var(--good)' }}>+{node.fields_added}</strong></span>
                 </div>
                 <div style={{ fontSize: 11, color: 'var(--text-secondary)', maxWidth: 300, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
                   Last URL: {node.last_page_observed}
@@ -379,10 +374,7 @@ export default function ScoutNodesPanel() {
             </p>
             <button
               onClick={() => setShowAddModal(true)}
-              style={{
-                padding: '9px 18px', background: '#ffffff', color: '#fff', border: 'none',
-                borderRadius: 8, fontSize: 13, fontWeight: 700, cursor: 'pointer'
-              }}
+              className="sylva-btn sylva-btn--primary"
             >
               + Add Your First Scout
             </button>

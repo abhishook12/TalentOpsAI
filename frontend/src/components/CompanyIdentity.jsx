@@ -70,7 +70,7 @@ export const CompanyIdentity = memo(function CompanyIdentity({
     gap: 16,
     padding: interactive ? '8px 12px' : 0,
     borderRadius: 6,
-    background: isHovered && interactive ? 'rgba(255,255,255,0.03)' : 'transparent',
+    background: isHovered && interactive ? 'var(--pill-bg, rgba(128,128,128,0.06))' : 'transparent',
     border: isHovered && interactive ? '1px solid var(--card-border)' : '1px solid transparent',
     transform: isHovered && interactive ? 'translateY(-1px)' : 'translateY(0)',
     transition: 'background 150ms var(--ease-out), border-color 150ms var(--ease-out), transform 150ms var(--ease-out)',

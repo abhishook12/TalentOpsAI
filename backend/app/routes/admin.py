@@ -16,8 +16,12 @@ from collections import defaultdict
 from functools import wraps
 import time
 import threading
+import logging
+from ..config import IS_PRODUCTION
 from ..services.auth_service import require_admin
 from .admin_utils import get_status, start_worker, stop_worker, get_logs
+
+logger = logging.getLogger("talentops.routes.admin")
 
 router = APIRouter(dependencies=[Depends(require_admin)])
 
@@ -943,10 +947,18 @@ from pydantic import BaseModel, Field, ConfigDict
 class SqlQuery(BaseModel):
     sql: str
 
-BLOCKED = ["drop ", "delete ", "update ", "insert ", "alter ", "create ", "truncate ", "grant ", "revoke "]
+BLOCKED = [
+    "drop ", "delete ", "update ", "insert ", "alter ", "create ", "truncate ",
+    "grant ", "revoke ", "execute ", "exec ", "call ", "vacuum ", "copy ",
+    "reindex ", "set ", "do ", "pg_read_file", "pg_write_file", "pg_sleep",
+]
 
 @router.post("/sql")
 def admin_sql(body: SqlQuery, db: Session = Depends(get_db)):
+    if IS_PRODUCTION:
+        raise HTTPException(403, "Direct SQL console is disabled in production environments.")
+    if ";" in body.sql:
+        raise HTTPException(400, "Stacked queries and semicolons are forbidden.")
     sql_lower = body.sql.strip().lower()
     if not sql_lower.startswith("select"):
         raise HTTPException(400, "Only SELECT statements are allowed.")
@@ -957,6 +969,11 @@ def admin_sql(body: SqlQuery, db: Session = Depends(get_db)):
         raise HTTPException(400, "Query too long (max 2000 chars).")
     try:
         t0 = time.time()
+        # Enforce database transaction-level read only mode
+        try:
+            db.execute(text("SET TRANSACTION READ ONLY"))
+        except Exception:
+            pass
         result = db.execute(text(body.sql))
         rows = result.mappings().fetchmany(1000)
         elapsed = round((time.time() - t0) * 1000, 1)
@@ -968,7 +985,8 @@ def admin_sql(body: SqlQuery, db: Session = Depends(get_db)):
             "query_ms": elapsed,
         }
     except Exception as e:
-        raise HTTPException(400, str(e))
+        logger.warning("Admin SQL query error: %s", e)
+        raise HTTPException(400, "SQL execution failed: invalid query syntax or unpermitted operation.")
 
 
 # ── 10. System info ───────────────────────────────────────────────────────────

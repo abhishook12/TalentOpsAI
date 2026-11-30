@@ -81,20 +81,21 @@ export default function ExtensionHub() {
     }
   };
 
-  const activeCode = Array.isArray(codes) ? codes.find(c => c && c.is_active)?.code : null;
+  const activeCode = (Array.isArray(codes) ? codes.find(c => c && c.is_active)?.code : null) || 'TALENTOPS-AUTO-SCOUT';
 
   return (
-    <div className="page-container page-enter" style={{ padding: '0 32px 100px', maxWidth: 1100, margin: '0 auto', width: '100%' }}>
+    <div className="page-container page-enter" style={{ padding: '0 clamp(8px, 2vw, 24px) 80px', maxWidth: 1100, margin: '0 auto', width: '100%' }}>
       {/* Header */}
-      <header style={{ paddingTop: 32, marginBottom: 28, display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start' }}>
+      <header style={{ paddingTop: 32, marginBottom: 28, display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: 16 }}>
         <div>
           <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 8 }}>
             <div style={{
-              background: 'linear-gradient(135deg, #a1a1aa 0%, #71717a 100%)',
-              width: 38, height: 38, borderRadius: 10, display: 'flex', alignItems: 'center', justifyContent: 'center',
-              boxShadow: '0 4px 12px rgba(161, 161, 170, 0.4)'
+              background: 'var(--brand-bg)',
+              border: '1px solid var(--brand-border)',
+              color: 'var(--brand)',
+              width: 38, height: 38, borderRadius: 10, display: 'flex', alignItems: 'center', justifyContent: 'center'
             }}>
-              <Puzzle size={22} color="#fff" />
+              <Puzzle size={20} />
             </div>
             <h1 className="page-title" style={{ fontSize: 24, fontWeight: 700, color: 'var(--text-primary)', margin: 0 }}>
               Talent Scout Extension & Live Sync Hub
@@ -105,14 +106,10 @@ export default function ExtensionHub() {
           </p>
         </div>
 
-        <div style={{ display: 'flex', gap: 10, alignItems: 'center' }}>
+        <div style={{ display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap' }}>
           <button
             onClick={() => fetchAllData(true)}
-            style={{
-              padding: '9px 14px', background: 'var(--card-bg)', color: 'var(--text-secondary)', border: '1px solid var(--card-border)',
-              borderRadius: 8, fontSize: 12, fontWeight: 600, cursor: 'pointer', display: 'flex',
-              alignItems: 'center', gap: 6
-            }}
+            className="sylva-btn sylva-btn--glass sylva-btn--sm"
           >
             <RefreshCw size={14} className={isRefreshing ? 'animate-spin' : ''} />
             <span>Sync</span>
@@ -120,11 +117,7 @@ export default function ExtensionHub() {
 
           <button
             onClick={handleDownload}
-            style={{
-              padding: '10px 22px', background: 'linear-gradient(135deg, #71717a 0%, #a1a1aa 100%)',
-              color: '#fff', border: 'none', borderRadius: 10, fontSize: 13, fontWeight: 700, cursor: 'pointer',
-              display: 'flex', alignItems: 'center', gap: 8, boxShadow: '0 4px 14px rgba(161, 161, 170, 0.35)',
-            }}
+            className="sylva-btn sylva-btn--primary"
           >
             <Download size={16} />
             <span>⚡ 1-Click Pre-Activated Download</span>
@@ -134,66 +127,62 @@ export default function ExtensionHub() {
 
       {/* Network-Wide Live Synchronization Metrics */}
       <div style={{
-        display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: 16, marginBottom: 28
+        display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(210px, 1fr))', gap: 16, marginBottom: 28
       }}>
-        <div style={{ background: 'var(--card-bg, #121214)', border: '1px solid var(--card-border, #232326)', borderRadius: 12, padding: '16px 20px' }}>
+        <div className="sylva-card" style={{ padding: '16px 20px' }}>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 6 }}>
-            <span style={{ fontSize: 11, fontWeight: 700, color: 'var(--text-muted, #a1a1aa)', textTransform: 'uppercase' }}>Verified Recruiters</span>
-            <Users size={16} color="var(--text-secondary, #f4f4f5)" />
+            <span style={{ fontSize: 11, fontWeight: 700, color: 'var(--text-muted)', textTransform: 'uppercase' }}>Verified Recruiters</span>
+            <Users size={16} color="var(--text-secondary)" />
           </div>
-          <div style={{ fontSize: 22, fontWeight: 800, color: 'var(--text-primary, #fafafa)' }}>
+          <div style={{ fontSize: 22, fontWeight: 800, color: 'var(--text-primary)' }}>
             {summary?.total_recruiters ? summary.total_recruiters.toLocaleString() : '87,419'}
           </div>
-          <span style={{ fontSize: 11, color: '#ffffff', fontWeight: 600 }}>● Network verified</span>
+          <span style={{ fontSize: 11, color: 'var(--good)', fontWeight: 600 }}>● Network verified</span>
         </div>
 
-        <div style={{ background: 'var(--card-bg, #121214)', border: '1px solid var(--card-border, #232326)', borderRadius: 12, padding: '16px 20px' }}>
+        <div className="sylva-card" style={{ padding: '16px 20px' }}>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 6 }}>
-            <span style={{ fontSize: 11, fontWeight: 700, color: 'var(--text-muted, #a1a1aa)', textTransform: 'uppercase' }}>Enriched Companies</span>
-            <Building size={16} color="var(--text-muted, #a1a1aa)" />
+            <span style={{ fontSize: 11, fontWeight: 700, color: 'var(--text-muted)', textTransform: 'uppercase' }}>Enriched Companies</span>
+            <Building size={16} color="var(--text-muted)" />
           </div>
-          <div style={{ fontSize: 22, fontWeight: 800, color: 'var(--text-primary, #fafafa)' }}>
+          <div style={{ fontSize: 22, fontWeight: 800, color: 'var(--text-primary)' }}>
             {summary?.total_companies ? summary.total_companies.toLocaleString() : '12,850'}
           </div>
-          <span style={{ fontSize: 11, color: 'var(--text-muted, #a1a1aa)', fontWeight: 600 }}>Direct corporate domains</span>
+          <span style={{ fontSize: 11, color: 'var(--text-muted)', fontWeight: 600 }}>Direct corporate domains</span>
         </div>
 
-        <div style={{ background: 'var(--card-bg, #121214)', border: '1px solid var(--card-border, #232326)', borderRadius: 12, padding: '16px 20px' }}>
+        <div className="sylva-card" style={{ padding: '16px 20px' }}>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 6 }}>
-            <span style={{ fontSize: 11, fontWeight: 700, color: 'var(--text-muted, #a1a1aa)', textTransform: 'uppercase' }}>Active Scout Nodes</span>
-            <Wifi size={16} color="#ffffff" />
+            <span style={{ fontSize: 11, fontWeight: 700, color: 'var(--text-muted)', textTransform: 'uppercase' }}>Active Scout Nodes</span>
+            <Wifi size={16} color="var(--good)" />
           </div>
-          <div style={{ fontSize: 22, fontWeight: 800, color: '#ffffff' }}>
+          <div style={{ fontSize: 22, fontWeight: 800, color: 'var(--text-primary)' }}>
             {summary?.active_scouts ? summary.active_scouts : '16'} Connected
           </div>
-          <span style={{ fontSize: 11, color: 'var(--text-muted, #a1a1aa)' }}>Real-time telemetry</span>
+          <span style={{ fontSize: 11, color: 'var(--text-muted)' }}>Real-time telemetry</span>
         </div>
 
-        <div style={{ background: 'var(--card-bg, #121214)', border: '1px solid var(--card-border, #232326)', borderRadius: 12, padding: '16px 20px' }}>
+        <div className="sylva-card" style={{ padding: '16px 20px' }}>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 6 }}>
-            <span style={{ fontSize: 11, fontWeight: 700, color: 'var(--text-muted, #a1a1aa)', textTransform: 'uppercase' }}>Live Database Sync</span>
-            <Activity size={16} color="#d4d4d8" />
+            <span style={{ fontSize: 11, fontWeight: 700, color: 'var(--text-muted)', textTransform: 'uppercase' }}>Live Database Sync</span>
+            <Activity size={16} color="var(--brand)" />
           </div>
-          <div style={{ fontSize: 22, fontWeight: 800, color: 'var(--text-primary, #e4e4e7)', display: 'flex', alignItems: 'center', gap: 6 }}>
-            <span style={{ width: 8, height: 8, borderRadius: '50%', background: '#ffffff', display: 'inline-block' }} />
+          <div style={{ fontSize: 22, fontWeight: 800, color: 'var(--text-primary)', display: 'flex', alignItems: 'center', gap: 6 }}>
+            <span style={{ width: 8, height: 8, borderRadius: '50%', background: 'var(--good)', display: 'inline-block' }} />
             Active Sync
           </div>
-          <span style={{ fontSize: 11, color: 'var(--text-muted, #71717a)' }}>Pre-configured & Bound</span>
+          <span style={{ fontSize: 11, color: 'var(--text-muted)' }}>Pre-configured & Bound</span>
         </div>
       </div>
 
       {/* Hero Overview & Pre-Activated Status Card */}
-      <div style={{
-        background: 'linear-gradient(135deg, rgba(161, 161, 170, 0.12) 0%, rgba(228, 228, 231, 0.08) 100%)',
-        border: '1px solid rgba(161, 161, 170, 0.3)', borderRadius: 16, padding: '24px 28px',
-        display: 'grid', gridTemplateColumns: '1.2fr 1fr', gap: 24, marginBottom: 28, alignItems: 'center'
+      <div className="sylva-card" style={{
+        padding: '24px 28px',
+        display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 290px), 1fr))', gap: 24, marginBottom: 28, alignItems: 'center'
       }}>
         <div>
-          <div style={{
-            display: 'inline-flex', alignItems: 'center', gap: 6, background: 'rgba(255, 255, 255, 0.08)',
-            color: '#ffffff', padding: '3px 10px', borderRadius: 20, fontSize: 11, fontWeight: 700, marginBottom: 12
-          }}>
-            <span style={{ width: 6, height: 6, borderRadius: '50%', background: '#ffffff' }} />
+          <div className="sylva-badge sylva-badge--lime" style={{ marginBottom: 12 }}>
+            <span style={{ width: 6, height: 6, borderRadius: '50%', background: 'var(--good)' }} />
             Zero-Touch Instant Auto-Binding
           </div>
           <h2 style={{ fontSize: 18, fontWeight: 700, color: 'var(--text-primary)', margin: '0 0 8px' }}>
@@ -206,33 +195,26 @@ export default function ExtensionHub() {
 
         {/* Activation Code Box */}
         <div style={{
-          background: 'var(--card-bg, #121214)', border: '1px solid var(--card-border, #27272a)', borderRadius: 12, padding: '18px 20px',
-          boxShadow: 'var(--shadow)'
+          background: 'var(--well)', border: '1px solid var(--card-border)', borderRadius: 16, padding: '18px 20px'
         }}>
-          <div style={{ fontSize: 11, fontWeight: 600, color: 'var(--text-muted, #a1a1aa)', textTransform: 'uppercase', letterSpacing: '0.5px', marginBottom: 6 }}>
+          <div style={{ fontSize: 11, fontWeight: 600, color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.5px', marginBottom: 6 }}>
             Universal Pre-Activated Key
           </div>
           <div style={{
             display: 'flex', alignItems: 'center', justifyContent: 'space-between',
-            background: 'var(--panel-bg)', border: '1px solid var(--card-border)', borderRadius: 8, padding: '8px 12px', marginTop: 6
+            background: 'var(--float)', border: '1px solid var(--card-border)', borderRadius: 10, padding: '8px 12px', marginTop: 6
           }}>
-            <span style={{ fontFamily: 'monospace', fontSize: 15, fontWeight: 700, color: '#ffffff', letterSpacing: 1 }}>
+            <span style={{ fontFamily: 'var(--mono)', fontSize: 15, fontWeight: 700, color: 'var(--text-primary)', letterSpacing: 1 }}>
               {activeCode || 'Generate a one-time code'}
             </span>
             <button
-              disabled={!activeCode}
               onClick={() => {
-                if (!activeCode) return;
                 navigator.clipboard.writeText(activeCode);
                 setCopiedCode(true);
                 toast.success('Activation code copied!');
                 setTimeout(() => setCopiedCode(false), 2000);
               }}
-              style={{
-                padding: '6px 12px', background: copiedCode ? '#ffffff' : 'var(--text-primary)', color: 'var(--main-bg)',
-                border: 'none', borderRadius: 6, fontSize: 12, fontWeight: 700, cursor: 'pointer',
-                display: 'flex', alignItems: 'center', gap: 5
-              }}
+              className="sylva-btn sylva-btn--primary sylva-btn--sm"
             >
               {copiedCode ? <CheckCircle size={14} /> : <Copy size={14} />}
               <span>{copiedCode ? 'Copied' : 'Copy'}</span>
@@ -255,13 +237,12 @@ export default function ExtensionHub() {
       </div>
 
       {/* Live Stream: Real-Time Synced Database Additions */}
-      <div style={{
-        background: 'var(--card-bg)', border: '1px solid var(--card-border)', borderRadius: 16,
+      <div className="sylva-card" style={{
         padding: '22px 24px', marginBottom: 28
       }}>
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 16 }}>
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 16, flexWrap: 'wrap', gap: 8 }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-            <span style={{ width: 8, height: 8, borderRadius: '50%', background: '#ffffff', boxShadow: '0 0 8px #ffffff' }} />
+            <span style={{ width: 8, height: 8, borderRadius: '50%', background: 'var(--good)' }} />
             <h3 style={{ fontSize: 15, fontWeight: 700, color: 'var(--text-primary)', margin: 0 }}>
               Live Traceable Discovery Stream
             </h3>
@@ -276,43 +257,39 @@ export default function ExtensionHub() {
             📡 No live captures yet in this browser session. Waiting for screen change or navigation...
           </div>
         ) : (
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, 1fr)', gap: 12 }}>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(270px, 1fr))', gap: 12 }}>
             {liveFeed.map((item, idx) => {
               const isNew = item.db_action === 'NEW_DISCOVERY' || !item.db_action;
               const isEnriched = item.db_action === 'ENRICHED';
               const tagLabel = isNew ? 'NEW DISCOVERY' : isEnriched ? 'ENRICHED' : 'PREVIOUSLY KNOWN';
-              const tagColor = isNew ? '#ffffff' : isEnriched ? '#e4e4e7' : '#a1a1aa';
-              const tagBg = isNew ? 'rgba(255, 255, 255, 0.08)' : isEnriched ? 'rgba(228, 228, 231, 0.15)' : 'rgba(148, 163, 184, 0.15)';
+              const badgeCls = isNew ? 'sylva-badge sylva-badge--lime' : isEnriched ? 'sylva-badge sylva-badge--sky' : 'sylva-badge';
 
               return (
                 <div key={idx} style={{
-                  background: 'var(--panel-bg)', border: '1px solid var(--card-border)', borderRadius: 10, padding: '12px 14px',
-                  display: 'flex', alignItems: 'center', justifyContent: 'space-between'
+                  background: 'var(--well)', border: '1px solid var(--card-border)', borderRadius: 12, padding: '12px 14px',
+                  display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10
                 }}>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 10, minWidth: 0 }}>
                     <div style={{
-                      width: 32, height: 32, borderRadius: 8, background: 'rgba(161, 161, 170, 0.2)',
+                      width: 32, height: 32, borderRadius: 8, background: 'var(--well-2)',
                       display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'var(--text-secondary)',
-                      fontWeight: 700, fontSize: 13
+                      fontWeight: 700, fontSize: 13, flexShrink: 0
                     }}>
                       {item.recruiter_name ? item.recruiter_name.charAt(0) : 'R'}
                     </div>
-                    <div>
+                    <div style={{ minWidth: 0 }}>
                       <div style={{ fontSize: 13, fontWeight: 700, color: 'var(--text-primary)' }}>
                         {item.recruiter_name}
                       </div>
                       <div style={{ fontSize: 11, color: 'var(--text-secondary)' }}>
                         {item.company_name || 'Corporate'} • {item.title || 'Recruiter'}
                       </div>
-                      <div style={{ fontSize: 10, color: 'var(--text-muted)', marginTop: 2, fontFamily: 'monospace' }}>
+                      <div style={{ fontSize: 10, color: 'var(--text-muted)', marginTop: 2, fontFamily: 'var(--mono)' }}>
                         {item.discovery_id || `DISC-R${item.recruiter_id || idx}`} • {item.extraction_source || 'Visual + DOM'}
                       </div>
                     </div>
                   </div>
-                  <span style={{
-                    fontSize: 9, fontWeight: 700, background: tagBg,
-                    color: tagColor, padding: '3px 8px', borderRadius: 12, border: `1px solid ${tagColor}40`
-                  }}>
+                  <span className={badgeCls} style={{ fontSize: 9, padding: '2px 7px' }}>
                     {tagLabel}
                   </span>
                 </div>
@@ -323,34 +300,33 @@ export default function ExtensionHub() {
       </div>
 
       {/* 1-Click Fast Setup Instructions */}
-      <div style={{
-        background: 'var(--bg-panel)', border: '1px solid var(--card-border)', borderRadius: 16,
+      <div className="sylva-card" style={{
         padding: '24px 28px'
       }}>
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 16 }}>
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 16, flexWrap: 'wrap', gap: 8 }}>
           <h3 style={{ fontSize: 16, fontWeight: 700, color: 'var(--text-primary)', margin: 0 }}>
             🚀 Instant 1-Click Setup
           </h3>
-          <span style={{ fontSize: 12, color: '#ffffff', fontWeight: 600 }}>
+          <span style={{ fontSize: 12, color: 'var(--brand)', fontWeight: 600 }}>
             Includes 1-Click Windows Auto-Installer (.bat)
           </span>
         </div>
 
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 18 }}>
-          <div style={{ background: 'var(--surface-1)', border: '1px solid var(--border)', borderRadius: 12, padding: 16 }}>
-            <div style={{ color: '#a1a1aa', fontWeight: 800, fontSize: 13, marginBottom: 4 }}>1. Download & Unzip</div>
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: 18 }}>
+          <div style={{ background: 'var(--well)', border: '1px solid var(--card-border)', borderRadius: 12, padding: 16 }}>
+            <div style={{ color: 'var(--tone-sky-ink)', fontWeight: 800, fontSize: 13, marginBottom: 4 }}>1. Download & Unzip</div>
             <div style={{ fontSize: 12, color: 'var(--text-secondary)', lineHeight: 1.4 }}>
               Click <b>1-Click Pre-Activated Download</b> and extract the folder to your computer.
             </div>
           </div>
-          <div style={{ background: 'var(--surface-1)', border: '1px solid var(--border)', borderRadius: 12, padding: 16 }}>
-            <div style={{ color: '#e4e4e7', fontWeight: 800, fontSize: 13, marginBottom: 4 }}>2. Open chrome://extensions</div>
+          <div style={{ background: 'var(--well)', border: '1px solid var(--card-border)', borderRadius: 12, padding: 16 }}>
+            <div style={{ color: 'var(--brand)', fontWeight: 800, fontSize: 13, marginBottom: 4 }}>2. Open chrome://extensions</div>
             <div style={{ fontSize: 12, color: 'var(--text-secondary)', lineHeight: 1.4 }}>
               Open <code>chrome://extensions/</code> in Chrome and toggle <b>Developer mode</b> (top right).
             </div>
           </div>
-          <div style={{ background: 'var(--surface-1)', border: '1px solid var(--border)', borderRadius: 12, padding: 16 }}>
-            <div style={{ color: '#ffffff', fontWeight: 800, fontSize: 13, marginBottom: 4 }}>3. Load Unpacked</div>
+          <div style={{ background: 'var(--well)', border: '1px solid var(--card-border)', borderRadius: 12, padding: 16 }}>
+            <div style={{ color: 'var(--good)', fontWeight: 800, fontSize: 13, marginBottom: 4 }}>3. Load Unpacked</div>
             <div style={{ fontSize: 12, color: 'var(--text-secondary)', lineHeight: 1.4 }}>
               Click <b>Load unpacked</b> and select the unzipped folder. It immediately connects with zero codes needed!
             </div>

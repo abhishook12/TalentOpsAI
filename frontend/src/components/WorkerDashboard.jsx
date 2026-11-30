@@ -76,19 +76,20 @@ export default function WorkerDashboard() {
   };
 
   return (
-    <div style={{ padding: '24px', background: 'linear-gradient(135deg, #121214, #161618, #374151)', borderRadius: '8px', boxShadow: '0 10px 15px -3px rgba(0, 0, 0, 0.5)', minHeight: '400px' }}>
-      <h2 style={{ fontSize: '24px', fontWeight: 500, color: 'var(--text-primary)', marginBottom: '16px' }}>Worker Dashboard</h2>
+    <div className="sylva-card" style={{ padding: '24px', minHeight: '400px' }}>
+      <h2 style={{ fontSize: '20px', fontWeight: 700, color: 'var(--text-primary)', marginBottom: '16px' }}>Worker Dashboard</h2>
       {loading ? (
-        <div style={{ color: '#9ca3af' }}>Loading...</div>
+        <div style={{ color: 'var(--text-muted)' }}>Loading...</div>
       ) : (
-        <table style={{ width: '100%', textAlign: 'left', background: 'var(--bg-surface)', backdropFilter: 'blur(4px)', borderRadius: '8px', overflow: 'hidden', borderCollapse: 'collapse' }}>
-          <thead style={{ background: 'var(--brand-bg)' }}>
+        <div className="sylva-table-wrap">
+        <table className="sylva-table sylva-table--stack" style={{ width: '100%', textAlign: 'left', borderCollapse: 'collapse' }}>
+          <thead style={{ background: 'var(--table-header-bg)' }}>
             <tr>
-              <th style={{ padding: '12px 16px', color: '#e5e7eb', borderBottom: '1px solid var(--card-border)' }}>Name</th>
-              <th style={{ padding: '12px 16px', color: '#e5e7eb', borderBottom: '1px solid var(--card-border)' }}>PID</th>
-              <th style={{ padding: '12px 16px', color: '#e5e7eb', borderBottom: '1px solid var(--card-border)' }}>Status</th>
-              <th style={{ padding: '12px 16px', color: '#e5e7eb', borderBottom: '1px solid var(--card-border)' }}>Uptime (s)</th>
-              <th style={{ padding: '12px 16px', color: '#e5e7eb', borderBottom: '1px solid var(--card-border)' }}>Control</th>
+              <th style={{ padding: '12px 16px', color: 'var(--text-secondary)', borderBottom: '1px solid var(--card-border)' }}>Name</th>
+              <th style={{ padding: '12px 16px', color: 'var(--text-secondary)', borderBottom: '1px solid var(--card-border)' }}>PID</th>
+              <th style={{ padding: '12px 16px', color: 'var(--text-secondary)', borderBottom: '1px solid var(--card-border)' }}>Status</th>
+              <th style={{ padding: '12px 16px', color: 'var(--text-secondary)', borderBottom: '1px solid var(--card-border)' }}>Uptime (s)</th>
+              <th style={{ padding: '12px 16px', color: 'var(--text-secondary)', borderBottom: '1px solid var(--card-border)' }}>Control</th>
             </tr>
           </thead>
           <tbody>
@@ -97,33 +98,33 @@ export default function WorkerDashboard() {
                 <tr
                   style={{
                     borderBottom: '1px solid var(--card-border)',
-                    backgroundColor: w.status === 'running' ? 'rgba(255, 255, 255, 0.08)' : 'transparent',
+                    backgroundColor: w.status === 'running' ? 'var(--brand-bg)' : 'transparent',
                     transition: 'background-color 0.2s'
                   }}
                 >
-                  <td style={{ padding: '12px 16px', color: '#f3f4f6' }}>{w.name}</td>
-                  <td style={{ padding: '12px 16px', color: '#f3f4f6' }}>{w.pid ?? "—"}</td>
-                  <td style={{ padding: '12px 16px', color: '#f3f4f6', textTransform: 'capitalize' }}>{w.status}</td>
-                  <td style={{ padding: '12px 16px', color: '#f3f4f6' }}>{w.uptime_seconds?.toFixed(2) ?? "—"}</td>
-                  <td style={{ padding: '12px 16px', display: 'flex', gap: '8px' }}>
+                  <td data-label="Name" style={{ padding: '12px 16px', color: 'var(--text-primary)', fontWeight: 600 }}>{w.name}</td>
+                  <td data-label="PID" style={{ padding: '12px 16px', color: 'var(--text-secondary)' }}>{w.pid ?? "—"}</td>
+                  <td data-label="Status" style={{ padding: '12px 16px', color: w.status === 'running' ? 'var(--good)' : 'var(--text-muted)', textTransform: 'capitalize', fontWeight: 600 }}>{w.status}</td>
+                  <td data-label="Uptime" style={{ padding: '12px 16px', color: 'var(--text-secondary)' }}>{w.uptime_seconds?.toFixed(2) ?? "—"}</td>
+                  <td data-label="Control" style={{ padding: '12px 16px', display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
                     {w.status === "running" ? (
                       <button
                         onClick={() => toggle(w.name, "stop")}
-                        style={{ padding: '6px 12px', background: '#e41937', color: '#ffffff', border: 'none', borderRadius: '4px', cursor: 'pointer', fontSize: '14px' }}
+                        className="sylva-btn sylva-btn--danger sylva-btn--sm"
                       >
                         Stop
                       </button>
                     ) : (
                       <button
                         onClick={() => toggle(w.name, "start")}
-                        style={{ padding: '6px 12px', background: '#e4e4e7', color: '#ffffff', border: 'none', borderRadius: '4px', cursor: 'pointer', fontSize: '14px' }}
+                        className="sylva-btn sylva-btn--primary sylva-btn--sm"
                       >
                         Start
                       </button>
                     )}
                     <button
                       onClick={() => setExpandedWorker(expandedWorker === w.name ? null : w.name)}
-                      style={{ padding: '6px 12px', background: 'var(--brand-bg)', color: 'var(--text-primary)', border: '1px solid var(--card-border)', borderRadius: '4px', cursor: 'pointer', fontSize: '14px' }}
+                      className="sylva-btn sylva-btn--glass sylva-btn--sm"
                     >
                       {expandedWorker === w.name ? "Hide Logs" : "View Logs"}
                     </button>
@@ -138,12 +139,12 @@ export default function WorkerDashboard() {
                     >
                       <td colSpan="5" style={{ padding: 0 }}>
                         <div style={{
-                          background: '#000', padding: '16px', fontFamily: 'monospace', fontSize: '13px',
-                          color: '#e4e4e7', height: '300px', overflowY: 'auto', margin: '0 16px 16px 16px',
-                          borderRadius: '6px', border: '1px solid #374151'
+                          background: 'var(--well)', padding: '16px', fontFamily: 'var(--mono)', fontSize: '13px',
+                          color: 'var(--text-primary)', height: '300px', overflowY: 'auto', margin: '0 16px 16px 16px',
+                          borderRadius: '12px', border: '1px solid var(--card-border)'
                         }}>
                           {logs.length === 0 ? (
-                            <span style={{ color: '#6b7280' }}>No logs output yet.</span>
+                            <span style={{ color: 'var(--text-muted)' }}>No logs output yet.</span>
                           ) : (
                             logs.map((log, i) => <div key={i} style={{ marginBottom: '4px', wordBreak: 'break-all' }}>{log}</div>)
                           )}
@@ -157,6 +158,7 @@ export default function WorkerDashboard() {
             ))}
           </tbody>
         </table>
+        </div>
       )}
       
       <div style={{ marginTop: '32px' }}>

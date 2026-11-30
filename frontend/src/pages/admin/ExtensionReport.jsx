@@ -1,4 +1,5 @@
 import { useState, useEffect, useCallback } from 'react'
+import { Check, Copy, Puzzle, Radio, Rocket, X, Zap } from 'lucide-react'
 import api from '../../services/api'
 
 export default function ExtensionReport() {
@@ -77,40 +78,35 @@ export default function ExtensionReport() {
   const activeCode = codes.find(c => c.is_active)?.code || 'TALENTOPS-UUL8MORQ'
 
   return (
-    <div style={{ padding: '24px', maxWidth: 1100, margin: '0 auto' }}>
+    <div className="page-enter" style={{ padding: '20px 16px', maxWidth: 1120, margin: '0 auto' }}>
       {/* Header */}
-      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 20 }}>
+      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 14, marginBottom: 20 }}>
         <div>
-          <h1 style={{ fontSize: 22, fontWeight: 700, color: 'var(--text-primary)', margin: 0 }}>
-            🧩 Extension Activity Report
+          <h1 style={{ fontSize: 22, fontWeight: 750, color: 'var(--text)', margin: 0, display: 'flex', alignItems: 'center', gap: 10 }}>
+            <Puzzle size={20} style={{ color: 'var(--brand)' }} />
+            Extension Activity Report
           </h1>
-          <p style={{ color: 'var(--text-secondary)', margin: '4px 0 0', fontSize: 13 }}>
+          <p style={{ color: 'var(--muted)', margin: '4px 0 0', fontSize: 13 }}>
             Universal Scout activity from all installed extension instances
           </p>
         </div>
-        <div style={{ display: 'flex', gap: 10, alignItems: 'center' }}>
+        <div style={{ display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap' }}>
           <button
+            type="button"
             onClick={handleDownloadAndInstall}
-            style={{
-              padding: '8px 16px', borderRadius: 8, border: 'none', fontSize: 13, fontWeight: 700,
-              background: 'linear-gradient(135deg, #71717a 0%, #a1a1aa 100%)',
-              color: '#fff', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: 6,
-              boxShadow: '0 2px 10px rgba(161, 161, 170, 0.35)',
-            }}
+            className="sylva-btn sylva-btn--sm sylva-btn--primary"
           >
-            <span>⚡ 1-Click Install Extension</span>
+            <Zap size={14} />
+            1-Click Install Extension
           </button>
-          <div style={{ display: 'flex', gap: 4, background: '#232326', padding: 3, borderRadius: 8, border: '1px solid #27272a' }}>
+          <div style={{ display: 'flex', gap: 4, background: 'var(--well)', padding: 3, borderRadius: 10, border: '1px solid var(--line)' }}>
             {[7, 14, 30, 90].map(d => (
               <button
                 key={d}
+                type="button"
                 onClick={() => setDays(d)}
-                style={{
-                  padding: '5px 12px', borderRadius: 6, border: 'none', fontSize: 12, fontWeight: 600,
-                  background: days === d ? '#a1a1aa' : 'transparent',
-                  color: days === d ? '#ffffff' : '#a1a1aa',
-                  cursor: 'pointer',
-                }}
+                className={`sylva-btn sylva-btn--sm ${days === d ? 'sylva-btn--primary' : 'sylva-btn--ghost'}`}
+                style={{ padding: '4px 10px', fontSize: 12 }}
               >
                 {d}d
               </button>
@@ -120,51 +116,51 @@ export default function ExtensionReport() {
       </div>
 
       {/* 1-Click Installation Banner */}
-      <div style={{
-        background: 'linear-gradient(135deg, rgba(161, 161, 170, 0.15) 0%, rgba(228, 228, 231, 0.08) 100%)',
-        border: '1px solid rgba(161, 161, 170, 0.35)', borderRadius: 12, padding: '16px 20px',
-        display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 24,
+      <div className="sylva-card" style={{
+        background: 'var(--brand-bg)',
+        border: '1px solid var(--brand-border)',
+        padding: '16px 20px',
+        display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 14, marginBottom: 22,
       }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: 14 }}>
           <div style={{
-            fontSize: 24, background: 'rgba(161, 161, 170, 0.25)', width: 44, height: 44,
-            borderRadius: 10, display: 'flex', alignItems: 'center', justifyContent: 'center',
+            background: 'var(--well)', border: '1px solid var(--line)', color: 'var(--brand)', width: 44, height: 44,
+            borderRadius: 12, display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0,
           }}>
-            📡
+            <Radio size={20} />
           </div>
           <div>
-            <div style={{ fontSize: 14, fontWeight: 700, color: 'var(--text-primary)' }}>
+            <div style={{ fontSize: 14, fontWeight: 700, color: 'var(--text)' }}>
               Add Talent Scout to your Browser
             </div>
-            <div style={{ fontSize: 12, color: 'var(--text-secondary)', marginTop: 2 }}>
+            <div style={{ fontSize: 12.5, color: 'var(--muted)', marginTop: 2 }}>
               Passively enriches your database with verified recruiters from LinkedIn, Gmail, and job sites as you browse.
             </div>
           </div>
         </div>
         <button
+          type="button"
           onClick={handleDownloadAndInstall}
-          style={{
-            padding: '9px 20px', background: '#a1a1aa', color: '#ffffff', border: 'none',
-            borderRadius: 8, fontSize: 12, fontWeight: 700, cursor: 'pointer', whiteSpace: 'nowrap',
-            boxShadow: '0 2px 10px rgba(161, 161, 170, 0.4)',
-          }}
+          className="sylva-btn sylva-btn--sm sylva-btn--primary"
+          style={{ whiteSpace: 'nowrap' }}
         >
-          Download & Setup
+          Download &amp; Setup
         </button>
       </div>
 
       {/* Tabs */}
-      <div style={{ display: 'flex', gap: 2, borderBottom: '1px solid var(--border)', marginBottom: 24 }}>
+      <div style={{ display: 'flex', gap: 4, borderBottom: '1px solid var(--line)', marginBottom: 22, overflowX: 'auto' }}>
         {['overview', 'devices', 'codes'].map(t => (
           <button
             key={t}
+            type="button"
             onClick={() => setTab(t)}
             style={{
-              padding: '8px 18px', border: 'none', background: 'none', fontSize: 13,
-              fontWeight: tab === t ? 700 : 400,
-              color: tab === t ? 'var(--brand)' : 'var(--text-secondary)',
+              padding: '9px 16px', border: 'none', background: 'none', fontSize: 13,
+              fontWeight: tab === t ? 700 : 500,
+              color: tab === t ? 'var(--brand)' : 'var(--muted)',
               borderBottom: tab === t ? '2px solid var(--brand)' : '2px solid transparent',
-              cursor: 'pointer', textTransform: 'capitalize',
+              cursor: 'pointer', textTransform: 'capitalize', whiteSpace: 'nowrap',
             }}
           >
             {t === 'codes' ? 'Activation Codes' : t.charAt(0).toUpperCase() + t.slice(1)}
@@ -173,7 +169,7 @@ export default function ExtensionReport() {
       </div>
 
       {loading && (
-        <div style={{ color: 'var(--text-secondary)', fontSize: 13, textAlign: 'center', padding: 40 }}>
+        <div style={{ color: 'var(--muted)', fontSize: 13, textAlign: 'center', padding: 40 }}>
           Loading report...
         </div>
       )}
@@ -181,49 +177,43 @@ export default function ExtensionReport() {
       {!loading && report && tab === 'overview' && (
         <>
           {/* Totals */}
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 12, marginBottom: 28 }}>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(190px, 1fr))', gap: 12, marginBottom: 22 }}>
             {[
-              { label: 'Contacts Accepted', val: report.totals.accepted, color: '#ffffff' },
-              { label: 'Duplicates Skipped', val: report.totals.duplicates, color: '#d4d4d8' },
-              { label: 'Total Received', val: report.totals.received, color: '#a1a1aa' },
+              { label: 'Contacts Accepted', val: report.totals.accepted, color: 'var(--brand)' },
+              { label: 'Duplicates Skipped', val: report.totals.duplicates, color: 'var(--warning)' },
+              { label: 'Total Received', val: report.totals.received, color: 'var(--sky)' },
             ].map(s => (
-              <div key={s.label} style={{
-                background: 'var(--surface-1)', borderRadius: 12, padding: '20px 24px',
-                border: '1px solid var(--border)',
-              }}>
+              <div key={s.label} className="sylva-card" style={{ padding: '18px 22px' }}>
                 <div style={{ fontSize: 28, fontWeight: 800, color: s.color }}>
                   {s.val.toLocaleString()}
                 </div>
-                <div style={{ fontSize: 12, color: 'var(--text-secondary)', marginTop: 4 }}>{s.label}</div>
+                <div style={{ fontSize: 12, color: 'var(--faint)', marginTop: 4 }}>{s.label}</div>
               </div>
             ))}
           </div>
 
           {/* Daily Breakdown */}
-          <div style={{
-            background: 'var(--surface-1)', borderRadius: 12, border: '1px solid var(--border)',
-            padding: 20, marginBottom: 24,
-          }}>
-            <h3 style={{ margin: '0 0 16px', fontSize: 14, fontWeight: 700, color: 'var(--text-primary)' }}>
+          <div className="sylva-card" style={{ padding: 20, marginBottom: 22 }}>
+            <h3 style={{ margin: '0 0 16px', fontSize: 14, fontWeight: 700, color: 'var(--text)' }}>
               Daily Activity
             </h3>
             <div style={{ overflowX: 'auto' }}>
               <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 13 }}>
                 <thead>
-                  <tr style={{ color: 'var(--text-secondary)', textAlign: 'left' }}>
+                  <tr style={{ color: 'var(--faint)', textAlign: 'left' }}>
                     {['Date', 'Received', 'Accepted', 'Duplicates', 'Active Devices'].map(h => (
-                      <th key={h} style={{ padding: '8px 12px', fontWeight: 600, fontSize: 12, borderBottom: '1px solid var(--border)' }}>{h}</th>
+                      <th key={h} style={{ padding: '8px 12px', fontWeight: 650, fontSize: 12, borderBottom: '1px solid var(--line)' }}>{h}</th>
                     ))}
                   </tr>
                 </thead>
                 <tbody>
                   {report.daily_summary.map((row, i) => (
-                    <tr key={i} style={{ borderBottom: '1px solid var(--border)' }}>
-                      <td style={{ padding: '10px 12px', color: 'var(--text-primary)', fontWeight: 500 }}>{row.day}</td>
-                      <td style={{ padding: '10px 12px', color: '#a1a1aa' }}>{row.received}</td>
-                      <td style={{ padding: '10px 12px', color: '#ffffff', fontWeight: 700 }}>{row.accepted}</td>
-                      <td style={{ padding: '10px 12px', color: '#d4d4d8' }}>{row.duplicates}</td>
-                      <td style={{ padding: '10px 12px', color: 'var(--text-secondary)' }}>{row.active_devices}</td>
+                    <tr key={i} style={{ borderBottom: '1px solid var(--line)' }}>
+                      <td style={{ padding: '10px 12px', color: 'var(--text)', fontWeight: 550 }}>{row.day}</td>
+                      <td style={{ padding: '10px 12px', color: 'var(--muted)' }}>{row.received}</td>
+                      <td style={{ padding: '10px 12px', color: 'var(--brand)', fontWeight: 700 }}>{row.accepted}</td>
+                      <td style={{ padding: '10px 12px', color: 'var(--warning)' }}>{row.duplicates}</td>
+                      <td style={{ padding: '10px 12px', color: 'var(--muted)' }}>{row.active_devices}</td>
                     </tr>
                   ))}
                 </tbody>
@@ -232,25 +222,23 @@ export default function ExtensionReport() {
           </div>
 
           {/* Top Source Sites */}
-          <div style={{
-            background: 'var(--surface-1)', borderRadius: 12, border: '1px solid var(--border)', padding: 20,
-          }}>
-            <h3 style={{ margin: '0 0 16px', fontSize: 14, fontWeight: 700, color: 'var(--text-primary)' }}>
+          <div className="sylva-card" style={{ padding: 20 }}>
+            <h3 style={{ margin: '0 0 16px', fontSize: 14, fontWeight: 700, color: 'var(--text)' }}>
               Top Source Sites
             </h3>
             <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
               {report.top_source_sites.map((s, i) => (
                 <div key={i} style={{
-                  background: 'var(--surface-2)', borderRadius: 8, padding: '6px 14px',
-                  fontSize: 12, color: 'var(--text-primary)', display: 'flex', alignItems: 'center', gap: 8,
+                  background: 'var(--well)', border: '1px solid var(--line)', borderRadius: 10, padding: '6px 14px',
+                  fontSize: 12, color: 'var(--text)', display: 'flex', alignItems: 'center', gap: 8,
                 }}>
                   <img src={`https://logos.hunter.io/${s.site}`} style={{ width: 14, height: 14, borderRadius: 3, objectFit: 'contain' }} alt="" />
                   <span>{s.site}</span>
-                  <span style={{ color: '#ffffff', fontWeight: 700 }}>+{s.contacts}</span>
+                  <span style={{ color: 'var(--brand)', fontWeight: 700 }}>+{s.contacts}</span>
                 </div>
               ))}
               {report.top_source_sites.length === 0 && (
-                <span style={{ color: 'var(--text-secondary)', fontSize: 13 }}>No data yet</span>
+                <span style={{ color: 'var(--muted)', fontSize: 13 }}>No data yet</span>
               )}
             </div>
           </div>
@@ -258,43 +246,43 @@ export default function ExtensionReport() {
       )}
 
       {!loading && report && tab === 'devices' && (
-        <div style={{ background: 'var(--surface-1)', borderRadius: 12, border: '1px solid var(--border)', padding: 20 }}>
-          <h3 style={{ margin: '0 0 16px', fontSize: 14, fontWeight: 700, color: 'var(--text-primary)' }}>
+        <div className="sylva-card" style={{ padding: 20 }}>
+          <h3 style={{ margin: '0 0 16px', fontSize: 14, fontWeight: 700, color: 'var(--text)' }}>
             {report.devices.length} Registered Device{report.devices.length !== 1 ? 's' : ''}
           </h3>
           <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
             {report.devices.map((d, i) => (
               <div key={i} style={{
-                background: 'var(--surface-2)', borderRadius: 10, padding: '14px 18px',
-                display: 'flex', alignItems: 'center', justifyContent: 'space-between',
-                border: '1px solid var(--border)',
+                background: 'var(--well)', borderRadius: 12, padding: '14px 18px',
+                display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 12,
+                border: '1px solid var(--line)',
               }}>
                 <div>
-                  <div style={{ fontSize: 12, fontFamily: 'monospace', color: 'var(--text-primary)', fontWeight: 600 }}>
+                  <div style={{ fontSize: 12.5, fontFamily: 'var(--mono)', color: 'var(--text)', fontWeight: 600 }}>
                     {d.device_id}
                   </div>
-                  <div style={{ fontSize: 11, color: 'var(--text-secondary)', marginTop: 3 }}>
+                  <div style={{ fontSize: 11.5, color: 'var(--faint)', marginTop: 3 }}>
                     First seen: {d.first_seen?.slice(0, 19)} · Last active: {d.last_seen?.slice(0, 19)} · v{d.version || '?'}
                   </div>
                 </div>
                 <div style={{ display: 'flex', gap: 16, alignItems: 'center', textAlign: 'right' }}>
                   <div>
-                    <div style={{ fontSize: 18, fontWeight: 800, color: '#ffffff' }}>{(d.total_accepted || 0).toLocaleString()}</div>
-                    <div style={{ fontSize: 11, color: 'var(--text-secondary)' }}>accepted</div>
+                    <div style={{ fontSize: 18, fontWeight: 800, color: 'var(--brand)' }}>{(d.total_accepted || 0).toLocaleString()}</div>
+                    <div style={{ fontSize: 11, color: 'var(--faint)' }}>accepted</div>
                   </div>
                   <div>
-                    <div style={{ fontSize: 18, fontWeight: 800, color: '#d4d4d8' }}>{(d.total_duplicates || 0).toLocaleString()}</div>
-                    <div style={{ fontSize: 11, color: 'var(--text-secondary)' }}>dupes</div>
+                    <div style={{ fontSize: 18, fontWeight: 800, color: 'var(--warning)' }}>{(d.total_duplicates || 0).toLocaleString()}</div>
+                    <div style={{ fontSize: 11, color: 'var(--faint)' }}>dupes</div>
                   </div>
                   <div style={{
                     width: 8, height: 8, borderRadius: '50%',
-                    background: d.is_active ? '#ffffff' : '#e41937',
+                    background: d.is_active ? 'var(--good)' : 'var(--bad)',
                   }} />
                 </div>
               </div>
             ))}
             {report.devices.length === 0 && (
-              <p style={{ color: 'var(--text-secondary)', fontSize: 13, textAlign: 'center', padding: '20px 0' }}>
+              <p style={{ color: 'var(--muted)', fontSize: 13, textAlign: 'center', padding: '20px 0' }}>
                 No devices activated yet. Share an activation code below.
               </p>
             )}
@@ -305,30 +293,23 @@ export default function ExtensionReport() {
       {tab === 'codes' && (
         <div>
           {/* Create Code */}
-          <div style={{
-            background: 'var(--surface-1)', borderRadius: 12, border: '1px solid var(--border)',
-            padding: 20, marginBottom: 20,
-          }}>
-            <h3 style={{ margin: '0 0 14px', fontSize: 14, fontWeight: 700, color: 'var(--text-primary)' }}>
+          <div className="sylva-card" style={{ padding: 20, marginBottom: 20 }}>
+            <h3 style={{ margin: '0 0 14px', fontSize: 14, fontWeight: 700, color: 'var(--text)' }}>
               Create New Activation Code
             </h3>
-            <div style={{ display: 'flex', gap: 10 }}>
+            <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
               <input
                 value={newCodeLabel}
                 onChange={e => setNewCodeLabel(e.target.value)}
                 placeholder='Label (e.g. "Shared with recruiting team")'
-                style={{
-                  flex: 1, padding: '9px 14px', background: 'var(--surface-2)',
-                  border: '1px solid var(--border)', borderRadius: 8, color: 'var(--text-primary)', fontSize: 13,
-                }}
+                className="sylva-input"
+                style={{ flex: '1 1 220px' }}
               />
               <button
+                type="button"
                 onClick={createCode}
                 disabled={codeLoading}
-                style={{
-                  padding: '9px 20px', background: 'var(--brand)', color: '#fff',
-                  border: 'none', borderRadius: 8, fontWeight: 700, fontSize: 13, cursor: 'pointer',
-                }}
+                className="sylva-btn sylva-btn--primary"
               >
                 {codeLoading ? 'Creating…' : '+ Generate Code'}
               </button>
@@ -336,47 +317,43 @@ export default function ExtensionReport() {
           </div>
 
           {/* Code list */}
-          <div style={{ background: 'var(--surface-1)', borderRadius: 12, border: '1px solid var(--border)', padding: 20 }}>
-            <h3 style={{ margin: '0 0 14px', fontSize: 14, fontWeight: 700, color: 'var(--text-primary)' }}>
+          <div className="sylva-card" style={{ padding: 20 }}>
+            <h3 style={{ margin: '0 0 14px', fontSize: 14, fontWeight: 700, color: 'var(--text)' }}>
               Your Activation Codes
             </h3>
             {codes.length === 0 && (
-              <p style={{ color: 'var(--text-secondary)', fontSize: 13 }}>No codes yet. Generate one above.</p>
+              <p style={{ color: 'var(--muted)', fontSize: 13 }}>No codes yet. Generate one above.</p>
             )}
             <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
               {codes.map(c => (
                 <div key={c.id} style={{
-                  display: 'flex', alignItems: 'center', justifyContent: 'space-between',
-                  background: 'var(--surface-2)', borderRadius: 10, padding: '12px 16px',
-                  border: `1px solid ${c.is_active ? 'var(--border)' : '#ef444422'}`,
-                  opacity: c.is_active ? 1 : 0.55,
+                  display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 10,
+                  background: 'var(--well)', borderRadius: 12, padding: '12px 16px',
+                  border: `1px solid ${c.is_active ? 'var(--line)' : 'color-mix(in srgb, var(--bad) 26%, transparent)'}`,
+                  opacity: c.is_active ? 1 : 0.6,
                 }}>
                   <div>
-                    <div style={{ fontFamily: 'monospace', fontSize: 14, fontWeight: 700, color: 'var(--text-primary)', letterSpacing: 1 }}>
+                    <div style={{ fontFamily: 'var(--mono)', fontSize: 14, fontWeight: 700, color: 'var(--text)', letterSpacing: 1 }}>
                       {c.code}
                     </div>
-                    <div style={{ fontSize: 11, color: 'var(--text-secondary)', marginTop: 2 }}>
+                    <div style={{ fontSize: 11.5, color: 'var(--faint)', marginTop: 2 }}>
                       {c.label} · Used {c.use_count}/{c.max_uses === -1 ? '∞' : c.max_uses} times
                       {c.expires_at ? ` · Expires ${c.expires_at.slice(0, 10)}` : ''}
                     </div>
                   </div>
                   <div style={{ display: 'flex', gap: 8 }}>
                     <button
+                      type="button"
                       onClick={() => navigator.clipboard.writeText(c.code)}
-                      style={{
-                        padding: '5px 12px', background: 'var(--surface-1)', border: '1px solid var(--border)',
-                        borderRadius: 6, fontSize: 12, color: 'var(--text-secondary)', cursor: 'pointer',
-                      }}
+                      className="sylva-btn sylva-btn--sm sylva-btn--glass"
                     >
                       Copy
                     </button>
                     {c.is_active && (
                       <button
+                        type="button"
                         onClick={() => revokeCode(c.id)}
-                        style={{
-                          padding: '5px 12px', background: '#ef444411', border: '1px solid #ef444433',
-                          borderRadius: 6, fontSize: 12, color: '#e41937', cursor: 'pointer',
-                        }}
+                        className="sylva-btn sylva-btn--sm sylva-btn--danger"
                       >
                         Revoke
                       </button>
@@ -392,106 +369,88 @@ export default function ExtensionReport() {
       {/* 1-Click Setup Modal */}
       {showInstallModal && (
         <div style={{
-          position: 'fixed', inset: 0, background: 'rgba(0, 0, 0, 0.75)', backdropFilter: 'blur(4px)',
+          position: 'fixed', inset: 0, background: 'var(--scrim)', backdropFilter: 'blur(6px)',
           display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 9999, padding: 20,
         }}>
-          <div style={{
-            background: 'var(--panel-bg, #121214)', border: '1px solid var(--card-border, #27272a)', borderRadius: 16, maxWidth: 520, width: '100%',
-            padding: 24, boxShadow: '0 20px 40px rgba(0,0,0,0.6)',
+          <div className="sylva-card" style={{
+            background: 'var(--float)', border: '1px solid var(--line)', maxWidth: 520, width: '100%',
+            padding: 24, boxShadow: 'var(--shadow-lg)',
           }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: 16 }}>
               <div>
-                <h2 style={{ margin: 0, fontSize: 18, fontWeight: 700, color: 'var(--text-primary, #fafafa)' }}>
-                  🚀 3-Step Quick Setup Guide
+                <h2 style={{ margin: 0, fontSize: 18, fontWeight: 750, color: 'var(--text)', display: 'flex', alignItems: 'center', gap: 8 }}>
+                  <Rocket size={18} style={{ color: 'var(--brand)' }} />
+                  3-Step Quick Setup Guide
                 </h2>
-                <p style={{ margin: '4px 0 0', fontSize: 12, color: 'var(--text-secondary, #a1a1aa)' }}>
+                <p style={{ margin: '4px 0 0', fontSize: 12.5, color: 'var(--muted)' }}>
                   Your extension ZIP package is downloading automatically.
                 </p>
               </div>
               <button
+                type="button"
                 onClick={() => setShowInstallModal(false)}
-                style={{ background: 'none', border: 'none', color: 'var(--text-secondary, #a1a1aa)', fontSize: 18, cursor: 'pointer' }}
+                className="sylva-circle-btn"
+                aria-label="Close"
               >
-                ✕
+                <X size={16} />
               </button>
             </div>
 
             <div style={{ display: 'flex', flexDirection: 'column', gap: 14, margin: '20px 0' }}>
-              <div style={{ display: 'flex', gap: 12, alignItems: 'flex-start' }}>
-                <div style={{
-                  background: 'var(--text-muted, #a1a1aa)', color: '#fff', width: 26, height: 26, borderRadius: '50%',
-                  display: 'flex', alignItems: 'center', justifyContent: 'center', fontWeight: 700, fontSize: 12, flexShrink: 0,
-                }}>
-                  1
+              {[
+                { step: 1, title: 'Unzip the Package', desc: <>Right-click <code>talentops-scout-extension.zip</code> and extract/unzip it.</> },
+                { step: 2, title: 'Open Chrome Extensions', desc: <>Navigate to <code>chrome://extensions/</code> and enable <b>Developer mode</b> (top right).</> },
+                { step: 3, title: 'Load Unpacked', desc: <>Click <b>Load unpacked</b> and select the unzipped folder.</> },
+              ].map((s) => (
+                <div key={s.step} style={{ display: 'flex', gap: 12, alignItems: 'flex-start' }}>
+                  <div style={{
+                    background: s.step === 3 ? 'var(--accent)' : 'var(--well)',
+                    border: s.step === 3 ? 'none' : '1px solid var(--line)',
+                    color: s.step === 3 ? 'var(--on-accent)' : 'var(--text)',
+                    width: 26, height: 26, borderRadius: '50%',
+                    display: 'flex', alignItems: 'center', justifyContent: 'center', fontWeight: 700, fontSize: 12, flexShrink: 0,
+                  }}>
+                    {s.step}
+                  </div>
+                  <div>
+                    <div style={{ fontSize: 13, fontWeight: 650, color: 'var(--text)' }}>{s.title}</div>
+                    <div style={{ fontSize: 12, color: 'var(--muted)' }}>{s.desc}</div>
+                  </div>
                 </div>
-                <div>
-                  <div style={{ fontSize: 13, fontWeight: 600, color: 'var(--text-primary, #fafafa)' }}>Unzip the Package</div>
-                  <div style={{ fontSize: 12, color: 'var(--text-secondary, #a1a1aa)' }}>Right-click <code>talentops-scout-extension.zip</code> and extract/unzip it.</div>
-                </div>
-              </div>
-
-              <div style={{ display: 'flex', gap: 12, alignItems: 'flex-start' }}>
-                <div style={{
-                  background: 'var(--card-border, #e4e4e7)', color: 'var(--text-primary, #fff)', width: 26, height: 26, borderRadius: '50%',
-                  display: 'flex', alignItems: 'center', justifyContent: 'center', fontWeight: 700, fontSize: 12, flexShrink: 0,
-                }}>
-                  2
-                </div>
-                <div>
-                  <div style={{ fontSize: 13, fontWeight: 600, color: 'var(--text-primary, #fafafa)' }}>Open Chrome Extensions</div>
-                  <div style={{ fontSize: 12, color: 'var(--text-secondary, #a1a1aa)' }}>Navigate to <code>chrome://extensions/</code> and enable <b>Developer mode</b> (top right).</div>
-                </div>
-              </div>
-
-              <div style={{ display: 'flex', gap: 12, alignItems: 'flex-start' }}>
-                <div style={{
-                  background: '#ffffff', color: '#0b0b0c', width: 26, height: 26, borderRadius: '50%',
-                  display: 'flex', alignItems: 'center', justifyContent: 'center', fontWeight: 700, fontSize: 12, flexShrink: 0,
-                }}>
-                  3
-                </div>
-                <div>
-                  <div style={{ fontSize: 13, fontWeight: 600, color: 'var(--text-primary, #fafafa)' }}>Load Unpacked</div>
-                  <div style={{ fontSize: 12, color: 'var(--text-secondary, #a1a1aa)' }}>Click <b>Load unpacked</b> and select the unzipped folder.</div>
-                </div>
-              </div>
+              ))}
             </div>
 
             {/* Activation Code Copy Box */}
             <div style={{
-              background: 'var(--bg-base, #232326)', border: '1px solid var(--card-border, #27272a)', borderRadius: 10, padding: 14,
-              display: 'flex', alignItems: 'center', justifyContent: 'space-between',
+              background: 'var(--well)', border: '1px solid var(--line)', borderRadius: 12, padding: 14,
+              display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 10,
             }}>
               <div>
-                <div style={{ fontSize: 10, color: 'var(--text-muted, #a1a1aa)', textTransform: 'uppercase', letterSpacing: 0.5, fontWeight: 600 }}>
+                <div style={{ fontSize: 10, color: 'var(--faint)', textTransform: 'uppercase', letterSpacing: 0.5, fontWeight: 650 }}>
                   Your Activation Code
                 </div>
-                <div style={{ fontSize: 14, fontFamily: 'monospace', fontWeight: 700, color: '#ffffff', marginTop: 2 }}>
+                <div style={{ fontSize: 14, fontFamily: 'var(--mono)', fontWeight: 700, color: 'var(--brand)', marginTop: 2 }}>
                   {activeCode}
                 </div>
               </div>
               <button
+                type="button"
                 onClick={() => {
                   navigator.clipboard.writeText(activeCode)
                   setCopiedCode(true)
                   setTimeout(() => setCopiedCode(false), 2000)
                 }}
-                style={{
-                  padding: '6px 14px', background: copiedCode ? '#ffffff' : '#a1a1aa', color: '#fff',
-                  border: 'none', borderRadius: 6, fontSize: 12, fontWeight: 700, cursor: 'pointer',
-                }}
+                className="sylva-btn sylva-btn--sm sylva-btn--primary"
               >
-                {copiedCode ? '✓ Copied!' : 'Copy Code'}
+                {copiedCode ? <><Check size={13} /> Copied!</> : <><Copy size={13} /> Copy Code</>}
               </button>
             </div>
 
             <div style={{ marginTop: 20, textAlign: 'right' }}>
               <button
+                type="button"
                 onClick={() => setShowInstallModal(false)}
-                style={{
-                  padding: '9px 20px', background: '#27272a', color: '#fafafa', border: 'none',
-                  borderRadius: 8, fontSize: 13, fontWeight: 600, cursor: 'pointer',
-                }}
+                className="sylva-btn sylva-btn--glass"
               >
                 Done
               </button>

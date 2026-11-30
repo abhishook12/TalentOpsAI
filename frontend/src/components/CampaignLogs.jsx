@@ -1,233 +1,216 @@
-import React, { useState, useMemo } from 'react';
-import { useQuery } from '@tanstack/react-query';
+import React, { useState, useMemo } from 'react'
+import { useQuery } from '@tanstack/react-query'
 import {
-  Loader2, CheckCircle2, XCircle, Search, Filter, RefreshCw,
-  Mail, AlertCircle, Clock, Send, Eye, MessageSquare, Download
-} from 'lucide-react';
-import toast from 'react-hot-toast';
-import api from '../services/api';
+  Loader2,
+  CheckCircle2,
+  XCircle,
+  Search,
+  RefreshCw,
+  Mail,
+  AlertCircle,
+  Clock,
+  Send,
+  Download,
+} from 'lucide-react'
+import toast from 'react-hot-toast'
+import api from '../services/api'
+import { SylvaCard, SylvaSegmented, SylvaButton, SylvaBadge } from './sylva'
 
 export default function CampaignLogs({ campaignId }) {
-  const [filter, setFilter] = useState('all'); // all, delivered, sending, failed, queued
-  const [search, setSearch] = useState('');
+  const [filter, setFilter] = useState('all')
+  const [search, setSearch] = useState('')
 
   const { data: logsData, isLoading: loading, refetch, isFetching } = useQuery({
     queryKey: ['campaign-logs', campaignId],
     queryFn: async () => {
-      if (!campaignId) return [];
-      const res = await api.get(`/campaigns/${campaignId}/delivery-logs`);
-      return res.data.items || [];
+      if (!campaignId) return []
+      const res = await api.get(`/campaigns/${campaignId}/delivery-logs`)
+      return res.data.items || []
     },
     enabled: !!campaignId,
     refetchInterval: 15000,
     refetchIntervalInBackground: false,
-  });
+  })
 
-  const logs = useMemo(() => logsData || [], [logsData]);
+  const logs = useMemo(() => logsData || [], [logsData])
 
-  const filteredLogs = useMemo(() => {
-    return logs.filter(log => {
-      const statusLower = (log.status || '').toLowerCase();
-      if (filter === 'delivered' && !['delivered', 'sent'].includes(statusLower)) return false;
-      if (filter === 'sending' && !['sending', 'retrying'].includes(statusLower)) return false;
-      if (filter === 'queued' && !['queued', 'pending'].includes(statusLower)) return false;
-      if (filter === 'failed' && !['failed', 'bounced'].includes(statusLower)) return false;
-      
-      if (search.trim()) {
-        const q = search.toLowerCase();
-        const matchEmail = (log.email || '').toLowerCase().includes(q);
-        const matchError = (log.error || '').toLowerCase().includes(q);
-        return matchEmail || matchError;
-      }
-      return true;
-    });
-  }, [logs, filter, search]);
+  const filteredLogs = useMemo(
+    () =>
+      logs.filter((log) => {
+        const statusLower = (log.status || '').toLowerCase()
+        if (filter === 'delivered' && !['delivered', 'sent'].includes(statusLower)) return false
+        if (filter === 'sending' && !['sending', 'retrying'].includes(statusLower)) return false
+        if (filter === 'queued' && !['queued', 'pending'].includes(statusLower)) return false
+        if (filter === 'failed' && !['failed', 'bounced'].includes(statusLower)) return false
+
+        if (search.trim()) {
+          const q = search.toLowerCase()
+          const matchEmail = (log.email || '').toLowerCase().includes(q)
+          const matchError = (log.error || '').toLowerCase().includes(q)
+          return matchEmail || matchError
+        }
+        return true
+      }),
+    [logs, filter, search]
+  )
 
   const exportCsv = () => {
     if (!logs.length) {
-      toast.error('No delivery logs to export');
-      return;
+      toast.error('No delivery logs to export')
+      return
     }
-    const headers = ['Recipient Email', 'Status', 'Timestamp', 'Delivery Notes', 'Retry Count'];
-    const rows = logs.map(l => [
+    const headers = ['Recipient Email', 'Status', 'Timestamp', 'Delivery Notes', 'Retry Count']
+    const rows = logs.map((l) => [
       `"${l.email || ''}"`,
       `"${l.status || ''}"`,
       `"${l.last_sent ? new Date(l.last_sent).toLocaleString() : ''}"`,
       `"${(l.error || (['delivered', 'sent'].includes((l.status || '').toLowerCase()) ? 'Sent via Direct Cloud API' : '')).replace(/"/g, '""')}"`,
-      l.retry_count || 0
-    ]);
-    const csvContent = 'data:text/csv;charset=utf-8,' + [headers.join(','), ...rows.map(r => r.join(','))].join('\n');
-    const encodedUri = encodeURI(csvContent);
-    const link = document.createElement('a');
-    link.setAttribute('href', encodedUri);
-    link.setAttribute('download', `campaign_${campaignId}_delivery_ledger.csv`);
-    document.body.appendChild(link);
-    link.click();
-    document.body.removeChild(link);
-    toast.success(`Exported ${logs.length} delivery records to CSV!`);
-  };
+      l.retry_count || 0,
+    ])
+    const csvContent = 'data:text/csv;charset=utf-8,' + [headers.join(','), ...rows.map((r) => r.join(','))].join('\n')
+    const encodedUri = encodeURI(csvContent)
+    const link = document.createElement('a')
+    link.setAttribute('href', encodedUri)
+    link.setAttribute('download', `campaign_${campaignId}_delivery_ledger.csv`)
+    document.body.appendChild(link)
+    link.click()
+    document.body.removeChild(link)
+    toast.success(`Exported ${logs.length} delivery records to CSV!`)
+  }
 
-  const deliveredCount = logs.filter(l => (l.status || '').toLowerCase() === 'delivered').length;
-  const sentCount = logs.filter(l => ['sent', 'delivered'].includes((l.status || '').toLowerCase())).length;
-  const failedCount = logs.filter(l => ['failed', 'bounced'].includes((l.status || '').toLowerCase())).length;
-  const inFlightCount = logs.filter(l => ['sending', 'retrying', 'queued', 'pending'].includes((l.status || '').toLowerCase())).length;
+  const sentCount = logs.filter((l) => ['sent', 'delivered'].includes((l.status || '').toLowerCase())).length
+  const failedCount = logs.filter((l) => ['failed', 'bounced'].includes((l.status || '').toLowerCase())).length
+  const inFlightCount = logs.filter((l) => ['sending', 'retrying', 'queued', 'pending'].includes((l.status || '').toLowerCase())).length
 
   return (
-    <div className="flex flex-col bg-[#121212] rounded-xl border border-[#22222a] overflow-hidden text-white shadow-xl">
-      {/* Table Header Bar */}
-      <div className="p-4 border-b border-[#22222a] bg-[#141419] flex flex-wrap justify-between items-center gap-3">
-        <div className="flex items-center gap-2">
-          <div className="flex items-center gap-1 bg-[#1a1a22] p-1 rounded-lg border border-[#282834]">
-            {[
-              { id: 'all', label: `All (${logs.length})` },
-              { id: 'delivered', label: `Sent / Delivered (${sentCount})`, color: 'text-white' },
-              { id: 'sending', label: `In-Flight (${inFlightCount})`, color: 'text-[#fe063f]' },
-              { id: 'failed', label: `Bounced / Failed (${failedCount})`, color: 'text-[#fe063f]' },
-            ].map(tab => (
-              <button
-                key={tab.id}
-                onClick={() => setFilter(tab.id)}
-                className={`px-3 py-1.5 text-xs font-bold rounded-md transition-all cursor-pointer ${
-                  filter === tab.id
-                    ? 'bg-[#262633] text-white shadow-sm'
-                    : 'text-[#8e8e99] hover:text-white hover:bg-[#20202a]'
-                }`}
-              >
-                <span className={tab.color || ''}>{tab.label}</span>
-              </button>
-            ))}
-          </div>
-        </div>
+    <SylvaCard style={{ padding: 0, overflow: 'hidden' }}>
+      <div style={{ padding: '12px 16px', borderBottom: '1px solid var(--card-border)', display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', gap: 10 }}>
+        <SylvaSegmented
+          variant="seg"
+          ariaLabel="Delivery filter"
+          value={filter}
+          onChange={setFilter}
+          items={[
+            { id: 'all', label: `All (${logs.length})` },
+            { id: 'delivered', label: `Sent / Delivered (${sentCount})` },
+            { id: 'sending', label: `In-Flight (${inFlightCount})` },
+            { id: 'failed', label: `Bounced / Failed (${failedCount})` },
+          ]}
+        />
 
-        <div className="flex items-center gap-2.5">
-          <div className="relative">
-            <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-[#71717a]" />
+        <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+          <div style={{ position: 'relative' }}>
+            <Search size={14} style={{ position: 'absolute', left: 10, top: '50%', transform: 'translateY(-50%)', color: 'var(--text-muted)', pointerEvents: 'none' }} />
             <input
               type="text"
               placeholder="Search recipient..."
               value={search}
               onChange={(e) => setSearch(e.target.value)}
-              className="w-56 bg-[#181820] border border-[#2b2b38] rounded-lg pl-8 pr-3 py-1.5 text-xs text-white placeholder-[#52525b] focus:outline-none focus:border-[#e41937]/50 transition"
+              style={{ width: 210, paddingLeft: 32, height: 34, fontSize: 12.5 }}
             />
           </div>
-          <button
-            onClick={exportCsv}
-            className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#181820] hover:bg-[#22222d] text-[#a1a1aa] hover:text-white border border-[#2b2b38] text-xs font-semibold transition cursor-pointer"
-            title="Export CSV"
-          >
-            <Download className="w-3.5 h-3.5" />
+          <SylvaButton type="button" variant="glass" size="sm" icon={Download} onClick={exportCsv}>
             Export CSV
-          </button>
+          </SylvaButton>
           <button
+            type="button"
             onClick={() => refetch()}
             disabled={isFetching}
-            className="p-2 rounded-lg bg-[#181820] hover:bg-[#22222d] text-[#8e8e99] hover:text-white border border-[#2b2b38] transition cursor-pointer"
+            className="sylva-icon-btn"
+            style={{ width: 34, height: 34 }}
             title="Refresh logs"
           >
-            <RefreshCw className={`w-3.5 h-3.5 ${isFetching ? 'animate-spin text-[#fe063f]' : ''}`} />
+            <RefreshCw size={14} className={isFetching ? 'animate-spin' : ''} />
           </button>
         </div>
       </div>
 
-      {/* Table Body */}
-      <div className="overflow-x-auto max-h-[420px] custom-scrollbar">
+      <div className="custom-scrollbar" style={{ overflowX: 'auto', maxHeight: 420 }}>
         {loading && logs.length === 0 ? (
-          <div className="py-16 flex flex-col items-center justify-center gap-3">
-            <Loader2 className="w-8 h-8 animate-spin text-[#fe063f]" />
-            <span className="text-xs text-[#8e8e99]">Connecting to live delivery stream...</span>
+          <div style={{ padding: '48px 16px', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 10, color: 'var(--text-muted)' }}>
+            <Loader2 size={26} className="animate-spin" style={{ color: 'var(--tone-sky-ink)' }} />
+            <span style={{ fontSize: 12.5 }}>Connecting to live delivery stream...</span>
           </div>
         ) : filteredLogs.length === 0 ? (
-          <div className="py-16 flex flex-col items-center justify-center text-center p-6 text-[#71717a]">
-            <Mail className="w-10 h-10 text-[#3f3f46] mb-2" />
-            <div className="text-xs font-semibold text-[#a1a1aa]">No delivery logs recorded yet</div>
-            <p className="text-[11px] text-[#71717a] mt-0.5">
-              Logs will stream in here in real time as the local Outlook Bridge dispatches emails.
+          <div style={{ padding: '48px 16px', display: 'flex', flexDirection: 'column', alignItems: 'center', textAlign: 'center', color: 'var(--text-muted)' }}>
+            <Mail size={32} style={{ opacity: 0.4, marginBottom: 8 }} />
+            <div style={{ fontSize: 13, fontWeight: 600, color: 'var(--text-secondary)' }}>No delivery logs recorded yet</div>
+            <p style={{ fontSize: 11.5, marginTop: 4 }}>
+              Logs stream in real time as the Outlook Bridge dispatches emails.
             </p>
           </div>
         ) : (
-          <table className="w-full text-left border-collapse">
-            <thead className="bg-[#141419]/90 backdrop-blur sticky top-0 border-b border-[#22222a] z-10">
+          <table className="sylva-table--stack" style={{ width: '100%', textAlign: 'left', borderCollapse: 'collapse' }}>
+            <thead style={{ background: 'var(--table-header-bg)', backdropFilter: 'blur(12px)', position: 'sticky', top: 0, borderBottom: '1px solid var(--card-border)', zIndex: 10 }}>
               <tr>
-                <th className="py-2.5 px-4 font-bold text-[11px] text-[#8e8e99] uppercase tracking-wider">Recipient</th>
-                <th className="py-2.5 px-4 font-bold text-[11px] text-[#8e8e99] uppercase tracking-wider">Status</th>
-                <th className="py-2.5 px-4 font-bold text-[11px] text-[#8e8e99] uppercase tracking-wider">Time</th>
-                <th className="py-2.5 px-4 font-bold text-[11px] text-[#8e8e99] uppercase tracking-wider">Delivery Notes</th>
+                <th style={{ padding: '10px 16px', fontWeight: 700, fontSize: 11, color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.06em' }}>Recipient</th>
+                <th style={{ padding: '10px 16px', fontWeight: 700, fontSize: 11, color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.06em' }}>Status</th>
+                <th style={{ padding: '10px 16px', fontWeight: 700, fontSize: 11, color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.06em' }}>Time</th>
+                <th style={{ padding: '10px 16px', fontWeight: 700, fontSize: 11, color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.06em' }}>Delivery Notes</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-[#1e1e26] text-xs">
+            <tbody style={{ fontSize: 12.5 }}>
               {filteredLogs.map((log) => {
-                const s = (log.status || '').toLowerCase();
-                const isBounced = s === 'bounced';
-                const isDelivered = s === 'delivered';
-                const isSent = s === 'sent';
-                const isFailed = s === 'failed';
-                const isSending = ['sending', 'retrying'].includes(s);
-                const isQueued = ['queued', 'pending'].includes(s);
+                const s = (log.status || '').toLowerCase()
+                const isBounced = s === 'bounced'
+                const isDelivered = s === 'delivered'
+                const isSent = s === 'sent'
+                const isFailed = s === 'failed'
+                const isSending = ['sending', 'retrying'].includes(s)
+
+                const badgeTone = isBounced || isFailed ? 'coral' : isDelivered ? 'lime' : isSent || isSending ? 'sky' : 'sand'
+                const IconComp = isBounced ? XCircle : isDelivered ? CheckCircle2 : isSent ? Send : isFailed ? AlertCircle : isSending ? Loader2 : Clock
 
                 return (
-                  <tr key={log.id} className="hover:bg-[#16161d] transition-colors">
-                    <td className="py-3 px-4">
-                      <div className="font-mono text-xs text-white font-medium">{log.email}</div>
+                  <tr key={log.id} style={{ borderBottom: '1px solid var(--card-border)' }}>
+                    <td data-label="Recipient" style={{ padding: '11px 16px' }}>
+                      <div style={{ fontFamily: 'monospace', fontSize: 12.5, color: 'var(--text-primary)', fontWeight: 600 }}>
+                        {log.email}
+                      </div>
                     </td>
-                    <td className="py-3 px-4">
-                      <span className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[10px] font-bold uppercase tracking-wider border ${
-                        isBounced
-                          ? 'bg-[#e41937]/20 text-[#fe063f] border-[#e41937]/50 shadow-sm shadow-black/60'
-                          : isDelivered
-                          ? 'bg-white/10 text-white border-white/25'
-                          : isSent
-                          ? 'bg-[#e41937]/15 text-[#fe063f] border-[#e41937]/50/25'
-                          : isFailed
-                          ? 'bg-[#e41937]/15 text-[#fe063f] border-[#e41937]/35'
-                          : isSending
-                          ? 'bg-[#e41937]/15 text-[#fe063f] border-[#e41937]/50/25 animate-pulse'
-                          : 'bg-white/10 text-[#e41937] border-white/20'
-                      }`}>
-                        {isBounced && <XCircle className="w-3 h-3 text-[#fe063f]" />}
-                        {isDelivered && <CheckCircle2 className="w-3 h-3 text-white" />}
-                        {isSent && <Send className="w-3 h-3 text-[#fe063f]" />}
-                        {isFailed && <AlertCircle className="w-3 h-3 text-[#fe063f]" />}
-                        {isSending && <Loader2 className="w-3 h-3 animate-spin text-[#fe063f]" />}
-                        {isQueued && <Clock className="w-3 h-3 text-[#e41937]" />}
+                    <td data-label="Status" style={{ padding: '11px 16px' }}>
+                      <SylvaBadge tone={badgeTone} icon={IconComp}>
                         {log.status || 'Queued'}
-                      </span>
+                      </SylvaBadge>
                     </td>
-                    <td className="py-3 px-4 text-[#8e8e99] text-xs whitespace-nowrap">
+                    <td data-label="Time" style={{ padding: '11px 16px', color: 'var(--text-secondary)', fontSize: 12, whiteSpace: 'nowrap' }}>
                       {log.last_sent ? new Date(log.last_sent).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' }) : '—'}
                     </td>
-                    <td className="py-3 px-4 text-xs">
+                    <td data-label="Delivery Notes" style={{ padding: '11px 16px', fontSize: 12 }}>
                       {isBounced || log.error ? (
-                        <div className="flex items-center gap-1.5 text-[#fe063f] font-mono text-[11px]" title={log.error || 'Undelivered NDR bounce received'}>
-                          <AlertCircle className="w-3.5 h-3.5 flex-shrink-0 text-[#fe063f]" />
-                          <span className="truncate max-w-sm">{log.error || '550 Recipient address rejected (NDR bounce)'}</span>
-                          {log.retry_count > 0 && <span className="text-[#71717a] text-[10px] ml-1">(Retry {log.retry_count})</span>}
+                        <div style={{ display: 'flex', alignItems: 'center', gap: 6, color: 'var(--tone-coral-ink)', fontFamily: 'monospace', fontSize: 11.5 }} title={log.error || 'Undelivered NDR bounce received'}>
+                          <AlertCircle size={13} style={{ flexShrink: 0 }} />
+                          <span>{log.error || '550 Recipient address rejected (NDR bounce)'}</span>
+                          {log.retry_count > 0 && <span style={{ color: 'var(--text-muted)' }}>(Retry {log.retry_count})</span>}
                         </div>
                       ) : isDelivered ? (
-                        <span className="text-white/90 text-[11px] font-medium flex items-center gap-1.5">
-                          <CheckCircle2 className="w-3.5 h-3.5 text-white" />
-                          Confirmed delivered to mailbox
+                        <span style={{ color: 'var(--tone-lime-ink)', fontWeight: 600, display: 'inline-flex', alignItems: 'center', gap: 5 }}>
+                          <CheckCircle2 size={13} /> Confirmed delivered to mailbox
                         </span>
                       ) : isSent ? (
-                        <span className="text-[#fe063f]/90 text-[11px] font-medium flex items-center gap-1.5" title="Dispatched to remote mail server — monitoring for bounce NDR (1-2 min settling window)">
-                          <Send className="w-3 h-3 text-[#fe063f]" />
-                          Dispatched — Settling feedback (1-2m)
+                        <span style={{ color: 'var(--tone-sky-ink)', fontWeight: 600, display: 'inline-flex', alignItems: 'center', gap: 5 }}>
+                          <Send size={12} /> Dispatched — Settling feedback (1-2m)
                         </span>
                       ) : isSending ? (
-                        <span className="text-[#fe063f]/90 text-[11px] font-medium flex items-center gap-1.5">
-                          <Loader2 className="w-3 h-3 animate-spin text-[#fe063f]" />
-                          {log.sent_via?.startsWith('api_') ? `Dispatching via ${log.sent_via.replace('api_', '').toUpperCase()} API...` : (log.sent_via === 'direct_api' ? 'Dispatching via Direct Cloud API...' : 'Transferring to Outlook...')}
+                        <span style={{ color: 'var(--tone-sky-ink)', fontWeight: 600, display: 'inline-flex', alignItems: 'center', gap: 5 }}>
+                          <Loader2 size={12} className="animate-spin" />
+                          {log.sent_via?.startsWith('api_')
+                            ? `Dispatching via ${log.sent_via.replace('api_', '').toUpperCase()} API...`
+                            : log.sent_via === 'direct_api'
+                              ? 'Dispatching via Direct Cloud API...'
+                              : 'Transferring to Outlook...'}
                         </span>
                       ) : (
-                        <span className="text-[#52525b] text-[11px]">Queued in dispatch pipeline</span>
+                        <span style={{ color: 'var(--text-muted)' }}>Queued in dispatch pipeline</span>
                       )}
                     </td>
                   </tr>
-                );
+                )
               })}
             </tbody>
           </table>
         )}
       </div>
-    </div>
-  );
+    </SylvaCard>
+  )
 }

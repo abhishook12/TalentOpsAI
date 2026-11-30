@@ -57,34 +57,45 @@ export default function DatabaseRecipientsView({ onAddRecipients }) {
     setSelectedIds(newSet);
   };
 
+  const isBlockedEmail = (r) => {
+    const st = String(r?.email_status || '').toLowerCase();
+    return ['invalid', 'suspicious', 'domain_mismatch', 'bounced', 'undeliverable', 'missing', 'rejected'].includes(st)
+      || r?.is_deliverable !== true;
+  };
+
   const handleSelectAll = () => {
-    if (selectedIds.size === recruiters.length) {
+    const selectable = recruiters.filter(r => !isBlockedEmail(r));
+    if (selectable.length > 0 && selectedIds.size === selectable.length) {
       setSelectedIds(new Set());
     } else {
-      setSelectedIds(new Set(recruiters.map(r => r.recruiter_id)));
+      setSelectedIds(new Set(selectable.map(r => r.recruiter_id)));
     }
   };
 
   const handleAdd = () => {
     if (selectedIds.size === 0) return;
     const selectedRecruiters = recruiters
-      .filter(r => selectedIds.has(r.recruiter_id))
-      .map(r => ({
-        id: `db_${r.recruiter_id}`,
-        email: r.email?.toLowerCase(),
-        name: r.recruiter_name,
-        company: r.company?.name || r.company_name || '',
-        role: r.specialization || '',
-        location: r.location || '',
-        logo_url: r.logo_url || null,
-        seniority_level: r.seniority_level || 'Specialist',
-        timezone: r.timezone || 'America/New_York',
-        timezone_code: r.timezone_code || 'ET',
-        is_deliverable: r.is_deliverable !== false,
-        trust_score: r.trust_score || 95,
-        source: 'db',
-        status: r.is_deliverable === false ? 'invalid_mx' : 'valid'
-      }))
+      .filter(r => selectedIds.has(r.recruiter_id) && !['invalid', 'suspicious', 'domain_mismatch', 'bounced', 'undeliverable'].includes(String(r.email_status || '').toLowerCase()))
+      .map(r => {
+        const st = String(r.email_status || '').toLowerCase();
+        const deliv = r.is_deliverable === true || ['verified', 'valid', 'smtp_verified', 'mx_verified', 'deliverable', 'catchall_verified', 'pattern_verified', 'likely_deliverable'].includes(st);
+        return {
+          id: `db_${r.recruiter_id}`,
+          email: r.email?.toLowerCase(),
+          name: r.recruiter_name,
+          company: r.company?.name || r.company?.canonical_name || r.company_name || '',
+          role: r.title || r.specialization || '',
+          location: r.location || '',
+          logo_url: r.logo_url || null,
+          seniority_level: r.seniority_level || 'Specialist',
+          timezone: r.timezone || 'America/New_York',
+          timezone_code: r.timezone_code || 'ET',
+          is_deliverable: deliv,
+          trust_score: r.trust_score || 95,
+          source: 'db',
+          status: deliv ? 'valid' : (st || 'unverified')
+        };
+      })
       .filter(r => r.email && r.email.includes('@')); // ensure valid email
 
     if (selectedRecruiters.length > 0) {
@@ -116,7 +127,7 @@ export default function DatabaseRecipientsView({ onAddRecipients }) {
           <button
             onClick={() => { setPreset('all'); setPage(1); }}
             className={`px-2.5 py-1 rounded-md transition-colors whitespace-nowrap text-[11px] font-semibold ${
-              preset === 'all' ? 'bg-[var(--brand)] text-[var(--text-inverse)]' : 'bg-[var(--bg-page)] text-[var(--text-muted)] hover:text-[var(--text-primary)] border border-[var(--border)]'
+              preset === 'all' ? 'bg-[var(--accent)] text-[var(--on-accent)] font-semibold' : 'bg-[var(--well)] text-[var(--text-muted)] hover:text-[var(--text-primary)] border border-[var(--card-border)]'
             }`}
           >
             All Database
@@ -124,7 +135,7 @@ export default function DatabaseRecipientsView({ onAddRecipients }) {
           <button
             onClick={() => { setPreset('execs'); setPage(1); }}
             className={`px-2.5 py-1 rounded-md transition-colors whitespace-nowrap text-[11px] font-medium ${
-              preset === 'execs' ? 'bg-[#e41937] text-white' : 'bg-[var(--bg-page)] text-[var(--text-muted)] hover:text-[var(--text-primary)] border border-[var(--border)]'
+              preset === 'execs' ? 'bg-[var(--accent)] text-[var(--on-accent)] font-semibold' : 'bg-[var(--well)] text-[var(--text-muted)] hover:text-[var(--text-primary)] border border-[var(--card-border)]'
             }`}
           >
             👑 Leadership & Heads
@@ -132,7 +143,7 @@ export default function DatabaseRecipientsView({ onAddRecipients }) {
           <button
             onClick={() => { setPreset('tech_sf'); setPage(1); }}
             className={`px-2.5 py-1 rounded-md transition-colors whitespace-nowrap text-[11px] font-medium ${
-              preset === 'tech_sf' ? 'bg-[#e41937] text-white' : 'bg-[var(--bg-page)] text-[var(--text-muted)] hover:text-[var(--text-primary)] border border-[var(--border)]'
+              preset === 'tech_sf' ? 'bg-[var(--accent)] text-[var(--on-accent)] font-semibold' : 'bg-[var(--well)] text-[var(--text-muted)] hover:text-[var(--text-primary)] border border-[var(--card-border)]'
             }`}
           >
             💻 SF Bay Tech Recruiters
@@ -140,7 +151,7 @@ export default function DatabaseRecipientsView({ onAddRecipients }) {
           <button
             onClick={() => { setPreset('enterprise'); setPage(1); }}
             className={`px-2.5 py-1 rounded-md transition-colors whitespace-nowrap text-[11px] font-medium ${
-              preset === 'enterprise' ? 'bg-[#e41937] text-white text-white' : 'bg-[var(--bg-page)] text-[var(--text-muted)] hover:text-[var(--text-primary)] border border-[var(--border)]'
+              preset === 'enterprise' ? 'bg-[var(--accent)] text-[var(--on-accent)] font-semibold' : 'bg-[var(--well)] text-[var(--text-muted)] hover:text-[var(--text-primary)] border border-[var(--card-border)]'
             }`}
           >
             🏢 Enterprise Scale (500+)
@@ -148,7 +159,7 @@ export default function DatabaseRecipientsView({ onAddRecipients }) {
           <button
             onClick={() => { setPreset('pacific'); setPage(1); }}
             className={`px-2.5 py-1 rounded-md transition-colors whitespace-nowrap text-[11px] font-medium ${
-              preset === 'pacific' ? 'bg-[#e41937] text-white' : 'bg-[var(--bg-page)] text-[var(--text-muted)] hover:text-[var(--text-primary)] border border-[var(--border)]'
+              preset === 'pacific' ? 'bg-[var(--accent)] text-[var(--on-accent)] font-semibold' : 'bg-[var(--well)] text-[var(--text-muted)] hover:text-[var(--text-primary)] border border-[var(--card-border)]'
             }`}
           >
             🌊 Pacific Time (PT)
@@ -171,7 +182,7 @@ export default function DatabaseRecipientsView({ onAddRecipients }) {
         <button
           onClick={handleAdd}
           disabled={selectedIds.size === 0}
-          className="px-3 py-1.5 bg-[var(--brand)] hover:opacity-90 disabled:opacity-50 disabled:cursor-not-allowed text-[var(--text-inverse)] text-xs font-semibold rounded-md transition-colors"
+          className="sylva-btn sylva-btn--primary sylva-btn--sm"
         >
           Add {selectedIds.size} Selected
         </button>
@@ -211,10 +222,10 @@ export default function DatabaseRecipientsView({ onAddRecipients }) {
                       <p className="text-sm font-semibold text-[var(--text-primary)] truncate">{r.recruiter_name}</p>
                       {r.seniority_level && r.seniority_level !== 'Specialist' && (
                         <span className={`text-[9px] font-bold px-1.5 py-0.2 rounded border ${
-                          r.seniority_level === 'Executive' ? 'bg-[#e41937]/15 border-[#e41937]/40 text-[#fe063f]' :
-                          r.seniority_level === 'Lead' ? 'bg-[#e41937]/10 border-[#e41937]/50/30 text-[#fe063f]' :
-                          r.seniority_level === 'Senior' ? 'bg-white/10 border-white/30 text-white' :
-                          'bg-white/5 border-white/25 text-[#e41937]'
+                          r.seniority_level === 'Executive' ? 'sylva-badge sylva-badge--coral' :
+                          r.seniority_level === 'Lead' ? 'sylva-badge sylva-badge--sand' :
+                          r.seniority_level === 'Senior' ? 'sylva-badge sylva-badge--sky' :
+                          'sylva-badge'
                         }`}>
                           {r.seniority_level}
                         </span>
@@ -228,13 +239,21 @@ export default function DatabaseRecipientsView({ onAddRecipients }) {
                   </div>
                   <div className="flex items-center gap-2 mt-0.5">
                     <p className="text-xs text-[var(--text-muted)] truncate">{r.email}</p>
-                    {r.is_deliverable !== false && (
-                      <span className="text-[9px] bg-white/10 border border-white/20 text-white font-semibold px-1.5 py-0.2 rounded">
-                        MX Verified
+                    {['invalid', 'suspicious', 'domain_mismatch', 'bounced', 'undeliverable'].includes(String(r.email_status || '').toLowerCase()) ? (
+                      <span className="sylva-badge sylva-badge--coral" style={{ fontSize: 9, padding: '1px 6px' }} title={r.email_validation_reason || 'Flagged email — excluded from outreach'}>
+                        {String(r.email_status).replaceAll('_', ' ')}
+                      </span>
+                    ) : (r.is_deliverable === true || ['verified', 'valid', 'smtp_verified', 'mx_verified', 'deliverable', 'catchall_verified', 'pattern_verified'].includes(String(r.email_status || '').toLowerCase())) ? (
+                      <span className="sylva-badge sylva-badge--lime" style={{ fontSize: 9, padding: '1px 6px' }}>
+                        Verified
+                      </span>
+                    ) : (
+                      <span className="sylva-badge sylva-badge--neutral" style={{ fontSize: 9, padding: '1px 6px' }}>
+                        {String(r.email_status || 'unverified').replaceAll('_', ' ')}
                       </span>
                     )}
                     {r.timezone_code && (
-                      <span className="text-[9px] bg-[#e41937]/10 border border-[#e41937]/50/20 text-[#fe063f] font-medium px-1 py-0.2 rounded">
+                      <span className="sylva-badge sylva-badge--sky" style={{ fontSize: 9, padding: '1px 5px' }}>
                         {r.timezone_code}
                       </span>
                     )}

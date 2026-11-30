@@ -945,8 +945,13 @@ def clean_company_name(comp: Optional[str]) -> Optional[str]:
     cleaned = re.sub(r"\b[pP]vt\.?\s*[lL1]td\.?\b", "Pvt Ltd", cleaned, flags=re.IGNORECASE)
     cleaned = re.sub(r"\b[cC]0(?:\.|\b)", "Co.", cleaned, flags=re.IGNORECASE)
     cleaned = re.sub(r"\.{2,}", ".", cleaned)
+    # Strip LinkedIn '+ N more' affiliation pill suffix e.g. 'Temporary Staffing Professionals + 1 more'
+    cleaned = re.sub(r"\s*\+\s*\d+\s*(?:more)?\b.*$", "", cleaned, flags=re.IGNORECASE).strip()
     # Strip contact info and connection/follower metric counts without stripping brand names containing 'Connections' (e.g. Business Connections Inc)
     cleaned = re.sub(r"\b(?:contact\s*info|contact\s*details|\d+\+?\s*connections?|mutual\s*connections?|followers?\s*[:\d])\b.*$", "", cleaned, flags=re.IGNORECASE).strip()
+    # Reject lines that are explicitly social-proof attribution (e.g. 'Followed by Kritika')
+    if re.search(r"^(?:followed\s+by|mutual\s+connections?)\b", cleaned, flags=re.IGNORECASE):
+        return None
     cleaned = re.sub(
         r"\s*[·•|]\s*(?:full-time|contract|part-time|internship|freelance|apprenticeship|seasonal|hybrid|remote|on-site).*",
         "",
@@ -1169,6 +1174,10 @@ def is_valid_company_name(text: Optional[str]) -> bool:
     if re.match(r"^(?:all|every|other|another)\s+", t_lower) and not has_comp_org_suffix and t_lower not in KNOWN_STANDALONE_CORPS:
         return False
 
+    # Reject social proof lines (e.g. 'Followed by Kritika', '1 mutual connection')
+    if re.search(r"\b(?:followed\s+by|mutual\s+connections?|connections?\s+in\s+common|people\s+you\s+may)\b", t_lower):
+        return False
+
     # ===== Chrome / Browser / System UI Noise Blocklist =====
     # These are UI elements that OCR frequently misreads as company names
     chrome_ui_noise = {
@@ -1198,6 +1207,7 @@ def is_valid_company_name(text: Optional[str]) -> bool:
         "tnnsowceiic", "oracbcontractors", "oraciecontractors", "epnec metrcvolitan",
         "houstadt", "caudting", "javiles", "supertsi", "stcu", "malik", "jain",
         "hdlstadt ca-aating", "hdlstadt", "paladininc",
+        "krit", "kritik", "kritil", "kritika", "soh off", "techr", "ssinc", "sisinc", "q search",
         # Bogus UI & navigation noise
         "home", "feed", "jobright", "chatgpt", "turboscribe", "email id table",
         "ats", "at", "guided search", "guided search partners", "i'm locking",
@@ -1216,6 +1226,8 @@ def is_valid_company_name(text: Optional[str]) -> bool:
 
     # Single-word all-lowercase strings under 6 characters that are not known corporate abbreviations
     # are almost always OCR name fragments (e.g. "krit" from "Kritika", "jain", "moh")
+    if len(comp_tokens) == 1 and t_lower in {"krit", "kritik", "kritil", "kritika", "malik", "jain", "moh", "abhishek"}:
+        return False
     if len(comp_tokens) == 1 and len(t) <= 5 and t == t_lower:
         valid_short_corps_lower = {"ibm", "sap", "pwc", "att", "ups", "aws", "bnp", "dhl", "adp", "3m", "8x8", "abb", "nab", "ing", "ubs", "aia", "aig", "aon", "bdo", "dbs", "dkb", "esb", "ifm", "ihi", "ing", "mtu", "nab", "ned", "ntt", "oci", "ptt", "rtl", "ses", "sky", "tui", "xpo", "yum"}
         if t_lower not in valid_short_corps_lower:

@@ -1,5 +1,6 @@
 import { useState, useCallback, useMemo } from 'react'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
+import { Check, CheckCircle2, Loader2, Pencil, Trash2 } from 'lucide-react'
 import api from '../services/api'
 import {
   Badge,
@@ -10,11 +11,13 @@ import {
   ShellCard
 } from '../components/CommandCenter'
 import SourceProvenanceBadge from '../components/common/SourceProvenanceBadge'
+import DuplicateReviewsPanel from '../components/DuplicateReviewsPanel'
 
 export default function ReviewQueue() {
   const queryClient = useQueryClient()
   const [editingId, setEditingId] = useState(null)
   const [editForm, setEditForm] = useState({})
+  const [activeTab, setActiveTab] = useState('records')
   
   // Fetch recruiters flagged for review
   const { data, isLoading, error } = useQuery({
@@ -81,7 +84,7 @@ export default function ReviewQueue() {
   if (isLoading) {
     return (
       <div className="page-enter" style={{ display: 'grid', placeItems: 'center', minHeight: '60vh' }}>
-        <i className="ti ti-loader animate-spin" style={{ fontSize: 24, color: 'var(--brand)' }} />
+        <Loader2 size={24} className="animate-spin" style={{ color: 'var(--brand)' }} />
       </div>
     )
   }
@@ -99,18 +102,31 @@ export default function ReviewQueue() {
       <SectionHeader
         eyebrow="Data Hygiene"
         title="Review Queue"
-        subtitle="Rapidly audit, fix, and approve records flagged by the system."
+        subtitle="Audit flagged records and merge potential duplicate people."
         action={
-          <Badge tone={recruiters.length > 0 ? "warning" : "success"}>
-            {recruiters.length} Pending
-          </Badge>
+          <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
+            <GhostButton
+              onClick={() => setActiveTab('records')}
+              style={activeTab === 'records' ? { background: 'var(--pill-bg)', fontWeight: 700 } : {}}
+            >
+              Flagged Records ({recruiters.length})
+            </GhostButton>
+            <GhostButton
+              onClick={() => setActiveTab('duplicates')}
+              style={activeTab === 'duplicates' ? { background: 'var(--pill-bg)', fontWeight: 700 } : {}}
+            >
+              Review Duplicates
+            </GhostButton>
+          </div>
         }
       />
 
-      {recruiters.length === 0 ? (
+      {activeTab === 'duplicates' ? (
+        <DuplicateReviewsPanel />
+      ) : recruiters.length === 0 ? (
         <ShellCard>
           <EmptyState
-            icon="ti-circle-check"
+            icon={CheckCircle2}
             title="Queue is empty!"
             description="All flagged records have been processed and approved."
           />
@@ -164,14 +180,14 @@ export default function ReviewQueue() {
                       </>
                     ) : (
                       <>
-                        <GhostButton onClick={() => handleDeactivate(r.recruiter_id, r)} style={{ color: 'var(--danger)' }}>
-                          <i className="ti ti-trash" /> Archive
+                        <GhostButton onClick={() => handleDeactivate(r.recruiter_id, r)} style={{ color: 'var(--bad)' }}>
+                          <Trash2 size={14} /> Archive
                         </GhostButton>
                         <GhostButton onClick={() => startEdit(r)}>
-                          <i className="ti ti-edit" /> Edit
+                          <Pencil size={14} /> Edit
                         </GhostButton>
                         <PrimaryButton onClick={() => handleApprove(r.recruiter_id, r)}>
-                          <i className="ti ti-check" /> Approve
+                          <Check size={14} /> Approve
                         </PrimaryButton>
                       </>
                     )}

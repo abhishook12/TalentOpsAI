@@ -134,18 +134,18 @@ export default function ScoutContributors() {
     const st = (status || '').toUpperCase()
     switch (st) {
       case 'CONTRIBUTING':
-        return { bg: 'rgba(255, 255, 255, 0.08)', text: '#ffffff', border: 'rgba(255, 255, 255, 0.08)', icon: Sparkles }
+        return { bg: 'var(--brand-bg)', text: 'var(--brand)', border: 'var(--brand-border)', icon: Sparkles }
       case 'CONTRIBUTING_OFFLINE':
-        return { bg: 'rgba(255, 255, 255, 0.05)', text: '#d4d4d8', border: 'rgba(255, 255, 255, 0.05)', icon: Clock }
+        return { bg: 'var(--well)', text: 'var(--muted)', border: 'var(--card-border)', icon: Clock }
       case 'ACTIVE':
-        return { bg: 'rgba(255, 255, 255, 0.06)', text: '#e4e4e7', border: 'rgba(255, 255, 255, 0.06)', icon: Activity }
+        return { bg: 'var(--tone-sky-bg)', text: 'var(--tone-sky-ink)', border: 'var(--card-border)', icon: Activity }
       case 'PAIRED':
       case 'PAIRED_IDLE':
-        return { bg: 'rgba(255, 255, 255, 0.06)', text: '#d4d4d8', border: 'rgba(255, 255, 255, 0.06)', icon: Zap }
+        return { bg: 'var(--well)', text: 'var(--text-primary)', border: 'var(--card-border)', icon: Zap }
       case 'OFFLINE':
-        return { bg: 'rgba(255, 255, 255, 0.05)', text: '#d4d4d8', border: 'rgba(255, 255, 255, 0.05)', icon: Clock }
+        return { bg: 'var(--well)', text: 'var(--muted)', border: 'var(--card-border)', icon: Clock }
       default:
-        return { bg: 'rgba(255, 255, 255, 0.05)', text: '#a1a1aa', border: 'rgba(255, 255, 255, 0.1)', icon: Clock }
+        return { bg: 'var(--well)', text: 'var(--text-muted)', border: 'var(--card-border)', icon: Clock }
     }
   }
 
@@ -185,7 +185,7 @@ export default function ScoutContributors() {
             disabled={isFetching}
             style={{
               padding: '6px 14px',
-              background: 'var(--panel-bg, #161618)',
+              background: 'var(--well)',
               border: '1px solid var(--card-border, #28282c)',
               color: 'var(--text-primary, #f5f5f5)',
               borderRadius: 6,
@@ -202,19 +202,7 @@ export default function ScoutContributors() {
           </button>
           <button
             onClick={() => setIsAddModalOpen(true)}
-            style={{
-              padding: '6px 14px',
-              background: '#ffffff',
-              color: '#000000',
-              border: 'none',
-              borderRadius: 6,
-              fontSize: 12,
-              fontWeight: 700,
-              cursor: 'pointer',
-              display: 'flex',
-              alignItems: 'center',
-              gap: 6
-            }}
+            className="sylva-btn sylva-btn--primary sylva-btn--sm"
           >
             <Plus size={13} strokeWidth={3} />
             Add Scout
@@ -223,40 +211,31 @@ export default function ScoutContributors() {
       </div>
       {isError && (
         <div style={{
-          background: 'rgba(239, 68, 68, 0.1)',
-          border: '1px solid rgba(239, 68, 68, 0.25)',
-          borderRadius: 8,
+          background: 'color-mix(in oklab, var(--coral) 14%, transparent)',
+          border: '1px solid color-mix(in oklab, var(--coral) 36%, transparent)',
+          borderRadius: 12,
           padding: '12px 16px',
           marginBottom: 16,
           display: 'flex',
           justifyContent: 'space-between',
           alignItems: 'center'
         }}>
-          <div style={{ color: '#e41937', fontSize: 13 }}>
+          <div style={{ color: 'var(--bad)', fontSize: 13 }}>
             Failed to load Scout contributors. Showing cached or fallback data.
           </div>
           <button
             onClick={() => refetch()}
-            style={{
-              background: 'transparent',
-              border: '1px solid #e41937',
-              color: '#e41937',
-              borderRadius: 4,
-              padding: '4px 10px',
-              fontSize: 12,
-              fontWeight: 600,
-              cursor: 'pointer'
-            }}
+            className="sylva-btn sylva-btn--danger sylva-btn--sm"
           >
             Retry Now
           </button>
         </div>
       )}
 
-      {/* 7-Card Top Metric Strip (Neutral Charcoal) */}
+      {/* 7-Card Top Metric Strip */}
       <div style={{
         display: 'grid',
-        gridTemplateColumns: 'repeat(7, 1fr)',
+        gridTemplateColumns: 'repeat(auto-fit, minmax(135px, 1fr))',
         gap: 10,
         marginBottom: 16
       }}>
@@ -297,21 +276,21 @@ export default function ScoutContributors() {
       {/* Middle Row: Database Contribution & Client Versions */}
       <div style={{
         display: 'grid',
-        gridTemplateColumns: '1.2fr 1fr',
+        gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 300px), 1fr))',
         gap: 12,
         marginBottom: 16
       }}>
         {/* Left: Contribution to the Database */}
         <div style={{
-          background: 'var(--card-bg, #121214)',
-          border: '1px solid var(--card-border, #232326)',
+          background: 'var(--card-bg)',
+          border: '1px solid var(--card-border)',
           borderRadius: 8,
           padding: '16px 20px',
         }}>
           <div style={{ fontSize: 10.5, fontWeight: 700, color: 'var(--text-muted)', letterSpacing: '0.08em', textTransform: 'uppercase', marginBottom: 14 }}>
             CONTRIBUTION TO THE DATABASE
           </div>
-          <div style={{ display: 'flex', gap: 32, alignItems: 'flex-start' }}>
+          <div style={{ display: 'flex', gap: 28, alignItems: 'flex-start', flexWrap: 'wrap' }}>
             <div>
               <div style={{ fontSize: 11, color: 'var(--text-muted)' }}>People added</div>
               <div style={{ fontSize: 20, fontWeight: 800, color: 'var(--text-primary)', marginTop: 2 }}>
@@ -358,9 +337,9 @@ export default function ScoutContributors() {
                         borderRadius: 6,
                         fontSize: 11,
                         fontWeight: 600,
-                        background: 'var(--panel-bg, #18181b)',
-                        color: isLatest ? 'var(--text-primary, #f5f5f5)' : 'var(--text-muted)',
-                        border: '1px solid var(--card-border, #27272a)'
+                        background: 'var(--well)',
+                        color: isLatest ? 'var(--brand)' : 'var(--text-muted)',
+                        border: '1px solid var(--card-border)'
                       }}
                     >
                       v{ver}: <b>{count}</b> {isLatest ? '✓' : ''}
@@ -401,10 +380,10 @@ export default function ScoutContributors() {
               style={{
                 width: '100%',
                 padding: '7px 12px 7px 34px',
-                background: 'var(--bg-base, #0b0b0c)',
-                border: '1px solid var(--card-border, #232326)',
-                borderRadius: 6,
-                color: 'var(--text-primary, #f5f5f5)',
+                background: 'var(--well)',
+                border: '1px solid var(--card-border)',
+                borderRadius: 10,
+                color: 'var(--text-primary)',
                 fontSize: 12,
                 outline: 'none'
               }}
@@ -427,12 +406,12 @@ export default function ScoutContributors() {
                     key={pill.key}
                     onClick={() => setStatusFilter(pill.key)}
                     style={{
-                      padding: '4px 10px',
-                      borderRadius: 6,
+                      padding: '5px 11px',
+                      borderRadius: 999,
                       fontSize: 11,
                       fontWeight: isActive ? 700 : 500,
-                      background: isActive ? 'var(--text-primary, #f5f5f5)' : 'transparent',
-                      color: isActive ? 'var(--main-bg, #0b0b0c)' : 'var(--text-muted)',
+                      background: isActive ? 'var(--accent)' : 'transparent',
+                      color: isActive ? 'var(--on-accent)' : 'var(--text-muted)',
                       border: 'none',
                       cursor: 'pointer',
                       transition: 'all 0.15s ease'
@@ -448,7 +427,7 @@ export default function ScoutContributors() {
               value={sortBy}
               onChange={(e) => setSortBy(e.target.value)}
               style={{
-                background: 'var(--panel-bg, #161618)',
+                background: 'var(--well)',
                 border: '1px solid var(--card-border, #28282c)',
                 color: 'var(--text-primary, #f5f5f5)',
                 borderRadius: 6,

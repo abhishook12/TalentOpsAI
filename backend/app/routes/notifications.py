@@ -119,7 +119,7 @@ def create_test_notification(
     admin: User = Depends(require_admin)
 ):
     n = Notification(
-        title="Welcome to TalentOps AI",
+        title="Welcome to TalentOps",
         message="System fully updated to Enterprise Polish Sprint v1.3",
         type="success"
     )

@@ -21,7 +21,7 @@ def person_employer(record):
     headline = record.raw_title or ""
     first_clause = re.split(r"[|•·]", headline, maxsplit=1)[0]
     match = re.search(r"\s+(?:at\s+|@\s*)([^@|]+)$", first_clause, re.I)
-    if match and not re.search(r"\b(?:formerly|previously|former|ex)[- ]", first_clause, re.I):
+    if match and not re.search(r"\b(?:seeking|looking\s+for|open\s+to|student|studying|interning|aspiring|alumn[ai]|formerly|previously|former|ex)(?:\b|[- ])", first_clause, re.I):
         value = clean_company(match[1])
         if value and not is_platform_name(value) and not _PAGE_LABEL.match(value):
             return value, "headline", first_clause

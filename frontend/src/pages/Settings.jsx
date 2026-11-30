@@ -2,14 +2,42 @@ import React, { useState, useEffect } from 'react';
 import { useAuth } from '../context/AuthContext';
 import { useTheme } from '../context/ThemeContext';
 import api from '../services/api';
-import { User, Bell, Lock, Key, Globe, Shield, Smartphone, ArrowRight, Laptop, LogOut, Mail, Server, MoreVertical, ExternalLink, Star, Loader2, Puzzle, Download, CheckCircle, Copy, Zap } from 'lucide-react';
+import {
+  User,
+  Bell,
+  Lock,
+  Globe,
+  Shield,
+  Laptop,
+  Mail,
+  Server,
+  MoreVertical,
+  Star,
+  Loader2,
+  Download,
+  Zap,
+  Sun,
+  Moon,
+  Monitor,
+  ArrowRight,
+  Key,
+} from 'lucide-react';
 import toast from 'react-hot-toast';
+import { Link } from '@tanstack/react-router';
 
-import { API } from '../services/api';
 import { useSessionState } from '../hooks/useSessionState';
 import ConnectionWizard from '../components/ConnectionWizard';
 import AddScoutModal from '../components/AddScoutModal';
 import AIAutonomySettings from '../components/ai/AIAutonomySettings';
+import {
+  SylvaBadge,
+  SylvaButton,
+  SylvaCard,
+  SylvaConfirmDialog,
+  SylvaDialog,
+  SylvaPageHeader,
+  SylvaTabs,
+} from '../components/sylva';
 
 export default function Settings() {
   const { user, checkAuthStatus } = useAuth();
@@ -19,6 +47,7 @@ export default function Settings() {
   const [loadingAccounts, setLoadingAccounts] = useState(true);
   const [showConnectionWizard, setShowConnectionWizard] = useState(false);
   const [showAddScoutModal, setShowAddScoutModal] = useState(false);
+  const [deleteTargetId, setDeleteTargetId] = useState(null);
   const [testModalAccount, setTestModalAccount] = useState(null);
   const [testToEmail, setTestToEmail] = useState('');
   const [testCcEmail, setTestCcEmail] = useState('');
@@ -26,29 +55,31 @@ export default function Settings() {
   const [testBccEmail, setTestBccEmail] = useState('');
   const [showTestBcc, setShowTestBcc] = useState(false);
   const [testSubject, setTestSubject] = useState('TalentOps Test Verification Email');
-  const [testBody, setTestBody] = useState('<p>This is a live test email from TalentOps AI to verify genuine sender delivery and CC routing.</p>');
+  const [testBody, setTestBody] = useState(
+    '<p>This is a live test email from TalentOps AI to verify genuine sender delivery and CC routing.</p>'
+  );
   const [sendingTest, setSendingTest] = useState(false);
-  
+
   const [formData, setFormData] = useState({
     firstName: user?.first_name || '',
     lastName: user?.last_name || '',
     company: user?.company || '',
-    country: user?.country || ''
+    country: user?.country || '',
   });
 
   const [passwordData, setPasswordData] = useState({
     currentPassword: '',
-    newPassword: ''
+    newPassword: '',
   });
 
   const [isSaving, setIsSaving] = useState(false);
-  
+
   const fetchAccounts = async () => {
     setLoadingAccounts(true);
     try {
       const res = await api.get('/accounts');
       setAccounts(res.data.items || []);
-    } catch (err) {
+    } catch {
       toast.error('Failed to load connected accounts');
     } finally {
       setLoadingAccounts(false);
@@ -59,13 +90,14 @@ export default function Settings() {
     fetchAccounts();
   }, []);
 
-  const handleDeleteAccount = async (id) => {
-    if (!window.confirm('Are you sure you want to remove this account?')) return;
+  const handleConfirmDeleteAccount = async () => {
+    if (!deleteTargetId) return;
     try {
-      await api.delete(`/accounts/${id}`);
+      await api.delete(`/accounts/${deleteTargetId}`);
       toast.success('Account removed');
+      setDeleteTargetId(null);
       fetchAccounts();
-    } catch (err) {
+    } catch {
       toast.error('Failed to remove account');
     }
   };
@@ -75,8 +107,8 @@ export default function Settings() {
       await api.post(`/accounts/${id}/set-default`);
       toast.success('Default account updated');
       fetchAccounts();
-      checkAuthStatus(); // update current user default sender in context
-    } catch (err) {
+      checkAuthStatus();
+    } catch {
       toast.error('Failed to set default account');
     }
   };
@@ -91,21 +123,24 @@ export default function Settings() {
         toast.error('Connection failed', { id: t });
       }
       fetchAccounts();
-    } catch (err) {
+    } catch {
       toast.error('Connection test failed', { id: t });
       fetchAccounts();
     }
   };
 
   const handleUpdateDisplayName = async (id, currentName) => {
-    const newName = window.prompt("Enter official sender display name (e.g. Abhishek Jadon):", currentName || "");
+    const newName = window.prompt(
+      'Enter official sender display name (e.g. Abhishek Jadon):',
+      currentName || ''
+    );
     if (newName !== null) {
       try {
         await api.put(`/accounts/${id}`, { display_name: newName });
-        toast.success("Official sender name updated");
+        toast.success('Official sender name updated');
         fetchAccounts();
       } catch {
-        toast.error("Failed to update sender name");
+        toast.error('Failed to update sender name');
       }
     }
   };
@@ -118,7 +153,9 @@ export default function Settings() {
     setTestBccEmail('');
     setShowTestBcc(false);
     setTestSubject('TalentOps Test Verification Email with CC');
-    setTestBody('<p>This is a live test email from TalentOps AI verifying genuine sender delivery and CC routing.</p>');
+    setTestBody(
+      '<p>This is a live test email from TalentOps AI verifying genuine sender delivery and CC routing.</p>'
+    );
   };
 
   const handleSendTestEmail = async (e) => {
@@ -135,9 +172,9 @@ export default function Settings() {
         cc: testCcEmail.trim() || undefined,
         bcc: testBccEmail.trim() || undefined,
         subject: testSubject.trim(),
-        body: testBody
+        body: testBody,
       });
-      toast.success(res.data.message || 'Test email dispatched successfully! Checked Sent Items.', { id: t });
+      toast.success(res.data.message || 'Test email dispatched successfully!', { id: t });
       setTestModalAccount(null);
     } catch (err) {
       toast.error(err.response?.data?.detail || 'Failed to send test email', { id: t });
@@ -145,6 +182,7 @@ export default function Settings() {
       setSendingTest(false);
     }
   };
+
   const handleSaveProfile = async (e) => {
     e.preventDefault();
     setIsSaving(true);
@@ -153,11 +191,11 @@ export default function Settings() {
         first_name: formData.firstName,
         last_name: formData.lastName,
         company: formData.company,
-        country: formData.country
+        country: formData.country,
       });
       checkAuthStatus();
       toast.success('Profile updated successfully');
-    } catch (err) {
+    } catch {
       toast.error('Failed to update profile');
     } finally {
       setIsSaving(false);
@@ -166,13 +204,13 @@ export default function Settings() {
 
   const handleUpdatePassword = async () => {
     if (!passwordData.currentPassword || !passwordData.newPassword) {
-      return toast.error("Please fill in both password fields");
+      return toast.error('Please fill in both password fields');
     }
     setIsSaving(true);
     try {
       await api.put('/users/profile/password', {
         current_password: passwordData.currentPassword,
-        new_password: passwordData.newPassword
+        new_password: passwordData.newPassword,
       });
       toast.success('Password updated successfully');
       setPasswordData({ currentPassword: '', newPassword: '' });
@@ -184,710 +222,777 @@ export default function Settings() {
   };
 
   const tabs = [
-    { id: 'profile', label: 'Profile' },
-    { id: 'account', label: 'Account' },
-    { id: 'appearance', label: 'Appearance' },
-    { id: 'notifications', label: 'Notifications' },
-    { id: 'security', label: 'Privacy & Security' },
-    { id: 'integrations', label: 'API & Integrations' },
-    { id: 'extension', label: 'TalentOps Scout Desktop' },
-    { id: 'ai_governance', label: 'Autonomy & Governance' },
+    { value: 'profile', label: 'Profile', icon: User },
+    { value: 'account', label: 'Account', icon: Key },
+    { value: 'appearance', label: 'Appearance', icon: Sun },
+    { value: 'notifications', label: 'Notifications', icon: Bell },
+    { value: 'security', label: 'Security', icon: Shield },
+    { value: 'integrations', label: 'Integrations', icon: Mail },
+    { value: 'extension', label: 'Desktop Scout', icon: Laptop },
+    { value: 'ai_governance', label: 'AI Governance', icon: Zap },
   ];
 
   return (
-    <div className="page-container page-enter" style={{ padding: '0 32px 100px', maxWidth: 1200, margin: '0 auto', width: '100%' }}>
-      <header style={{ paddingTop: 32, marginBottom: 40 }}>
-        <h1 className="page-title" style={{ fontSize: 24, color: 'var(--text-primary)', marginBottom: 24 }}>Settings</h1>
-        
-        <nav style={{ display: 'flex', gap: 32, borderBottom: '1px solid var(--card-border)' }}>
-          {tabs.map(tab => (
-            <button
-              key={tab.id}
-              onClick={() => setActiveTab(tab.id)}
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 20, maxWidth: 1180, margin: '0 auto', width: '100%' }}>
+      <SylvaConfirmDialog
+        isOpen={Boolean(deleteTargetId)}
+        onClose={() => setDeleteTargetId(null)}
+        onConfirm={handleConfirmDeleteAccount}
+        title="Remove Connected Account"
+        message="Are you sure you want to remove this sending account? Active campaigns using this sender will pause."
+        confirmLabel="Remove Account"
+        destructive
+      />
+
+      <SylvaPageHeader
+        title="Settings"
+        highlight="Settings"
+        subtitle="Manage your profile, Dark and Light theme preference, sending integrations, Desktop Scout, and AI governance."
+      />
+
+      <div style={{ overflowX: 'auto', paddingBottom: 4 }}>
+        <SylvaTabs items={tabs} value={activeTab} onChange={setActiveTab} ariaLabel="Settings sections" />
+      </div>
+
+      {activeTab === 'profile' && (
+        <form onSubmit={handleSaveProfile}>
+          <SylvaCard
+            title="Profile Settings"
+            subtitle="Update your workspace identity and organization details."
+            stagger
+          >
+            <div style={{ display: 'flex', gap: 20, alignItems: 'center', marginBottom: 24, flexWrap: 'wrap' }}>
+              <div
+                style={{
+                  width: 72,
+                  height: 72,
+                  borderRadius: '50%',
+                  background: 'linear-gradient(135deg, var(--sky), var(--accent))',
+                  color: 'var(--on-accent)',
+                  display: 'grid',
+                  placeItems: 'center',
+                  fontSize: 28,
+                  fontWeight: 700,
+                  border: '2px solid var(--rim)',
+                }}
+              >
+                {user?.first_name?.[0] || user?.email?.[0]?.toUpperCase() || 'A'}
+              </div>
+              <div>
+                <div style={{ fontSize: 15, fontWeight: 700, color: 'var(--text)', marginBottom: 3 }}>
+                  {user?.first_name} {user?.last_name}
+                </div>
+                <p style={{ margin: '0 0 10px', fontSize: 13, color: 'var(--muted)' }}>
+                  Avatar photos can be uploaded from your Profile page.
+                </p>
+                <Link to="/profile" className="sylva-btn sylva-btn--glass sylva-btn--sm" style={{ textDecoration: 'none' }}>
+                  Manage Photo on Profile
+                </Link>
+              </div>
+            </div>
+
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))', gap: 16, marginBottom: 22 }}>
+              <div className="sylva-field">
+                <label className="sylva-field__label">First Name</label>
+                <input
+                  value={formData.firstName}
+                  onChange={(e) => setFormData((p) => ({ ...p, firstName: e.target.value }))}
+                />
+              </div>
+              <div className="sylva-field">
+                <label className="sylva-field__label">Last Name</label>
+                <input
+                  value={formData.lastName}
+                  onChange={(e) => setFormData((p) => ({ ...p, lastName: e.target.value }))}
+                />
+              </div>
+              <div className="sylva-field">
+                <label className="sylva-field__label">Company</label>
+                <input
+                  value={formData.company}
+                  onChange={(e) => setFormData((p) => ({ ...p, company: e.target.value }))}
+                />
+              </div>
+              <div className="sylva-field">
+                <label className="sylva-field__label">Country</label>
+                <input
+                  value={formData.country}
+                  onChange={(e) => setFormData((p) => ({ ...p, country: e.target.value }))}
+                />
+              </div>
+            </div>
+
+            <div style={{ display: 'flex', justifyContent: 'flex-end', paddingTop: 14, borderTop: '1px solid var(--line)' }}>
+              <SylvaButton type="submit" variant="primary" loading={isSaving}>
+                {isSaving ? 'Saving...' : 'Save Changes'}
+              </SylvaButton>
+            </div>
+          </SylvaCard>
+        </form>
+      )}
+
+      {activeTab === 'account' && (
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
+          <SylvaCard title="Account Credentials" subtitle="Manage your email identity and password." stagger>
+            <div style={{ marginBottom: 24 }}>
+              <div className="sylva-eyebrow" style={{ padding: '0 0 6px' }}>Email Address</div>
+              <div
+                style={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'space-between',
+                  gap: 12,
+                  padding: '12px 16px',
+                  background: 'var(--well)',
+                  border: '1px solid var(--line)',
+                  borderRadius: 14,
+                  flexWrap: 'wrap',
+                }}
+              >
+                <div style={{ color: 'var(--text)', fontSize: 14, fontWeight: 600 }}>{user?.email}</div>
+                <SylvaBadge tone="neutral">Primary Identity</SylvaBadge>
+              </div>
+            </div>
+
+            <div>
+              <div style={{ fontSize: 14.5, fontWeight: 650, color: 'var(--text)', marginBottom: 4 }}>
+                Change Password
+              </div>
+              <p style={{ margin: '0 0 12px', fontSize: 13, color: 'var(--muted)' }}>
+                Update your password to keep your workspace session secure.
+              </p>
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 10, maxWidth: 400 }}>
+                <input
+                  type="password"
+                  value={passwordData.currentPassword}
+                  onChange={(e) => setPasswordData((p) => ({ ...p, currentPassword: e.target.value }))}
+                  placeholder="Current Password"
+                />
+                <input
+                  type="password"
+                  value={passwordData.newPassword}
+                  onChange={(e) => setPasswordData((p) => ({ ...p, newPassword: e.target.value }))}
+                  placeholder="New Password"
+                />
+                <SylvaButton
+                  variant="primary"
+                  loading={isSaving}
+                  onClick={handleUpdatePassword}
+                  style={{ width: 'fit-content', marginTop: 4 }}
+                >
+                  Update Password
+                </SylvaButton>
+              </div>
+            </div>
+          </SylvaCard>
+
+          <SylvaCard
+            style={{
+              background: 'color-mix(in oklab, var(--coral) 10%, var(--glass))',
+              borderColor: 'color-mix(in oklab, var(--coral) 30%, transparent)',
+            }}
+          >
+            <h3 style={{ margin: '0 0 6px', fontSize: 16, color: 'var(--bad)', fontWeight: 700 }}>
+              Danger Zone
+            </h3>
+            <p style={{ margin: '0 0 14px', fontSize: 13, color: 'var(--muted)' }}>
+              Account deletion is disabled globally to preserve recruiter audit history. Contact an administrator for offboarding.
+            </p>
+            <SylvaButton variant="danger" disabled>
+              Delete Account (Admin Managed)
+            </SylvaButton>
+          </SylvaCard>
+        </div>
+      )}
+
+      {activeTab === 'appearance' && (
+        <SylvaCard
+          title="Appearance & Theme"
+          subtitle="Choose between Sylva Milk-Glass Light Mode and Smoked-Glass Dark Mode. Preferences persist automatically across sessions."
+          stagger
+        >
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: 14 }}>
+            {[
+              {
+                id: 'light',
+                title: 'Light · Milk Glass',
+                desc: 'Airy sage-ivory frosted surfaces with charcoal typography.',
+                icon: Sun,
+                previewBg: '#e9ece7',
+                previewCard: '#ffffff',
+                previewInk: '#13171a',
+              },
+              {
+                id: 'dark',
+                title: 'Dark · Smoked Glass',
+                desc: 'Deep pine-charcoal translucency with crisp ivory contrast.',
+                icon: Moon,
+                previewBg: '#111513',
+                previewCard: '#1f2423',
+                previewInk: '#f2f4f0',
+              },
+              {
+                id: 'system',
+                title: 'Match OS System',
+                desc: 'Automatically align with your operating system appearance.',
+                icon: Monitor,
+                previewBg: 'linear-gradient(135deg, #e9ece7 50%, #111513 50%)',
+                previewCard: 'var(--glass-2)',
+                previewInk: 'var(--text)',
+              },
+            ].map((mode) => {
+              const Icon = mode.icon;
+              const isSelected = currentTheme === mode.id;
+              return (
+                <button
+                  key={mode.id}
+                  type="button"
+                  onClick={() => {
+                    setTheme(mode.id);
+                    toast.success(`Switched theme to ${mode.title}`);
+                  }}
+                  style={{
+                    textAlign: 'left',
+                    padding: 18,
+                    borderRadius: 20,
+                    background: isSelected ? 'var(--glass-3)' : 'var(--well)',
+                    border: `2px solid ${isSelected ? 'var(--accent)' : 'var(--line)'}`,
+                    cursor: 'pointer',
+                    display: 'flex',
+                    flexDirection: 'column',
+                    gap: 12,
+                    color: 'var(--text)',
+                    transition: 'border-color 0.18s var(--ease), transform 0.18s var(--ease)',
+                  }}
+                >
+                  <div
+                    style={{
+                      height: 68,
+                      borderRadius: 14,
+                      background: mode.previewBg,
+                      border: '1px solid var(--line)',
+                      padding: 10,
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'space-between',
+                    }}
+                  >
+                    <div
+                      style={{
+                        width: 44,
+                        height: 44,
+                        borderRadius: 12,
+                        background: mode.previewCard,
+                        display: 'grid',
+                        placeItems: 'center',
+                        color: mode.previewInk,
+                      }}
+                    >
+                      <Icon size={20} />
+                    </div>
+                    {isSelected && <SylvaBadge tone="lime">Active</SylvaBadge>}
+                  </div>
+                  <div>
+                    <div style={{ fontSize: 15, fontWeight: 700, color: 'var(--text)', marginBottom: 4 }}>
+                      {mode.title}
+                    </div>
+                    <div style={{ fontSize: 12.5, color: 'var(--muted)', lineHeight: 1.45 }}>
+                      {mode.desc}
+                    </div>
+                  </div>
+                </button>
+              );
+            })}
+          </div>
+        </SylvaCard>
+      )}
+
+      {activeTab === 'security' && (
+        <SylvaCard title="Privacy & Security" subtitle="Manage session integrity and workspace authentication controls." stagger>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
+            <div
               style={{
-                padding: '0 0 16px',
-                background: 'transparent',
-                color: activeTab === tab.id ? 'var(--text-primary)' : 'var(--text-secondary)',
-                border: 'none',
-                borderBottom: activeTab === tab.id ? '2px solid var(--accent-primary)' : '2px solid transparent',
-                fontWeight: activeTab === tab.id ? 500 : 400,
-                fontSize: 14,
-                cursor: 'pointer',
-                transition: 'all 0.15s',
-                marginBottom: -1
+                padding: 16,
+                background: 'var(--well)',
+                borderRadius: 16,
+                border: '1px solid var(--line)',
+                display: 'flex',
+                justifyContent: 'space-between',
+                alignItems: 'center',
+                gap: 12,
+                flexWrap: 'wrap',
               }}
             >
-              {tab.label}
-            </button>
-          ))}
-        </nav>
-      </header>
+              <div>
+                <div style={{ fontSize: 14.5, fontWeight: 700, color: 'var(--text)' }}>Trusted Device Verification</div>
+                <div style={{ fontSize: 13, color: 'var(--muted)', marginTop: 2 }}>
+                  New logins require session verification and trusted-device approval when enforced by security policies.
+                </div>
+              </div>
+              <SylvaBadge tone="lime" dot>
+                Enforced
+              </SylvaBadge>
+            </div>
 
-      <div style={{ display: 'grid', gridTemplateColumns: '240px 1fr', gap: 48 }}>
-        <aside>
-          {activeTab === 'integrations' ? (
-            <div>
-              <div style={{ fontSize: 11, fontWeight: 600, color: 'var(--text-secondary)', textTransform: 'uppercase', letterSpacing: '0.5px', marginBottom: 16 }}>
-                Integrations
-              </div>
-              <button
+            <div
+              style={{
+                padding: 16,
+                background: 'var(--well)',
+                borderRadius: 16,
+                border: '1px solid var(--line)',
+                display: 'flex',
+                alignItems: 'center',
+                gap: 14,
+              }}
+            >
+              <div
                 style={{
-                  display: 'flex',
-                  alignItems: 'center',
-                  gap: 12,
-                  width: '100%',
-                  padding: '10px 16px',
-                  background: 'var(--bg-panel)',
-                  border: '1px solid var(--card-border)',
-                  color: 'var(--text-primary)',
-                  borderRadius: 6,
-                  fontWeight: 500,
-                  fontSize: 13,
-                  cursor: 'pointer'
+                  width: 40,
+                  height: 40,
+                  borderRadius: 12,
+                  background: 'var(--glass-2)',
+                  border: '1px solid var(--rim)',
+                  display: 'grid',
+                  placeItems: 'center',
+                  color: 'var(--brand)',
+                  flexShrink: 0,
                 }}
               >
-                <Mail size={16} />
-                Sending Accounts
-              </button>
-            </div>
-          ) : (
-            <div>
-              <div style={{ fontSize: 11, fontWeight: 600, color: 'var(--text-secondary)', textTransform: 'uppercase', letterSpacing: '0.5px', marginBottom: 16 }}>
-                {tabs.find(t => t.id === activeTab)?.label}
+                <Laptop size={19} />
               </div>
-              <button
-                style={{
-                  display: 'flex',
-                  alignItems: 'center',
-                  gap: 12,
-                  width: '100%',
-                  padding: '10px 16px',
-                  background: 'var(--bg-panel)',
-                  border: '1px solid var(--card-border)',
-                  color: 'var(--text-primary)',
-                  borderRadius: 6,
-                  fontWeight: 500,
-                  fontSize: 13,
-                  cursor: 'pointer'
-                }}
-              >
-                {activeTab === 'profile' && <User size={16} />}
-                {activeTab === 'account' && <Lock size={16} />}
-                {activeTab === 'appearance' && <Globe size={16} />}
-                {activeTab === 'notifications' && <Bell size={16} />}
-                {activeTab === 'security' && <Shield size={16} />}
-                {activeTab === 'ai_governance' && <Zap size={16} />}
-                General
-              </button>
+              <div style={{ flex: 1 }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                  <span style={{ fontWeight: 650, color: 'var(--text)', fontSize: 14 }}>Current Browser Session</span>
+                  <SylvaBadge tone="lime">ACTIVE</SylvaBadge>
+                </div>
+                <div style={{ fontSize: 12.5, color: 'var(--faint)', marginTop: 2 }}>
+                  Authenticated via encrypted token & HttpOnly session cookies
+                </div>
+              </div>
             </div>
+          </div>
+        </SylvaCard>
+      )}
+
+      {activeTab === 'integrations' && (
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
+          <SylvaCard
+            title="Sending Accounts"
+            subtitle="Connect and verify email senders used for outreach campaigns."
+            actions={
+              <SylvaButton size="sm" variant="primary" onClick={() => setShowConnectionWizard(true)}>
+                + Connect Account
+              </SylvaButton>
+            }
+            stagger
+          >
+            {loadingAccounts ? (
+              <div style={{ padding: 40, textAlign: 'center', color: 'var(--muted)' }}>
+                <Loader2 className="animate-spin" size={28} style={{ margin: '0 auto 10px' }} />
+                Loading accounts...
+              </div>
+            ) : accounts.length === 0 ? (
+              <div style={{ padding: 40, textAlign: 'center', color: 'var(--muted)' }}>
+                <Mail size={28} style={{ margin: '0 auto 10px', display: 'block', color: 'var(--brand)' }} />
+                <div style={{ fontSize: 15, fontWeight: 700, color: 'var(--text)', marginBottom: 4 }}>
+                  No accounts connected
+                </div>
+                <div style={{ fontSize: 13 }}>Connect an email account to start sending outreach campaigns.</div>
+              </div>
+            ) : (
+              <div className="sylva-table-wrap" style={{ boxShadow: 'none' }}>
+                <table className="sylva-table sylva-table--stack">
+                  <thead>
+                    <tr>
+                      <th>Account</th>
+                      <th>Provider</th>
+                      <th>Status</th>
+                      <th style={{ textAlign: 'center' }}>Default</th>
+                      <th style={{ textAlign: 'right' }}>Actions</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {accounts.map((acc) => (
+                      <tr key={acc.account_id}>
+                        <td data-label="Account">
+                          <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+                            <div
+                              style={{
+                                width: 32,
+                                height: 32,
+                                borderRadius: '50%',
+                                background: 'var(--well-2)',
+                                display: 'grid',
+                                placeItems: 'center',
+                                fontWeight: 700,
+                                fontSize: 13,
+                                color: 'var(--text)',
+                                flexShrink: 0,
+                              }}
+                            >
+                              {acc.email_address ? acc.email_address[0].toUpperCase() : 'A'}
+                            </div>
+                            <div>
+                              <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
+                                <span style={{ fontWeight: 650, color: 'var(--text)' }}>{acc.email_address}</span>
+                                {acc.is_shadow_alias && <SylvaBadge tone="sand">Shadow Alias</SylvaBadge>}
+                              </div>
+                              <div style={{ fontSize: 12, color: 'var(--faint)', marginTop: 2 }}>
+                                Sender: <strong style={{ color: 'var(--muted)' }}>{acc.display_name || `${formData.firstName} ${formData.lastName}`.trim() || 'Not set'}</strong>{' '}
+                                <button
+                                  type="button"
+                                  onClick={() => handleUpdateDisplayName(acc.account_id, acc.display_name)}
+                                  style={{ background: 'none', color: 'var(--brand)', cursor: 'pointer', fontSize: 11.5, textDecoration: 'underline' }}
+                                >
+                                  Edit
+                                </button>
+                              </div>
+                            </div>
+                          </div>
+                        </td>
+                        <td data-label="Provider">
+                          <div style={{ display: 'flex', alignItems: 'center', gap: 8, color: 'var(--muted)', fontSize: 13 }}>
+                            {acc.provider === 'google' && (
+                              <img
+                                src="https://upload.wikimedia.org/wikipedia/commons/c/c1/Google_%22G%22_logo.svg"
+                                alt="Google"
+                                style={{ width: 14, height: 14 }}
+                              />
+                            )}
+                            {acc.provider === 'smtp' && <Server size={14} />}
+                            <span>
+                              {acc.provider === 'microsoft'
+                                ? 'Microsoft 365'
+                                : acc.provider === 'google'
+                                ? 'Gmail'
+                                : acc.provider === 'yahoo'
+                                ? 'Yahoo Mail'
+                                : 'Custom SMTP'}
+                            </span>
+                          </div>
+                        </td>
+                        <td data-label="Status">
+                          <SylvaBadge tone={acc.health_status === 'healthy' ? 'lime' : 'coral'} dot>
+                            {acc.health_status === 'healthy' ? 'Connected' : 'Error'}
+                          </SylvaBadge>
+                        </td>
+                        <td data-label="Default" style={{ textAlign: 'center' }}>
+                          <Star
+                            size={16}
+                            style={{
+                              color: acc.is_default ? 'var(--brand)' : 'var(--faint)',
+                              fill: acc.is_default ? 'var(--brand)' : 'transparent',
+                            }}
+                          />
+                        </td>
+                        <td data-label="Actions" style={{ textAlign: 'right' }}>
+                          <div style={{ display: 'flex', gap: 6, justifyContent: 'flex-end', flexWrap: 'wrap' }}>
+                            <SylvaButton size="sm" variant="ghost" onClick={() => handleUpdateDisplayName(acc.account_id, acc.display_name)}>
+                              Name
+                            </SylvaButton>
+                            {!acc.is_default && (
+                              <SylvaButton size="sm" variant="glass" onClick={() => handleSetDefaultAccount(acc.account_id)}>
+                                Make Default
+                              </SylvaButton>
+                            )}
+                            <SylvaButton size="sm" variant="glass" onClick={() => handleTestConnection(acc.account_id)}>
+                              Verify
+                            </SylvaButton>
+                            <SylvaButton size="sm" variant="primary" icon={Mail} onClick={() => handleOpenTestModal(acc)}>
+                              Test Send
+                            </SylvaButton>
+                            <SylvaButton
+                              size="sm"
+                              variant="danger"
+                              aria-label="Remove account"
+                              icon={MoreVertical}
+                              onClick={() => setDeleteTargetId(acc.account_id)}
+                            />
+                          </div>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </SylvaCard>
+
+          <SylvaCard title="Supported Providers" subtitle="Choose a provider to connect an outreach sender account." stagger>
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(210px, 1fr))', gap: 12 }}>
+              {[
+                { id: 'microsoft', name: 'Microsoft 365', desc: 'Connect Outlook or Microsoft 365.', icon: <Mail size={18} /> },
+                {
+                  id: 'google',
+                  name: 'Gmail',
+                  desc: 'Connect Gmail or Google Workspace.',
+                  icon: (
+                    <img
+                      src="https://upload.wikimedia.org/wikipedia/commons/c/c1/Google_%22G%22_logo.svg"
+                      alt="Google"
+                      style={{ width: 18, height: 18 }}
+                    />
+                  ),
+                },
+                { id: 'yahoo', name: 'Yahoo Mail', desc: 'Connect Yahoo Mail securely.', icon: <Mail size={18} /> },
+                { id: 'smtp', name: 'Custom SMTP', desc: 'Configure custom SMTP credentials.', icon: <Server size={18} /> },
+              ].map((provider) => (
+                <div
+                  key={provider.id}
+                  style={{
+                    border: '1px solid var(--line)',
+                    background: 'var(--well)',
+                    borderRadius: 16,
+                    padding: 16,
+                    display: 'flex',
+                    flexDirection: 'column',
+                    gap: 10,
+                  }}
+                >
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+                    <div
+                      style={{
+                        width: 34,
+                        height: 34,
+                        background: 'var(--glass-2)',
+                        borderRadius: 10,
+                        display: 'grid',
+                        placeItems: 'center',
+                        color: 'var(--text)',
+                      }}
+                    >
+                      {provider.icon}
+                    </div>
+                    <span style={{ fontWeight: 700, color: 'var(--text)', fontSize: 14.5 }}>{provider.name}</span>
+                  </div>
+                  <p style={{ margin: 0, fontSize: 12.5, color: 'var(--muted)', flex: 1 }}>{provider.desc}</p>
+                  <SylvaButton size="sm" variant="glass" onClick={() => setShowConnectionWizard(true)}>
+                    Connect
+                  </SylvaButton>
+                </div>
+              ))}
+            </div>
+          </SylvaCard>
+
+          <SylvaCard style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 14, flexWrap: 'wrap' }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
+              <div style={{ width: 38, height: 38, borderRadius: 12, background: 'var(--well)', display: 'grid', placeItems: 'center', color: 'var(--brand)' }}>
+                <Lock size={17} />
+              </div>
+              <div>
+                <div style={{ fontWeight: 650, color: 'var(--text)', fontSize: 14 }}>
+                  Your credentials are encrypted and stored securely.
+                </div>
+                <div style={{ fontSize: 12.5, color: 'var(--muted)' }}>
+                  You can revoke OAuth or SMTP sender access at any time.
+                </div>
+              </div>
+            </div>
+          </SylvaCard>
+
+          {showConnectionWizard && (
+            <ConnectionWizard
+              onClose={() => setShowConnectionWizard(false)}
+              onSuccess={() => {
+                setShowConnectionWizard(false);
+                fetchAccounts();
+              }}
+            />
           )}
-        </aside>
 
-        <main style={{ minWidth: 0 }}>
-          {activeTab === 'profile' && (
-            <form onSubmit={handleSaveProfile} className="animate-fade-in" style={{ display: 'flex', flexDirection: 'column', gap: 24 }}>
-              
-              <div style={{ background: 'var(--bg-panel)', borderRadius: 8, border: '1px solid var(--card-border)', overflow: 'hidden' }}>
-                <div style={{ padding: 24, borderBottom: '1px solid var(--card-border)' }}>
-                  <h2 style={{ margin: '0 0 8px', fontSize: 18, color: 'var(--text-primary)', fontWeight: 600 }}>Profile Settings</h2>
-                  <p style={{ margin: 0, fontSize: 14, color: 'var(--text-secondary)' }}>Update your personal information and profile picture.</p>
-                </div>
-
-                <div style={{ padding: 32 }}>
-                  {/* Profile Picture */}
-                  <div style={{ display: 'flex', gap: 24, alignItems: 'center', marginBottom: 32 }}>
-                    <div style={{ width: 80, height: 80, borderRadius: '50%', background: 'var(--bg-elevated, var(--panel-bg))', display: 'grid', placeItems: 'center', color: 'var(--text-primary)', fontSize: 32, fontWeight: 800, border: '4px solid var(--card-bg)' }}>
-                      {user?.first_name?.[0] || user?.email?.[0]?.toUpperCase() || 'A'}
-                    </div>
-                    <div>
-                      <h3 style={{ margin: '0 0 8px', fontSize: 15, color: 'var(--text-primary)', fontWeight: 500 }}>Profile Picture</h3>
-                      <p style={{ margin: '0 0 16px', fontSize: 13, color: 'var(--text-secondary)' }}>JPG, GIF or PNG. Max size of 5MB.</p>
-                      <button type="button" style={{ padding: '8px 16px', background: 'var(--text-primary)', color: 'var(--main-bg)', border: 'none', borderRadius: 6, fontWeight: 600, fontSize: 13, cursor: 'pointer' }}>Change Avatar</button>
-                    </div>
-                  </div>
-
-                  {/* Form Grid */}
-                  <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))', gap: 24, marginBottom: 24 }}>
-                    <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-                      <label style={{ fontSize: 13, fontWeight: 600, color: 'var(--text-secondary)' }}>First Name</label>
-                      <input value={formData.firstName} onChange={e => setFormData(p => ({...p, firstName: e.target.value}))} style={{ padding: '10px 14px', borderRadius: 6, border: '1px solid var(--card-border)', background: 'var(--bg-base)', color: 'var(--text-primary)', outline: 'none', fontSize: 14 }} />
-                    </div>
-                    <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-                      <label style={{ fontSize: 13, fontWeight: 600, color: 'var(--text-secondary)' }}>Last Name</label>
-                      <input value={formData.lastName} onChange={e => setFormData(p => ({...p, lastName: e.target.value}))} style={{ padding: '10px 14px', borderRadius: 6, border: '1px solid var(--card-border)', background: 'var(--bg-base)', color: 'var(--text-primary)', outline: 'none', fontSize: 14 }} />
-                    </div>
-                    <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-                      <label style={{ fontSize: 13, fontWeight: 600, color: 'var(--text-secondary)' }}>Company</label>
-                      <input value={formData.company} onChange={e => setFormData(p => ({...p, company: e.target.value}))} style={{ padding: '10px 14px', borderRadius: 6, border: '1px solid var(--card-border)', background: 'var(--bg-base)', color: 'var(--text-primary)', outline: 'none', fontSize: 14 }} />
-                    </div>
-                    <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-                      <label style={{ fontSize: 13, fontWeight: 600, color: 'var(--text-secondary)' }}>Country</label>
-                      <input value={formData.country} onChange={e => setFormData(p => ({...p, country: e.target.value}))} style={{ padding: '10px 14px', borderRadius: 6, border: '1px solid var(--card-border)', background: 'var(--bg-base)', color: 'var(--text-primary)', outline: 'none', fontSize: 14 }} />
-                    </div>
+          <SylvaDialog
+            isOpen={Boolean(testModalAccount)}
+            onClose={() => setTestModalAccount(null)}
+            title="Send Real Test Email (with CC)"
+            subtitle={testModalAccount ? `Dispatching through ${testModalAccount.email_address}` : ''}
+            maxWidth={540}
+          >
+            <form onSubmit={handleSendTestEmail} style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+              <div>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 4 }}>
+                  <label className="sylva-field__label">To Recipient *</label>
+                  <div style={{ display: 'flex', gap: 6 }}>
+                    <SylvaButton size="sm" variant="ghost" onClick={() => setShowTestCc(!showTestCc)}>
+                      + Cc {testCcEmail ? `(${testCcEmail.split(',').length})` : ''}
+                    </SylvaButton>
+                    <SylvaButton size="sm" variant="ghost" onClick={() => setShowTestBcc(!showTestBcc)}>
+                      + Bcc {testBccEmail ? `(${testBccEmail.split(',').length})` : ''}
+                    </SylvaButton>
                   </div>
                 </div>
+                <input
+                  type="email"
+                  required
+                  value={testToEmail}
+                  onChange={(e) => setTestToEmail(e.target.value)}
+                  placeholder="recipient@example.com"
+                  style={{ width: '100%' }}
+                />
+              </div>
 
-                <div style={{ display: 'flex', justifyContent: 'flex-end', padding: '16px 32px', background: 'var(--bg-base)', borderTop: '1px solid var(--card-border)' }}>
-                  <button type="submit" disabled={isSaving} style={{ padding: '10px 24px', background: 'var(--text-primary)', color: 'var(--main-bg)', border: 'none', borderRadius: 6, fontWeight: 600, fontSize: 14, cursor: isSaving ? 'not-allowed' : 'pointer', opacity: isSaving ? 0.7 : 1 }}>
-                    {isSaving ? 'Saving...' : 'Save Changes'}
-                  </button>
+              {(showTestCc || testCcEmail) && (
+                <div className="sylva-field">
+                  <div style={{ display: 'flex', justifyContent: 'space-between' }}>
+                    <label className="sylva-field__label">Cc</label>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setTestCcEmail('');
+                        setShowTestCc(false);
+                      }}
+                      style={{ background: 'none', color: 'var(--faint)', fontSize: 12, cursor: 'pointer' }}
+                    >
+                      Remove
+                    </button>
+                  </div>
+                  <input
+                    type="text"
+                    value={testCcEmail}
+                    onChange={(e) => setTestCcEmail(e.target.value)}
+                    placeholder="colleague@company.com (comma-separated)"
+                  />
                 </div>
+              )}
+
+              {(showTestBcc || testBccEmail) && (
+                <div className="sylva-field">
+                  <div style={{ display: 'flex', justifyContent: 'space-between' }}>
+                    <label className="sylva-field__label">Bcc</label>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setTestBccEmail('');
+                        setShowTestBcc(false);
+                      }}
+                      style={{ background: 'none', color: 'var(--faint)', fontSize: 12, cursor: 'pointer' }}
+                    >
+                      Remove
+                    </button>
+                  </div>
+                  <input
+                    type="text"
+                    value={testBccEmail}
+                    onChange={(e) => setTestBccEmail(e.target.value)}
+                    placeholder="audit@company.com (comma-separated)"
+                  />
+                </div>
+              )}
+
+              <div className="sylva-field">
+                <label className="sylva-field__label">Subject</label>
+                <input type="text" required value={testSubject} onChange={(e) => setTestSubject(e.target.value)} />
+              </div>
+
+              <div className="sylva-field">
+                <label className="sylva-field__label">Message Content</label>
+                <textarea rows={4} value={testBody} onChange={(e) => setTestBody(e.target.value)} />
+              </div>
+
+              <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8, marginTop: 8 }}>
+                <SylvaButton variant="ghost" onClick={() => setTestModalAccount(null)}>
+                  Cancel
+                </SylvaButton>
+                <SylvaButton type="submit" variant="primary" icon={Mail} loading={sendingTest}>
+                  {sendingTest ? 'Sending...' : 'Send Test Email'}
+                </SylvaButton>
               </div>
             </form>
-          )}
+          </SylvaDialog>
+        </div>
+      )}
 
-          {activeTab === 'account' && (
-            <div className="animate-fade-in" style={{ display: 'flex', flexDirection: 'column', gap: 24 }}>
-              
-              <div style={{ background: 'var(--bg-panel)', borderRadius: 8, border: '1px solid var(--card-border)', overflow: 'hidden' }}>
-                <div style={{ padding: 24, borderBottom: '1px solid var(--card-border)' }}>
-                  <h2 style={{ margin: '0 0 8px', fontSize: 18, color: 'var(--text-primary)', fontWeight: 600 }}>Account Settings</h2>
-                  <p style={{ margin: 0, fontSize: 14, color: 'var(--text-secondary)' }}>Manage your email address and password.</p>
-                </div>
-
-                <div style={{ padding: 32 }}>
-                  <div style={{ marginBottom: 32 }}>
-                    <h3 style={{ margin: '0 0 8px', fontSize: 15, color: 'var(--text-primary)', fontWeight: 500 }}>Email Address</h3>
-                    <p style={{ margin: '0 0 16px', fontSize: 13, color: 'var(--text-secondary)' }}>The email address associated with your account.</p>
-                    <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '12px 16px', background: 'var(--bg-base)', border: '1px solid var(--card-border)', borderRadius: 6 }}>
-                      <div style={{ color: 'var(--text-primary)', fontSize: 14 }}>{user?.email}</div>
-                      <button style={{ padding: '6px 12px', background: 'transparent', border: '1px solid var(--card-border)', borderRadius: 6, color: 'var(--text-secondary)', fontSize: 13, cursor: 'not-allowed', opacity: 0.5 }} disabled>Change Email (Coming Soon)</button>
-                    </div>
-                  </div>
-
-                  <div>
-                    <h3 style={{ margin: '0 0 8px', fontSize: 15, color: 'var(--text-primary)', fontWeight: 500 }}>Change Password</h3>
-                    <p style={{ margin: '0 0 16px', fontSize: 13, color: 'var(--text-secondary)' }}>Update your password to keep your account secure.</p>
-                    <div style={{ display: 'flex', flexDirection: 'column', gap: 12, maxWidth: 400 }}>
-                      <input type="password" value={passwordData.currentPassword} onChange={e => setPasswordData(p => ({...p, currentPassword: e.target.value}))} placeholder="Current Password" style={{ width: '100%', padding: '10px 14px', borderRadius: 6, border: '1px solid var(--card-border)', background: 'var(--bg-base)', color: 'var(--text-primary)', outline: 'none', fontSize: 14 }} />
-                      <input type="password" value={passwordData.newPassword} onChange={e => setPasswordData(p => ({...p, newPassword: e.target.value}))} placeholder="New Password" style={{ width: '100%', padding: '10px 14px', borderRadius: 6, border: '1px solid var(--card-border)', background: 'var(--bg-base)', color: 'var(--text-primary)', outline: 'none', fontSize: 14 }} />
-                      <button onClick={handleUpdatePassword} disabled={isSaving} style={{ marginTop: 8, padding: '10px 16px', background: 'var(--text-primary)', color: 'var(--main-bg)', border: 'none', borderRadius: 6, fontWeight: 600, fontSize: 13, cursor: isSaving ? 'not-allowed' : 'pointer', width: 'fit-content' }}>
-                        {isSaving ? 'Updating...' : 'Update Password'}
-                      </button>
-                    </div>
-                  </div>
-                </div>
-              </div>
-
-              <div style={{ background: 'rgba(239, 68, 68, 0.02)', borderRadius: 8, border: '1px solid rgba(239, 68, 68, 0.2)', padding: 24 }}>
-                <h3 style={{ margin: '0 0 8px', fontSize: 16, color: '#e41937', fontWeight: 600 }}>Danger Zone</h3>
-                <p style={{ margin: '0 0 20px', fontSize: 13, color: 'var(--text-secondary)' }}>Once you delete your account, there is no going back. Please be certain.</p>
-                <button disabled style={{ padding: '8px 16px', background: '#e41937', color: '#ffffff', border: 'none', borderRadius: 6, fontWeight: 600, fontSize: 13, cursor: 'not-allowed', opacity: 0.5 }}>Delete Account</button>
-              </div>
+      {activeTab === 'notifications' && (
+        <SylvaCard title="Notifications" subtitle="Alert delivery and system updates." stagger>
+          <div style={{ padding: 36, textAlign: 'center', color: 'var(--muted)' }}>
+            <Bell size={28} style={{ margin: '0 auto 10px', display: 'block', color: 'var(--brand)' }} />
+            <div style={{ fontSize: 15, fontWeight: 700, color: 'var(--text)', marginBottom: 4 }}>
+              Notifications are managed globally
             </div>
-          )}
-
-          {activeTab === 'security' && (
-            <div className="animate-fade-in" style={{ display: 'flex', flexDirection: 'column', gap: 24 }}>
-              <div style={{ background: 'var(--bg-panel)', borderRadius: 8, border: '1px solid var(--card-border)', overflow: 'hidden' }}>
-                <div style={{ padding: 24, borderBottom: '1px solid var(--card-border)' }}>
-                  <h2 style={{ margin: '0 0 8px', fontSize: 18, color: 'var(--text-primary)', fontWeight: 600 }}>Privacy & Security</h2>
-                  <p style={{ margin: 0, fontSize: 14, color: 'var(--text-secondary)' }}>Manage your account security and active sessions.</p>
-                </div>
-                
-                <div style={{ padding: 32 }}>
-                  <div style={{ marginBottom: 32 }}>
-                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                      <div>
-                        <h3 style={{ margin: '0 0 4px', fontSize: 15, color: 'var(--text-primary)', fontWeight: 500 }}>Two-Factor Authentication</h3>
-                        <p style={{ margin: 0, fontSize: 13, color: 'var(--text-secondary)' }}>Add an extra layer of security to your account.</p>
-                      </div>
-                      <button disabled style={{ padding: '8px 16px', background: 'transparent', border: '1px solid var(--card-border)', color: 'var(--text-primary)', borderRadius: 6, fontWeight: 500, fontSize: 13, cursor: 'not-allowed', opacity: 0.5 }}>Enable 2FA (Coming Soon)</button>
-                    </div>
-                  </div>
-
-                  <div>
-                    <h3 style={{ margin: '0 0 16px', fontSize: 15, color: 'var(--text-primary)', fontWeight: 500 }}>Active Sessions</h3>
-                    <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-                      <div style={{ padding: 16, background: 'var(--bg-base)', border: '1px solid var(--card-border)', borderRadius: 6, display: 'flex', alignItems: 'center', gap: 16 }}>
-                        <div style={{ width: 40, height: 40, borderRadius: 8, background: 'var(--bg-elevated, var(--panel-bg))', color: 'var(--text-primary)', display: 'grid', placeItems: 'center' }}><Laptop size={20} /></div>
-                        <div style={{ flex: 1 }}>
-                          <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                            <div style={{ fontWeight: 500, color: 'var(--text-primary)', fontSize: 14 }}>Windows / Chrome</div>
-                            <span style={{ fontSize: 10, background: 'rgba(255, 255, 255, 0.08)', color: '#ffffff', padding: '2px 6px', borderRadius: 4, fontWeight: 800 }}>CURRENT</span>
-                          </div>
-                          <div style={{ fontSize: 12, color: 'var(--text-secondary)', marginTop: 4 }}>New York, United States &bull; Active now</div>
-                        </div>
-                      </div>
-                      
-                      <button disabled style={{ width: '100%', padding: 16, background: 'transparent', border: '1px dashed var(--card-border)', borderRadius: 6, color: 'var(--text-secondary)', cursor: 'not-allowed', fontWeight: 500, fontSize: 13, opacity: 0.5 }}>
-                        Log out of all other devices (Coming Soon)
-                      </button>
-                    </div>
-                  </div>
-                </div>
-              </div>
+            <div style={{ fontSize: 13 }}>
+              Organization-wide notification alerts are configured by your administrator and appear in the top Notification Center.
             </div>
-          )}
+          </div>
+        </SylvaCard>
+      )}
 
-          {activeTab === 'appearance' && (
-            <div className="animate-fade-in" style={{ display: 'flex', flexDirection: 'column', gap: 24 }}>
-              <div style={{ background: 'var(--bg-panel)', borderRadius: 8, border: '1px solid var(--card-border)', overflow: 'hidden' }}>
-                <div style={{ padding: 24, borderBottom: '1px solid var(--card-border)' }}>
-                  <h2 style={{ margin: '0 0 8px', fontSize: 18, color: 'var(--text-primary)', fontWeight: 600 }}>Appearance</h2>
-                  <p style={{ margin: 0, fontSize: 14, color: 'var(--text-secondary)' }}>Customize how the application looks.</p>
-                </div>
-                
-                <div style={{ padding: 32 }}>
-                  <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))', gap: 24 }}>
-                    <div style={{
-                      padding: 24,
-                      borderRadius: 8,
-                      border: '2px solid rgba(255, 255, 255, 0.3)',
-                      background: '#000000',
-                      color: '#ffffff',
-                      display: 'flex',
-                      flexDirection: 'column',
-                      alignItems: 'center',
-                      gap: 16,
-                      fontWeight: 600,
-                      fontSize: 14
-                    }}>
-                      <div style={{ width: 48, height: 48, borderRadius: '50%', background: '#121214', border: '1px solid rgba(255, 255, 255, 0.2)', display: 'grid', placeItems: 'center', color: '#ffffff' }}>
-                        <Globe size={24} />
-                      </div>
-                      Apple Dark (True Black & White)
-                      <span style={{ fontSize: 12, color: 'var(--text-muted)', fontWeight: 400 }}>System default permanently enabled</span>
-                    </div>
-                  </div>
-                </div>
+      {activeTab === 'extension' && (
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
+          <SylvaCard
+            stagger
+            style={{
+              background: 'color-mix(in oklab, var(--lime) 14%, var(--glass))',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+              flexWrap: 'wrap',
+              gap: 16,
+            }}
+          >
+            <div style={{ minWidth: 0, flex: '1 1 320px' }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 6, flexWrap: 'wrap' }}>
+                <Laptop size={20} style={{ color: 'var(--brand)' }} />
+                <h2 style={{ margin: 0, fontSize: 18, fontWeight: 700, color: 'var(--text)' }}>
+                  TalentOps Scout Desktop (Windows)
+                </h2>
+                <SylvaBadge tone="lime">v2.14.7 PRODUCTION</SylvaBadge>
               </div>
+              <p style={{ color: 'var(--muted)', fontSize: 13.5, margin: 0, lineHeight: 1.5 }}>
+                Official desktop client. Operates quietly in the background, extracts recruiter profiles via native OCR, and syncs verified contacts directly to your workspace.
+              </p>
             </div>
-          )}
-
-          {activeTab === 'integrations' && (
-            <div className="animate-fade-in" style={{ display: 'flex', flexDirection: 'column', gap: 24 }}>
-              
-              {/* Top Panel: Header & Table */}
-              <div style={{ background: 'var(--bg-panel)', borderRadius: 8, border: '1px solid var(--card-border)', overflow: 'hidden' }}>
-                {/* Header */}
-                <div style={{ padding: 24, borderBottom: '1px solid var(--card-border)', display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start' }}>
-                  <div>
-                    <h2 style={{ margin: '0 0 8px', fontSize: 18, color: 'var(--text-primary)', fontWeight: 600 }}>Sending Accounts</h2>
-                    <p style={{ margin: 0, fontSize: 14, color: 'var(--text-secondary)' }}>Connect and manage the email accounts you use to send campaigns.</p>
-                  </div>
-                  <button onClick={() => setShowConnectionWizard(true)} style={{ padding: '8px 16px', background: 'var(--text-primary)', color: 'var(--bg-base)', borderRadius: 6, fontWeight: 600, fontSize: 13, cursor: 'pointer', border: 'none', display: 'flex', alignItems: 'center', gap: 6 }}>
-                    + Connect Account
-                  </button>
-                </div>
-
-                {/* Table */}
-                <div style={{ width: '100%', overflowX: 'auto' }}>
-                  {loadingAccounts ? (
-                    <div style={{ padding: 48, textAlign: 'center' }}>
-                      <Loader2 className="animate-spin" size={32} style={{ color: 'var(--text-secondary)', margin: '0 auto 16px' }} />
-                      <p style={{ margin: 0, fontSize: 14, color: 'var(--text-secondary)' }}>Loading accounts...</p>
-                    </div>
-                  ) : !loadingAccounts && accounts.length === 0 ? (
-                    <div style={{ padding: 48, textAlign: 'center' }}>
-                      <Mail size={32} style={{ color: 'var(--text-secondary)', marginBottom: 16 }} />
-                      <h3 style={{ margin: '0 0 8px', fontSize: 16, color: 'var(--text-primary)' }}>No accounts connected</h3>
-                      <p style={{ margin: 0, fontSize: 14, color: 'var(--text-secondary)' }}>Connect an email account to start sending campaigns.</p>
-                    </div>
-                  ) : (
-                    <table style={{ width: '100%', borderCollapse: 'collapse', textAlign: 'left' }}>
-                      <thead>
-                        <tr>
-                          <th style={{ padding: '12px 24px', fontSize: 11, fontWeight: 600, color: 'var(--text-secondary)', textTransform: 'uppercase', letterSpacing: '0.5px', borderBottom: '1px solid var(--card-border)' }}>Account</th>
-                          <th style={{ padding: '12px 24px', fontSize: 11, fontWeight: 600, color: 'var(--text-secondary)', textTransform: 'uppercase', letterSpacing: '0.5px', borderBottom: '1px solid var(--card-border)' }}>Provider</th>
-                          <th style={{ padding: '12px 24px', fontSize: 11, fontWeight: 600, color: 'var(--text-secondary)', textTransform: 'uppercase', letterSpacing: '0.5px', borderBottom: '1px solid var(--card-border)' }}>Status</th>
-                          <th style={{ padding: '12px 24px', fontSize: 11, fontWeight: 600, color: 'var(--text-secondary)', textTransform: 'uppercase', letterSpacing: '0.5px', borderBottom: '1px solid var(--card-border)' }}>Default</th>
-                          <th style={{ padding: '12px 24px', fontSize: 11, fontWeight: 600, color: 'var(--text-secondary)', textTransform: 'uppercase', letterSpacing: '0.5px', borderBottom: '1px solid var(--card-border)', textAlign: 'right' }}>Actions</th>
-                        </tr>
-                      </thead>
-                      <tbody>
-                        {accounts.map((acc, idx) => (
-                          <tr key={acc.account_id} style={{ borderBottom: idx === accounts.length - 1 ? 'none' : '1px solid var(--card-border)' }}>
-                            <td style={{ padding: '16px 24px' }}>
-                              <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
-                                <div style={{ width: 32, height: 32, borderRadius: '50%', background: 'var(--bg-base)', display: 'grid', placeItems: 'center', color: 'var(--text-primary)', fontWeight: 600, fontSize: 14, border: '1px solid var(--card-border)' }}>
-                                  {acc.email_address ? acc.email_address[0].toUpperCase() : 'A'}
-                                </div>
-                                <div>
-                                  <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                                    <span style={{ color: 'var(--text-primary)', fontWeight: 600, fontSize: 14 }}>{acc.email_address}</span>
-                                    {acc.is_shadow_alias && (
-                                      <span style={{ fontSize: 10, padding: '2px 6px', borderRadius: 4, background: 'rgba(255, 255, 255, 0.05)', color: '#d4d4d8', border: '1px solid rgba(255, 255, 255, 0.05)', fontWeight: 600 }}>
-                                        ⚠️ Shadow Alias
-                                      </span>
-                                    )}
-                                  </div>
-                                  <div style={{ color: 'var(--text-secondary)', fontSize: 12, marginTop: 2, display: 'flex', alignItems: 'center', gap: 6 }}>
-                                    <span>Sender Name: <strong>{acc.display_name || `${formData.firstName} ${formData.lastName}`.trim() || 'Not set'}</strong></span>
-                                    <button 
-                                      type="button" 
-                                      onClick={() => handleUpdateDisplayName(acc.account_id, acc.display_name)}
-                                      style={{ background: 'none', border: 'none', color: 'var(--brand)', cursor: 'pointer', fontSize: 11, padding: 0, textDecoration: 'underline' }}>
-                                      Edit
-                                    </button>
-                                  </div>
-                                </div>
-                              </div>
-                            </td>
-                            <td style={{ padding: '16px 24px' }}>
-                              <div style={{ display: 'flex', alignItems: 'center', gap: 8, color: 'var(--text-secondary)', fontSize: 13 }}>
-                                {acc.provider === 'microsoft' && <span style={{ color: '#ffffff', fontWeight: 900, fontSize: 14 }}>O</span>}
-                                {acc.provider === 'google' && <img src="https://upload.wikimedia.org/wikipedia/commons/c/c1/Google_%22G%22_logo.svg" alt="Google" style={{ width: 14, height: 14 }} />}
-                                {acc.provider === 'yahoo' && <span style={{ color: '#e4e4e7', fontWeight: 900, fontSize: 14 }}>Y!</span>}
-                                {acc.provider === 'smtp' && <Server size={14} />}
-                                {acc.provider === 'microsoft' ? 'Microsoft 365' : acc.provider === 'google' ? 'Gmail' : acc.provider === 'yahoo' ? 'Yahoo Mail' : 'Custom SMTP'}
-                              </div>
-                            </td>
-                            <td style={{ padding: '16px 24px' }}>
-                              <div style={{ display: 'inline-flex', alignItems: 'center', gap: 6, color: acc.health_status === 'healthy' ? '#ffffff' : '#e41937', fontSize: 13, background: acc.health_status === 'healthy' ? 'rgba(255, 255, 255, 0.08)' : 'rgba(239, 68, 68, 0.1)', padding: '4px 8px', borderRadius: 12 }}>
-                                <div style={{ width: 6, height: 6, borderRadius: '50%', background: acc.health_status === 'healthy' ? '#ffffff' : '#e41937' }} />
-                                {acc.health_status === 'healthy' ? 'Connected' : 'Error'}
-                              </div>
-                            </td>
-                            <td style={{ padding: '16px 24px', textAlign: 'center' }}>
-                              <Star size={16} style={{ color: acc.is_default ? '#d4d4d8' : 'var(--text-tertiary)', fill: acc.is_default ? '#d4d4d8' : 'transparent' }} />
-                            </td>
-                            <td style={{ padding: '16px 24px', textAlign: 'right' }}>
-                              <div style={{ display: 'flex', gap: 8, justifyContent: 'flex-end', alignItems: 'center' }}>
-                                <button onClick={() => handleUpdateDisplayName(acc.account_id, acc.display_name)} style={{ padding: '6px 10px', background: 'transparent', border: '1px solid var(--card-border)', color: 'var(--text-primary)', borderRadius: 6, fontSize: 12, fontWeight: 500, cursor: 'pointer' }}>Name</button>
-                                {!acc.is_default && (
-                                  <button onClick={() => handleSetDefaultAccount(acc.account_id)} style={{ padding: '6px 12px', background: 'transparent', border: '1px solid var(--card-border)', color: 'var(--text-primary)', borderRadius: 6, fontSize: 12, fontWeight: 500, cursor: 'pointer' }}>Make Default</button>
-                                )}
-                                <button onClick={() => handleTestConnection(acc.account_id)} style={{ padding: '6px 12px', background: 'transparent', border: '1px solid var(--card-border)', color: 'var(--text-primary)', borderRadius: 6, fontSize: 12, fontWeight: 500, cursor: 'pointer' }}>Verify</button>
-                                <button onClick={() => handleOpenTestModal(acc)} style={{ padding: '6px 12px', background: 'rgba(228, 25, 55, 0.12)', border: '1px solid rgba(228, 25, 55, 0.3)', color: '#e41937', borderRadius: 6, fontSize: 12, fontWeight: 600, cursor: 'pointer', display: 'flex', alignItems: 'center', gap: 5 }}>
-                                  <Mail size={12} /> Send Test (CC)
-                                </button>
-                                <button onClick={() => handleDeleteAccount(acc.account_id)} style={{ padding: '6px 8px', background: 'transparent', border: 'none', color: 'var(--text-secondary)', cursor: 'pointer', display: 'flex', alignItems: 'center' }}>
-                                  <MoreVertical size={16} />
-                                </button>
-                              </div>
-                            </td>
-                          </tr>
-                        ))}
-                      </tbody>
-                    </table>
-                  )}
-                </div>
-              </div>
-
-              {/* Supported Providers */}
-              <div style={{ background: 'var(--bg-panel)', borderRadius: 8, border: '1px solid var(--card-border)', padding: 24 }}>
-                <h3 style={{ margin: '0 0 8px', fontSize: 16, color: 'var(--text-primary)', fontWeight: 600 }}>Supported Providers</h3>
-                <p style={{ margin: '0 0 24px', fontSize: 14, color: 'var(--text-secondary)' }}>Choose a provider to connect your email account.</p>
-                
-                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: 16 }}>
-                  {[
-                    { id: 'microsoft', name: 'Microsoft 365', desc: 'Connect your Outlook or Microsoft 365 account.', icon: <span style={{ color: '#ffffff', fontWeight: 900, fontSize: 20 }}>O</span> },
-                    { id: 'google', name: 'Gmail', desc: 'Connect your Gmail or Google Workspace account.', icon: <img src="https://upload.wikimedia.org/wikipedia/commons/c/c1/Google_%22G%22_logo.svg" alt="Google" style={{ width: 20, height: 20 }} /> },
-                    { id: 'yahoo', name: 'Yahoo Mail', desc: 'Connect your Yahoo Mail account securely.', icon: <span style={{ color: '#e4e4e7', fontWeight: 900, fontSize: 20 }}>Y!</span> },
-                    { id: 'smtp', name: 'Custom SMTP', desc: 'Use custom SMTP settings for any email provider.', icon: <Mail size={20} style={{ color: 'var(--text-secondary)' }} /> }
-                  ].map(provider => (
-                    <div key={provider.id} style={{ border: '1px solid var(--card-border)', borderRadius: 8, padding: 20, display: 'flex', flexDirection: 'column', height: '100%' }}>
-                      <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginBottom: 12 }}>
-                        <div style={{ width: 36, height: 36, background: 'var(--bg-base)', borderRadius: 8, display: 'grid', placeItems: 'center' }}>
-                          {provider.icon}
-                        </div>
-                        <div style={{ fontWeight: 600, color: 'var(--text-primary)', fontSize: 15 }}>{provider.name}</div>
-                      </div>
-                      <p style={{ margin: '0 0 20px', fontSize: 13, color: 'var(--text-secondary)', lineHeight: 1.5, flex: 1 }}>{provider.desc}</p>
-                      <button onClick={() => setShowConnectionWizard(true)} style={{ width: '100%', padding: '8px', background: 'var(--bg-base)', border: '1px solid var(--card-border)', color: 'var(--text-primary)', borderRadius: 6, fontWeight: 500, fontSize: 13, cursor: 'pointer' }}>
-                        Connect
-                      </button>
-                    </div>
-                  ))}
-                </div>
-              </div>
-
-              {/* Security Alert */}
-              <div style={{ background: 'var(--bg-panel)', borderRadius: 8, border: '1px solid var(--card-border)', padding: 20, display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-                <div style={{ display: 'flex', alignItems: 'center', gap: 16 }}>
-                  <div style={{ width: 40, height: 40, background: 'rgba(255, 255, 255, 0.05)', borderRadius: '50%', display: 'grid', placeItems: 'center' }}>
-                    <Lock size={18} style={{ color: 'var(--text-secondary)' }} />
-                  </div>
-                  <div>
-                    <div style={{ color: 'var(--text-primary)', fontWeight: 500, fontSize: 14, marginBottom: 4 }}>Your credentials are encrypted and stored securely.</div>
-                    <div style={{ color: 'var(--text-secondary)', fontSize: 13 }}>We never store your password. You can revoke access at any time.</div>
-                  </div>
-                </div>
-                <a href="#" style={{ display: 'flex', alignItems: 'center', gap: 6, color: 'var(--text-secondary)', fontSize: 13, textDecoration: 'none' }}>
-                  Learn more <ExternalLink size={14} />
-                </a>
-              </div>
-
-              {showConnectionWizard && (
-                <ConnectionWizard 
-                  onClose={() => setShowConnectionWizard(false)}
-                  onSuccess={() => {
-                    setShowConnectionWizard(false);
-                    fetchAccounts();
-                  }}
-                />
-              )}
+            <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
+              <SylvaButton
+                variant="primary"
+                icon={Download}
+                onClick={() => {
+                  const downloadUrl =
+                    'https://qpetzpxmuofuepvrqedk.supabase.co/storage/v1/object/public/data-assets/TalentOpsScoutSetup.exe';
+                  const a = document.createElement('a');
+                  a.href = downloadUrl;
+                  a.download = 'TalentOpsScoutSetup.exe';
+                  document.body.appendChild(a);
+                  a.click();
+                  document.body.removeChild(a);
+                  toast.success('Desktop Installer download started!');
+                }}
+              >
+                Download Installer
+              </SylvaButton>
+              <SylvaButton variant="glass" icon={Zap} onClick={() => setShowAddScoutModal(true)}>
+                Pair Device (10m Code)
+              </SylvaButton>
             </div>
-          )}
+          </SylvaCard>
 
-          {activeTab === 'notifications' && (
-            <div className="animate-fade-in" style={{ display: 'flex', flexDirection: 'column', gap: 24 }}>
-              <div style={{ background: 'var(--bg-panel)', borderRadius: 8, border: '1px solid var(--card-border)', overflow: 'hidden' }}>
-                <div style={{ padding: 24, borderBottom: '1px solid var(--card-border)' }}>
-                  <h2 style={{ margin: '0 0 8px', fontSize: 18, color: 'var(--text-primary)', fontWeight: 600 }}>Notifications</h2>
-                  <p style={{ margin: 0, fontSize: 14, color: 'var(--text-secondary)' }}>Manage how you receive alerts and updates.</p>
+          <SylvaCard title="Quick 3-Step Setup" stagger>
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(210px, 1fr))', gap: 12 }}>
+              {[
+                { step: '1. Download Setup', desc: 'Download TalentOpsScoutSetup.exe and complete installation.' },
+                { step: '2. Generate Code', desc: 'Click "Pair Device" above to generate a single-use activation code.' },
+                { step: '3. Background Sync', desc: 'Scout runs from the system tray and streams verified leads continuously.' },
+              ].map((s) => (
+                <div key={s.step} style={{ background: 'var(--well)', border: '1px solid var(--line)', borderRadius: 14, padding: 14 }}>
+                  <div style={{ fontSize: 13.5, fontWeight: 700, color: 'var(--text)', marginBottom: 4 }}>{s.step}</div>
+                  <div style={{ fontSize: 12.5, color: 'var(--muted)' }}>{s.desc}</div>
                 </div>
-                
-                <div style={{ padding: 48, textAlign: 'center' }}>
-                  <Bell size={32} style={{ color: 'var(--text-secondary)', marginBottom: 16 }} />
-                  <h3 style={{ margin: '0 0 8px', fontSize: 16, color: 'var(--text-primary)', fontWeight: 500 }}>Notifications are managed globally</h3>
-                  <p style={{ margin: 0, fontSize: 14, color: 'var(--text-secondary)' }}>Notification settings are currently managed by your organization administrator.</p>
-                </div>
-              </div>
+              ))}
             </div>
-          )}
-
-          {activeTab === 'extension' && (
-            <div className="animate-fade-in" style={{ display: 'flex', flexDirection: 'column', gap: 24 }}>
-              {/* Banner */}
-              <div style={{
-                background: 'linear-gradient(135deg, rgba(255, 255, 255, 0.08) 0%, rgba(228, 228, 231, 0.08) 100%)',
-                border: '1px solid rgba(255, 255, 255, 0.08)', borderRadius: 12, padding: '24px 28px',
-                display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 16
-              }}>
-                <div>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 8 }}>
-                    <Laptop size={22} color="#ffffff" />
-                    <h2 style={{ fontSize: 18, fontWeight: 700, color: 'var(--text-primary)', margin: 0 }}>
-                      TalentOps Scout Desktop (Windows)
-                    </h2>
-                    <span style={{ fontSize: 10, fontWeight: 700, background: 'rgba(255, 255, 255, 0.08)', color: '#ffffff', padding: '2px 8px', borderRadius: 12 }}>
-                      v2.0 PRODUCTION
-                    </span>
-                  </div>
-                  <p style={{ color: 'var(--text-secondary)', fontSize: 13, margin: 0, lineHeight: 1.5, maxWidth: 540 }}>
-                    Official production desktop client. Operates silently in the background, extracts candidate profiles via native Windows OCR, and streams verified records directly to your account.
-                  </p>
-                </div>
-                <div style={{ display: 'flex', gap: 12, alignItems: 'center' }}>
-                  <button
-                    onClick={() => {
-                      const downloadUrl = 'https://qpetzpxmuofuepvrqedk.supabase.co/storage/v1/object/public/data-assets/TalentOpsScoutSetup.exe';
-                      const a = document.createElement('a');
-                      a.href = downloadUrl;
-                      a.download = 'TalentOpsScoutSetup.exe';
-                      document.body.appendChild(a);
-                      a.click();
-                      document.body.removeChild(a);
-                      toast.success('Desktop Installer download started!');
-                    }}
-                    style={{
-                      padding: '10px 20px', background: '#ffffff', color: '#ffffff', border: 'none',
-                      borderRadius: 8, fontSize: 13, fontWeight: 700, cursor: 'pointer', display: 'flex',
-                      alignItems: 'center', gap: 8, boxShadow: '0 4px 14px rgba(255, 255, 255, 0.08)',
-                      whiteSpace: 'nowrap'
-                    }}
-                  >
-                    <Download size={16} />
-                    <span>Download Windows Installer</span>
-                  </button>
-
-                  <button
-                    onClick={() => setShowAddScoutModal(true)}
-                    style={{
-                      padding: '10px 18px', background: '#232326', color: '#e4e4e7', border: '1px solid #27272a',
-                      borderRadius: 8, fontSize: 13, fontWeight: 700, cursor: 'pointer', display: 'flex',
-                      alignItems: 'center', gap: 8, whiteSpace: 'nowrap'
-                    }}
-                  >
-                    <Zap size={15} />
-                    <span>Pair Device (10m Code)</span>
-                  </button>
-                </div>
-              </div>
-
-              {/* 3 Steps Setup */}
-              <div style={{ background: 'var(--bg-panel)', borderRadius: 12, border: '1px solid var(--card-border)', padding: 24 }}>
-                <h3 style={{ fontSize: 15, fontWeight: 700, color: 'var(--text-primary)', margin: '0 0 16px' }}>
-                  Quick 3-Step Setup
-                </h3>
-                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: 16 }}>
-                  <div style={{ background: 'var(--surface-1)', border: '1px solid var(--border)', borderRadius: 10, padding: 14 }}>
-                    <div style={{ fontSize: 12, fontWeight: 700, color: '#ffffff', marginBottom: 4 }}>1. Download Setup</div>
-                    <div style={{ fontSize: 12, color: 'var(--text-secondary)' }}>Download <code>TalentOpsScoutSetup.exe</code> and install in 10 seconds.</div>
-                  </div>
-                  <div style={{ background: 'var(--surface-1)', border: '1px solid var(--border)', borderRadius: 10, padding: 14 }}>
-                    <div style={{ fontSize: 12, fontWeight: 700, color: '#e4e4e7', marginBottom: 4 }}>2. Generate Code</div>
-                    <div style={{ fontSize: 12, color: 'var(--text-secondary)' }}>Click "Pair Device" above to get your single-use 10-minute activation code.</div>
-                  </div>
-                  <div style={{ background: 'var(--surface-1)', border: '1px solid var(--border)', borderRadius: 10, padding: 14 }}>
-                    <div style={{ fontSize: 12, fontWeight: 700, color: '#a1a1aa', marginBottom: 4 }}>3. Background Run</div>
-                    <div style={{ fontSize: 12, color: 'var(--text-secondary)' }}>Scout launches silently to system tray and continuously streams verified leads.</div>
-                  </div>
-                </div>
-
-                <div style={{ marginTop: 20, paddingTop: 16, borderTop: '1px solid var(--border)', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                  <span style={{ fontSize: 12, color: 'var(--text-secondary)' }}>
-                    Looking for full architecture guides, diagnostic logs, and live telemetry?
-                  </span>
-                  <a href="/download-scout" style={{ color: '#e4e4e7', fontSize: 13, fontWeight: 600, textDecoration: 'none', display: 'flex', alignItems: 'center', gap: 4 }}>
-                    Go to Scout Hub <ArrowRight size={14} />
-                  </a>
-                </div>
-              </div>
-
-              {showAddScoutModal && (
-                <AddScoutModal onClose={() => setShowAddScoutModal(false)} />
-              )}
-
-              {testModalAccount && (
-                <div style={{ position: 'fixed', inset: 0, backgroundColor: 'rgba(0,0,0,0.75)', zIndex: 9999, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 16 }}>
-                  <div style={{ width: '100%', maxWidth: 540, background: '#18181b', border: '1px solid #27272a', borderRadius: 12, padding: 24, boxShadow: '0 20px 40px rgba(0,0,0,0.6)', color: '#ffffff' }}>
-                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 16 }}>
-                      <div>
-                        <h3 style={{ margin: 0, fontSize: 16, fontWeight: 700 }}>Send Real Test Email (with CC)</h3>
-                        <p style={{ margin: '4px 0 0', fontSize: 12, color: '#a1a1aa' }}>
-                          Dispatching through: <strong style={{ color: '#fff' }}>{testModalAccount.email_address}</strong>
-                        </p>
-                      </div>
-                      <button onClick={() => setTestModalAccount(null)} style={{ background: 'none', border: 'none', color: '#a1a1aa', fontSize: 20, cursor: 'pointer', padding: 4 }}>&times;</button>
-                    </div>
-
-                    <form onSubmit={handleSendTestEmail} style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-                      {/* To Field */}
-                      <div>
-                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 4 }}>
-                          <label style={{ fontSize: 12, fontWeight: 600, color: '#d4d4d8' }}>To Recipient *</label>
-                          <div style={{ display: 'flex', gap: 8 }}>
-                            <button
-                              type="button"
-                              onClick={() => setShowTestCc(!showTestCc)}
-                              style={{
-                                background: (showTestCc || testCcEmail) ? 'rgba(228, 25, 55, 0.2)' : '#27272a',
-                                border: (showTestCc || testCcEmail) ? '1px solid #e41937' : '1px solid #3f3f46',
-                                color: (showTestCc || testCcEmail) ? '#e41937' : '#a1a1aa',
-                                borderRadius: 4,
-                                padding: '2px 8px',
-                                fontSize: 11,
-                                fontWeight: 600,
-                                cursor: 'pointer'
-                              }}
-                            >
-                              + Cc {testCcEmail ? `(${testCcEmail.split(',').length})` : ''}
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() => setShowTestBcc(!showTestBcc)}
-                              style={{
-                                background: (showTestBcc || testBccEmail) ? 'rgba(228, 25, 55, 0.2)' : '#27272a',
-                                border: (showTestBcc || testBccEmail) ? '1px solid #e41937' : '1px solid #3f3f46',
-                                color: (showTestBcc || testBccEmail) ? '#e41937' : '#a1a1aa',
-                                borderRadius: 4,
-                                padding: '2px 8px',
-                                fontSize: 11,
-                                fontWeight: 600,
-                                cursor: 'pointer'
-                              }}
-                            >
-                              + Bcc {testBccEmail ? `(${testBccEmail.split(',').length})` : ''}
-                            </button>
-                          </div>
-                        </div>
-                        <input
-                          type="email"
-                          required
-                          value={testToEmail}
-                          onChange={e => setTestToEmail(e.target.value)}
-                          placeholder="recipient@example.com"
-                          style={{ width: '100%', background: 'var(--bg-surface)', border: '1px solid var(--card-border)', borderRadius: 6, padding: '8px 12px', color: 'var(--text-primary)', fontSize: 13.5, outline: 'none', boxSizing: 'border-box' }}
-                        />
-                      </div>
-
-                      {/* CC Field */}
-                      {(showTestCc || testCcEmail) && (
-                        <div>
-                          <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 4 }}>
-                            <label style={{ fontSize: 12.5, fontWeight: 500, color: 'var(--brand)' }}>Cc (Carbon Copy)</label>
-                            <button type="button" onClick={() => { setTestCcEmail(''); setShowTestCc(false); }} style={{ background: 'none', border: 'none', color: 'var(--text-muted)', fontSize: 11.5, cursor: 'pointer' }}>Remove</button>
-                          </div>
-                          <input
-                            type="text"
-                            value={testCcEmail}
-                            onChange={e => setTestCcEmail(e.target.value)}
-                            placeholder="colleague@company.com, manager@company.com (comma-separated)"
-                            style={{ width: '100%', background: 'var(--bg-surface)', border: '1px solid var(--brand-border)', borderRadius: 6, padding: '8px 12px', color: 'var(--text-primary)', fontSize: 13.5, outline: 'none', boxSizing: 'border-box' }}
-                          />
-                        </div>
-                      )}
-
-                      {/* BCC Field */}
-                      {(showTestBcc || testBccEmail) && (
-                        <div>
-                          <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 4 }}>
-                            <label style={{ fontSize: 12.5, fontWeight: 500, color: 'var(--brand)' }}>Bcc (Blind Carbon Copy)</label>
-                            <button type="button" onClick={() => { setTestBccEmail(''); setShowTestBcc(false); }} style={{ background: 'none', border: 'none', color: 'var(--text-muted)', fontSize: 11.5, cursor: 'pointer' }}>Remove</button>
-                          </div>
-                          <input
-                            type="text"
-                            value={testBccEmail}
-                            onChange={e => setTestBccEmail(e.target.value)}
-                            placeholder="audit@company.com (comma-separated)"
-                            style={{ width: '100%', background: 'var(--bg-surface)', border: '1px solid var(--brand-border)', borderRadius: 6, padding: '8px 12px', color: 'var(--text-primary)', fontSize: 13.5, outline: 'none', boxSizing: 'border-box' }}
-                          />
-                        </div>
-                      )}
-
-                      {/* Subject */}
-                      <div>
-                        <label style={{ fontSize: 12.5, fontWeight: 500, color: 'var(--text-secondary)', display: 'block', marginBottom: 4 }}>Subject</label>
-                        <input
-                          type="text"
-                          required
-                          value={testSubject}
-                          onChange={e => setTestSubject(e.target.value)}
-                          style={{ width: '100%', background: 'var(--bg-surface)', border: '1px solid var(--card-border)', borderRadius: 6, padding: '8px 12px', color: 'var(--text-primary)', fontSize: 13.5, outline: 'none', boxSizing: 'border-box' }}
-                        />
-                      </div>
-
-                      {/* Body */}
-                      <div>
-                        <label style={{ fontSize: 12.5, fontWeight: 500, color: 'var(--text-secondary)', display: 'block', marginBottom: 4 }}>Message Content</label>
-                        <textarea
-                          rows={4}
-                          value={testBody}
-                          onChange={e => setTestBody(e.target.value)}
-                          style={{ width: '100%', background: 'var(--bg-surface)', border: '1px solid var(--card-border)', borderRadius: 6, padding: '8px 12px', color: 'var(--text-primary)', fontSize: 13.5, outline: 'none', boxSizing: 'border-box', resize: 'vertical' }}
-                        />
-                      </div>
-
-                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginTop: 12 }}>
-                        <span style={{ fontSize: 11, color: '#a1a1aa' }}>
-                          Verified in Outlook Sent Items
-                        </span>
-                        <div style={{ display: 'flex', gap: 8 }}>
-                          <button
-                            type="button"
-                            onClick={() => setTestModalAccount(null)}
-                            style={{ background: '#27272a', color: '#fff', border: 'none', borderRadius: 6, padding: '8px 14px', fontSize: 13, cursor: 'pointer' }}
-                          >
-                            Cancel
-                          </button>
-                          <button
-                            type="submit"
-                            disabled={sendingTest}
-                            style={{ background: '#e41937', color: '#fff', border: 'none', borderRadius: 6, padding: '8px 18px', fontSize: 13, fontWeight: 600, cursor: sendingTest ? 'not-allowed' : 'pointer', display: 'flex', alignItems: 'center', gap: 6 }}
-                          >
-                            {sendingTest ? <Loader2 size={14} className="animate-spin" /> : <Mail size={14} />}
-                            {sendingTest ? 'Sending...' : 'Send Test Email'}
-                          </button>
-                        </div>
-                      </div>
-                    </form>
-                  </div>
-                </div>
-              )}
+            <div style={{ marginTop: 16, paddingTop: 14, borderTop: '1px solid var(--line)', display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 10 }}>
+              <span style={{ fontSize: 12.5, color: 'var(--muted)' }}>
+                Looking for supported platforms, architecture guides, and live telemetry?
+              </span>
+              <Link to="/download-scout" className="sylva-btn sylva-btn--glass sylva-btn--sm" style={{ textDecoration: 'none' }}>
+                <span>Go to Scout Hub</span>
+                <ArrowRight size={14} />
+              </Link>
             </div>
-          )}
+          </SylvaCard>
 
-          {activeTab === 'ai_governance' && (
-            <div className="animate-fade-in">
-              <AIAutonomySettings />
-            </div>
-          )}
+          {showAddScoutModal && <AddScoutModal onClose={() => setShowAddScoutModal(false)} />}
+        </div>
+      )}
 
-        </main>
-      </div>
+      {activeTab === 'ai_governance' && <AIAutonomySettings />}
     </div>
   );
 }

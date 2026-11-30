@@ -1,4 +1,5 @@
 import { useState, useRef, useCallback, useEffect } from 'react'
+import { AlertCircle, AlertTriangle, ArrowRight, Delete, Loader2, Lock, Terminal, X } from 'lucide-react'
 import api from '../../services/api'
 
 export default function AdminLock({ onUnlock, errorMessage }) {
@@ -70,80 +71,78 @@ export default function AdminLock({ onUnlock, errorMessage }) {
       inset: 0,
       zIndex: 100000,
       display: 'grid',
-      gridTemplateColumns: '1.2fr 1fr',
-      background: 'linear-gradient(135deg, #0a0f1e 0%, #070a12 55%, #05060b 100%)',
-      color: '#e5e7eb',
+      gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 340px), 1fr))',
+      background: 'var(--bg)',
+      color: 'var(--text)',
       fontFamily: 'var(--font)',
+      overflowY: 'auto',
     }}>
       {/* Left brand panel */}
       <div style={{
         padding: 44,
-        background: 'radial-gradient(1200px 800px at 30% 20%, rgba(161, 161, 170,0.22), transparent 55%), radial-gradient(900px 600px at 60% 70%, rgba(212, 212, 216,0.18), transparent 60%)',
-        borderRight: '1px solid var(--card-border)',
+        background: 'radial-gradient(900px 600px at 25% 20%, color-mix(in srgb, var(--accent) 12%, transparent), transparent 60%), var(--glass)',
+        borderRight: '1px solid var(--line)',
         display: 'flex',
         flexDirection: 'column',
         gap: 22,
       }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: 14 }}>
-          <div style={{ width: 52, height: 52, borderRadius: 6, background: 'rgba(161, 161, 170,0.22)', border: '1px solid rgba(161, 161, 170,0.28)', display: 'grid', placeItems: 'center' }}>
-            <i className="ti ti-terminal-2" style={{ fontSize: 22, color: '#ffffff' }} />
+          <div style={{ width: 52, height: 52, borderRadius: 14, background: 'var(--accent)', color: 'var(--on-accent)', display: 'grid', placeItems: 'center' }}>
+            <Terminal size={22} />
           </div>
-          <div style={{ fontSize: 34, fontWeight: 900, letterSpacing: '-0.02em' }}>RECRUIT-INTEL</div>
+          <div style={{ fontSize: 30, fontWeight: 800, letterSpacing: '-0.02em', color: 'var(--text)' }}>TALENTOPS ADMIN</div>
         </div>
-        <div style={{ fontSize: 14, color: 'rgba(229,231,235,0.85)' }}>Recruitment Intelligence Platform</div>
-        <div style={{ fontSize: 22, lineHeight: 1.55, color: 'rgba(229,231,235,0.62)', maxWidth: 620 }}>
+        <div style={{ fontSize: 14, color: 'var(--brand)', fontWeight: 600 }}>Recruitment Intelligence Platform</div>
+        <div style={{ fontSize: 18, lineHeight: 1.55, color: 'var(--muted)', maxWidth: 580 }}>
           Manage recruiter intelligence, company data, state directories, ETL operations, analytics, and platform administration within our unified operational command center.
         </div>
-        <div style={{ marginTop: 'auto', display: 'flex', gap: 14, alignItems: 'center', opacity: 0.9 }}>
-          <div className="card" style={{ padding: 16, borderRadius: 6, width: 220, background: 'var(--bg-surface)', border: '1px solid var(--card-border)' }}>
-            <div style={{ fontSize: 10, color: 'rgba(229,231,235,0.65)', fontWeight: 800, letterSpacing: '0.1em', textTransform: 'uppercase' }}>ETL Pipeline</div>
-            <div style={{ marginTop: 10, height: 6, borderRadius: 999, background: 'var(--bg-surface)', overflow: 'hidden' }}>
-              <div style={{ width: '62%', height: '100%', background: 'rgba(161, 161, 170,0.75)' }} />
+        <div style={{ marginTop: 'auto', display: 'flex', gap: 14, alignItems: 'center', flexWrap: 'wrap' }}>
+          <div className="sylva-card" style={{ padding: 16, width: 220 }}>
+            <div style={{ fontSize: 10, color: 'var(--faint)', fontWeight: 700, letterSpacing: '0.1em', textTransform: 'uppercase' }}>Security Gate</div>
+            <div style={{ marginTop: 10, height: 6, borderRadius: 999, background: 'var(--well)', overflow: 'hidden' }}>
+              <div style={{ width: '100%', height: '100%', background: 'var(--brand)' }} />
             </div>
-            <div style={{ marginTop: 10, fontSize: 12, color: 'rgba(229,231,235,0.75)' }}>98.2% Accuracy Rate</div>
+            <div style={{ marginTop: 10, fontSize: 12, color: 'var(--muted)' }}>Hardware Session Lock Active</div>
           </div>
-          <div className="card" style={{ padding: 16, borderRadius: 6, width: 220, background: 'var(--bg-surface)', border: '1px solid var(--card-border)' }}>
-            <div style={{ fontSize: 10, color: 'rgba(229,231,235,0.65)', fontWeight: 800, letterSpacing: '0.1em', textTransform: 'uppercase' }}>Active Clusters</div>
-            <div style={{ marginTop: 8, fontSize: 26, fontWeight: 900 }}>1,204</div>
-            <div style={{ marginTop: 2, fontSize: 12, color: '#e4e4e7' }}>+12%</div>
+          <div className="sylva-card" style={{ padding: 16, width: 220 }}>
+            <div style={{ fontSize: 10, color: 'var(--faint)', fontWeight: 700, letterSpacing: '0.1em', textTransform: 'uppercase' }}>Telemetry</div>
+            <div style={{ marginTop: 8, fontSize: 20, fontWeight: 800, color: 'var(--text)' }}>Protected</div>
+            <div style={{ marginTop: 2, fontSize: 12, color: 'var(--brand)' }}>PIN verification required</div>
           </div>
         </div>
       </div>
 
       {/* Right access panel */}
       <div style={{ display: 'grid', placeItems: 'center', padding: 28 }}>
-        <div style={{ position: 'relative', width: 360, animation: shake ? 'shake 0.5s' : 'none' }}>
+        <div style={{ position: 'relative', width: '100%', maxWidth: 360, animation: shake ? 'shake 0.5s' : 'none' }}>
         <style>{`
           @keyframes shake { 0%,100%{transform:translateX(0)} 20%,60%{transform:translateX(-8px)} 40%,80%{transform:translateX(8px)} }
           @keyframes pulse-ring { 0%{transform:scale(1);opacity:0.4} 100%{transform:scale(1.5);opacity:0} }
           @keyframes blink { 0%,100%{opacity:1} 50%{opacity:0} }
         `}</style>
 
-        {/* Glow ring */}
-        <div style={{ position: 'absolute', top: -60, left: '50%', transform: 'translateX(-50%)', width: 80, height: 80, borderRadius: '50%', background: '#e4e4e722', animation: 'pulse-ring 2s ease-out infinite' }} />
-
-        <div style={{
-          background: 'var(--card-bg)', border: '1px solid var(--card-border)',
-          borderRadius: 6, padding: '40px 36px', backdropFilter: 'blur(12px)',
-          boxShadow: '0 0 60px rgba(228, 228, 231,0.08), 0 24px 48px rgba(0,0,0,0.5)',
-          display: 'flex', flexDirection: 'column', gap: 28, alignItems: 'center',
+        <div className="sylva-card" style={{
+          background: 'var(--float)',
+          border: '1px solid var(--line)',
+          padding: '36px 32px',
+          display: 'flex', flexDirection: 'column', gap: 24, alignItems: 'center',
           position: 'relative',
         }}>
           {/* Icon */}
           <div style={{ position: 'relative' }}>
-            <div style={{ width: 64, height: 64, borderRadius: 6, background: 'linear-gradient(135deg, #d4d4d8, #d4d4d8)', display: 'flex', alignItems: 'center', justifyContent: 'center', boxShadow: '0 0 30px rgba(212, 212, 216,0.4)' }}>
-              <i className="ti ti-terminal-2" style={{ color: 'var(--text-primary)', fontSize: 30 }} />
+            <div style={{ width: 60, height: 60, borderRadius: 16, background: 'var(--brand-bg)', border: '1px solid var(--brand-border)', display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'var(--brand)' }}>
+              <Terminal size={28} />
             </div>
-            <div style={{ position: 'absolute', top: -4, right: -4, width: 16, height: 16, borderRadius: '50%', background: '#e41937', border: '2px solid #0d1829', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-              <i className="ti ti-lock" style={{ color: 'var(--text-primary)', fontSize: 8 }} />
+            <div style={{ position: 'absolute', top: -5, right: -5, width: 20, height: 20, borderRadius: '50%', background: 'var(--bad)', color: '#fff', border: '2px solid var(--float)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+              <Lock size={10} />
             </div>
           </div>
 
           {/* Title */}
           <div style={{ textAlign: 'center' }}>
-            <div style={{ fontSize: 20, fontWeight: 700, color: '#e4e4e7', letterSpacing: '-0.02em', marginBottom: 6 }}>ADMIN TERMINAL</div>
-            <div style={{ fontSize: 12, color: '#3f3f46', fontFamily: "'DM Mono', monospace" }}>
-              <span style={{ color: '#e4e4e7', animation: 'blink 1.2s step-end infinite' }}>▌</span> Restricted access. Authorisation required.
+            <div style={{ fontSize: 19, fontWeight: 750, color: 'var(--text)', letterSpacing: '-0.02em', marginBottom: 6 }}>ADMIN TERMINAL</div>
+            <div style={{ fontSize: 12, color: 'var(--muted)', fontFamily: 'var(--mono)' }}>
+              <span style={{ color: 'var(--brand)', animation: 'blink 1.2s step-end infinite' }}>▌</span> Restricted access. Authorisation required.
             </div>
           </div>
 
@@ -163,7 +162,7 @@ export default function AdminLock({ onUnlock, errorMessage }) {
           {/* PIN dots */}
           <div style={{ display: 'flex', gap: 12 }}>
             {[0,1,2,3].map(i => (
-              <div key={i} style={{ width: 14, height: 14, borderRadius: '50%', border: '2px solid', borderColor: pin.length > i ? '#e4e4e7' : '#27272a', background: pin.length > i ? '#e4e4e7' : 'transparent', transition: 'all 0.15s', boxShadow: pin.length > i ? '0 0 8px #e4e4e7' : 'none' }} />
+              <div key={i} style={{ width: 14, height: 14, borderRadius: '50%', border: '2px solid', borderColor: pin.length > i ? 'var(--brand)' : 'var(--line-2)', background: pin.length > i ? 'var(--brand)' : 'transparent', transition: 'all 0.15s' }} />
             ))}
           </div>
 
@@ -179,38 +178,22 @@ export default function AdminLock({ onUnlock, errorMessage }) {
               { key: '7', label: '7' },
               { key: '8', label: '8' },
               { key: '9', label: '9' },
-              { key: 'backspace', label: <i className="ti ti-backspace" /> },
+              { key: 'backspace', label: <Delete size={18} /> },
               { key: '0', label: '0' },
-              { key: 'enter', label: <i className="ti ti-arrow-right" /> },
+              { key: 'enter', label: <ArrowRight size={18} /> },
             ].map((k) => (
               <button
                 key={k.key}
                 type="button"
                 onClick={() => { inputRef.current?.focus(); pressKey(k.key) }}
                 disabled={verifying}
+                className={k.key === 'enter' ? 'sylva-btn sylva-btn--primary' : 'sylva-btn sylva-btn--glass'}
                 style={{
-                  height: 52,
-                  borderRadius: 10,
-                  fontSize: 18,
-                  fontWeight: 600,
-                  background: k.key === 'enter' ? 'linear-gradient(135deg, #d4d4d8, #d4d4d8)' : '#1e1e22',
-                  color: k.key === 'enter' ? '#fff' : '#a1a1aa',
-                  border: '1px solid #27272a',
-                  cursor: verifying ? 'not-allowed' : 'pointer',
-                  transition: 'all 0.1s',
-                  boxShadow: k.key === 'enter' ? '0 0 16px rgba(212, 212, 216,0.3)' : 'none',
-                  opacity: verifying ? 0.7 : 1,
-                  display: 'grid',
-                  placeItems: 'center',
-                }}
-                onMouseEnter={(e) => {
-                  if (verifying) return
-                  e.currentTarget.style.background = k.key === 'enter' ? 'linear-gradient(135deg, #e4e4e7, #d4d4d8)' : '#1a2840'
-                  e.currentTarget.style.color = '#e4e4e7'
-                }}
-                onMouseLeave={(e) => {
-                  e.currentTarget.style.background = k.key === 'enter' ? 'linear-gradient(135deg, #d4d4d8, #d4d4d8)' : '#1e1e22'
-                  e.currentTarget.style.color = k.key === 'enter' ? '#fff' : '#a1a1aa'
+                  height: 48,
+                  fontSize: 17,
+                  fontWeight: 650,
+                  justifyContent: 'center',
+                  opacity: verifying ? 0.65 : 1,
                 }}
               >
                 {k.label}
@@ -222,7 +205,7 @@ export default function AdminLock({ onUnlock, errorMessage }) {
             <button
               type="button"
               onClick={() => { setPin(''); setAttempts(0); setLockedMsg('') }}
-              style={{ background: 'transparent', border: 'none', color: '#71717a', cursor: 'pointer', fontSize: 12 }}
+              style={{ background: 'transparent', border: 'none', color: 'var(--faint)', cursor: 'pointer', fontSize: 12 }}
               title="Emergency Reset (clears PIN input only)"
               disabled={verifying}
             >
@@ -242,29 +225,29 @@ export default function AdminLock({ onUnlock, errorMessage }) {
                   setHealthLoading(false)
                 }
               }}
-              style={{ background: 'transparent', border: 'none', color: '#71717a', cursor: 'pointer', fontSize: 12 }}
+              style={{ background: 'transparent', border: 'none', color: 'var(--faint)', cursor: 'pointer', fontSize: 12 }}
               title="System Health"
               disabled={verifying}
             >
               System Health
             </button>
-            <label style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 12, color: '#a1a1aa', cursor: verifying ? 'not-allowed' : 'pointer', opacity: verifying ? 0.7 : 1 }} title="Remember this admin session on this device">
+            <label style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 12, color: 'var(--muted)', cursor: verifying ? 'not-allowed' : 'pointer', opacity: verifying ? 0.7 : 1 }} title="Remember this admin session on this device">
               <input type="checkbox" checked={remember} onChange={(e) => setRemember(e.target.checked)} disabled={verifying} />
               Remember
             </label>
           </div>
 
           {verifying && (
-            <div style={{ fontSize: 11.5, color: '#e4e4e7', display: 'flex', alignItems: 'center', gap: 6 }}>
-              <i className="ti ti-loader" style={{ fontSize: 13, animation: 'spin 0.8s linear infinite' }} />
+            <div style={{ fontSize: 12, color: 'var(--brand)', display: 'flex', alignItems: 'center', gap: 6 }}>
+              <Loader2 size={14} className="animate-spin" />
               Verifying credentials…
             </div>
           )}
 
           {(lockedMsg || errorMessage || attempts > 0) && (
-            <div style={{ fontSize: 11.5, color: lockedMsg ? '#d4d4d8' : '#e41937', display: 'flex', alignItems: 'center', gap: 6 }}>
-              <i className={`ti ${lockedMsg ? 'ti-alert-circle' : 'ti-alert-triangle'}`} style={{ fontSize: 13 }} />
-              {lockedMsg || errorMessage || `Invalid PIN`}
+            <div style={{ fontSize: 12, color: lockedMsg ? 'var(--warning)' : 'var(--bad)', display: 'flex', alignItems: 'center', gap: 6 }}>
+              {lockedMsg ? <AlertCircle size={14} /> : <AlertTriangle size={14} />}
+              {lockedMsg || errorMessage || 'Invalid PIN'}
             </div>
           )}
         </div>
@@ -277,7 +260,8 @@ export default function AdminLock({ onUnlock, errorMessage }) {
           style={{
             position: 'fixed',
             inset: 0,
-            background: 'rgba(0,0,0,0.55)',
+            background: 'var(--scrim)',
+            backdropFilter: 'blur(6px)',
             display: 'grid',
             placeItems: 'center',
             zIndex: 100001,
@@ -285,33 +269,31 @@ export default function AdminLock({ onUnlock, errorMessage }) {
           }}
         >
           <div
-            className="card"
+            className="sylva-card"
             onClick={(e) => e.stopPropagation()}
             style={{
               width: '100%',
               maxWidth: 520,
-              padding: 18,
-              borderRadius: 6,
-              background: 'var(--card-bg)',
-              border: '1px solid var(--card-border)',
-              boxShadow: 'var(--shadow-lg)',
+              padding: 20,
+              background: 'var(--float)',
+              border: '1px solid var(--line)',
               display: 'flex',
               flexDirection: 'column',
-              gap: 12,
+              gap: 14,
             }}
           >
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-              <div style={{ fontSize: 13, fontWeight: 900, color: 'var(--text-primary)' }}>
+              <div style={{ fontSize: 14, fontWeight: 700, color: 'var(--text)' }}>
                 System Health
               </div>
-              <button onClick={() => setHealthOpen(false)} style={{ background: 'transparent', border: 'none', color: 'var(--text-muted)', cursor: 'pointer' }}>
-                <i className="ti ti-x" />
+              <button type="button" onClick={() => setHealthOpen(false)} className="sylva-circle-btn" aria-label="Close">
+                <X size={15} />
               </button>
             </div>
 
             {healthLoading ? (
-              <div style={{ color: 'var(--text-muted)', fontSize: 12, display: 'flex', gap: 8, alignItems: 'center' }}>
-                <i className="ti ti-loader" style={{ animation: 'spin 0.8s linear infinite' }} />
+              <div style={{ color: 'var(--muted)', fontSize: 12.5, display: 'flex', gap: 8, alignItems: 'center' }}>
+                <Loader2 size={14} className="animate-spin" />
                 Checking services…
               </div>
             ) : (
@@ -322,18 +304,18 @@ export default function AdminLock({ onUnlock, errorMessage }) {
                   { label: 'ETL Service', value: 'No Data Available', ok: null },
                   { label: 'Search Engine', value: 'No Data Available', ok: null },
                 ].map((r) => (
-                  <div key={r.label} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '10px 12px', borderRadius: 6, background: 'var(--panel-bg)', border: '1px solid var(--card-border)' }}>
-                    <div style={{ fontSize: 12, color: 'var(--text-secondary)', fontWeight: 800 }}>{r.label}</div>
+                  <div key={r.label} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '10px 12px', borderRadius: 10, background: 'var(--well)', border: '1px solid var(--line)' }}>
+                    <div style={{ fontSize: 12.5, color: 'var(--text)', fontWeight: 650 }}>{r.label}</div>
                     <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                      {r.ok === true && <span className="badge badge-green">Healthy</span>}
-                      {r.ok === false && <span className="badge badge-red">Degraded</span>}
-                      {r.ok === null && <span className="badge badge-gray">N/A</span>}
-                      <span style={{ fontSize: 12, color: 'var(--text-muted)', fontFamily: 'var(--mono)' }}>{String(r.value)}</span>
+                      {r.ok === true && <span className="sylva-badge sylva-badge--lime">Healthy</span>}
+                      {r.ok === false && <span className="sylva-badge sylva-badge--coral">Degraded</span>}
+                      {r.ok === null && <span className="sylva-badge">N/A</span>}
+                      <span style={{ fontSize: 12, color: 'var(--faint)', fontFamily: 'var(--mono)' }}>{String(r.value)}</span>
                     </div>
                   </div>
                 ))}
                 {healthData?.detail && (
-                  <div style={{ fontSize: 11.5, color: 'var(--text-muted)' }}>{healthData.detail}</div>
+                  <div style={{ fontSize: 12, color: 'var(--muted)' }}>{healthData.detail}</div>
                 )}
               </div>
             )}

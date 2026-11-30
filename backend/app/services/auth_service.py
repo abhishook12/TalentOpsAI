@@ -12,13 +12,14 @@ from sqlalchemy.orm import Session
 from ..models.auth_models import User, Role, Session as DBSession, TrustedDevice
 from ..database import get_db
 from sqlalchemy.orm import joinedload
-from ..config import JWT_SECRET
+from ..config import JWT_SECRET, PRIMARY_ADMIN_EMAIL, is_primary_admin
 
 # Configuration — unified: uses JWT_SECRET from config.py (ensuring >= 32 bytes for RFC 7518 compliance)
 SECRET_KEY = JWT_SECRET if len(JWT_SECRET) >= 32 else JWT_SECRET.ljust(32, '_')
 ALGORITHM = "HS256"
-ACCESS_TOKEN_EXPIRE_MINUTES = 43200  # 30 days
-REFRESH_TOKEN_EXPIRE_DAYS = 30
+import os
+ACCESS_TOKEN_EXPIRE_MINUTES = int(os.getenv("ACCESS_TOKEN_EXPIRE_MINUTES", "60"))  # 60 minutes access token
+REFRESH_TOKEN_EXPIRE_DAYS = int(os.getenv("REFRESH_TOKEN_EXPIRE_DAYS", "30"))  # 30 days refresh token
 
 import bcrypt
 
@@ -193,12 +194,6 @@ def get_current_user_from_request(request: Request, db: Session = Depends(get_db
         except Exception:
             return user_obj
 
-    # Legacy/Admin bypass token handling (strictly locked to abhishekjadon824@gmail.com)
-    if token == "legacy_admin_bypass_token":
-        admin_user = db.query(User).options(joinedload(User.role)).filter(User.email == "abhishekjadon824@gmail.com").first()
-        if admin_user:
-            _AUTH_CACHE[token] = (admin_user, time.time(), admin_user.id)
-            return admin_user
     
     print(f"CACHE MISS for token {token[:10]}...")
     try:
@@ -206,7 +201,7 @@ def get_current_user_from_request(request: Request, db: Session = Depends(get_db
         user_id = payload.get("sub")
         if user_id is None:
             if payload.get("role") in ("admin", "superadmin"):
-                admin_user = db.query(User).options(joinedload(User.role)).filter(User.email == "abhishekjadon824@gmail.com").first()
+                admin_user = db.query(User).options(joinedload(User.role)).filter(User.email == PRIMARY_ADMIN_EMAIL).first()
                 if admin_user:
                     _AUTH_CACHE[token] = (admin_user, time.time(), admin_user.id)
                     return admin_user
@@ -246,7 +241,7 @@ def get_current_user_from_request(request: Request, db: Session = Depends(get_db
             # Enforce Trusted Device
             is_admin_or_primary = (
                 (user.role and user.role.name.lower() in ['superadmin', 'admin']) or
-                (user.email and user.email.lower().strip() in ['abhishekjadon824@gmail.com', 'admin@talentops.com'])
+                (user.email and (is_primary_admin(user.email) or user.email.lower().strip() == 'admin@talentops.com'))
             )
             
             if not trusted_device:
@@ -296,8 +291,8 @@ def get_current_user_from_request(request: Request, db: Session = Depends(get_db
         if user.status != "Active":
             raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Account is not active")
             
-        # HARD USER LOCK: ONLY abhishekjadon824@gmail.com can EVER have admin/superadmin privileges
-        if user and user.email.lower().strip() != "abhishekjadon824@gmail.com":
+        # HARD USER LOCK: ONLY primary administrator can EVER have admin/superadmin privileges
+        if user and not is_primary_admin(user.email):
             if user.role and user.role.name.lower() in ["admin", "superadmin"]:
                 user_role = db.query(Role).filter(Role.name == "user").first()
                 if user_role:
@@ -384,9 +379,9 @@ def require_role(allowed_roles: list[str]):
     def role_checker(request: Request, db: Session = Depends(get_db)):
         user = get_current_user_from_request(request, db)
         allowed_lower = [r.lower() for r in allowed_roles]
-        # HARD LOCK: If endpoint requires admin/superadmin, ONLY abhishekjadon824@gmail.com is permitted
+        # HARD LOCK: If endpoint requires admin/superadmin, ONLY primary administrator is permitted
         if any(r in ["admin", "superadmin"] for r in allowed_lower):
-            if user.email.lower().strip() != "abhishekjadon824@gmail.com":
+            if not is_primary_admin(user.email):
                 raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Admin access restricted to platform owner.")
         if not user.role or user.role.name.lower() not in allowed_lower:
             raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Insufficient permissions")
@@ -396,14 +391,14 @@ def require_role(allowed_roles: list[str]):
 def require_admin(request: Request, db: Session = Depends(get_db)):
     """
     Enforces strict Admin access.
-    HARD USER MANDATE: ONLY abhishekjadon824@gmail.com is EVER permitted admin access.
+    HARD USER MANDATE: ONLY primary administrator is EVER permitted admin access.
     All other users are rejected unconditionally with HTTP 403.
     """
     user = get_current_user_from_request(request, db)
-    if user.email.lower().strip() != "abhishekjadon824@gmail.com":
+    if not is_primary_admin(user.email):
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
-            detail="Admin access restricted. Only the master platform owner (abhishekjadon824@gmail.com) has administrative privileges."
+            detail=f"Admin access restricted. Only the master platform owner ({PRIMARY_ADMIN_EMAIL}) has administrative privileges."
         )
     return user
 

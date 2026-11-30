@@ -140,31 +140,31 @@ export default function ConnectionWizard({ onClose, onSuccess }) {
   );
 
   return (
-    <div style={{ position: 'fixed', inset: 0, background: 'var(--modal-backdrop-bg, rgba(0,0,0,0.5))', zIndex: 1000, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-      <div style={{ background: 'var(--bg-surface)', padding: 32, borderRadius: 12, width: 480, maxWidth: '90%', position: 'relative' }}>
-        <button onClick={onClose} style={{ position: 'absolute', top: 16, right: 16, background: 'transparent', border: 'none', cursor: 'pointer', color: 'var(--text-secondary)' }}>
-          <X size={20} />
+    <div className="sylva-scrim" style={{ zIndex: 1000, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 16 }} onClick={onClose}>
+      <div className="sylva-card" style={{ background: 'var(--float)', padding: 28, width: 480, maxWidth: '100%', maxHeight: '90dvh', overflowY: 'auto', position: 'relative' }} onClick={(e) => e.stopPropagation()}>
+        <button onClick={onClose} className="sylva-icon-btn" style={{ position: 'absolute', top: 16, right: 16 }} aria-label="Close">
+          <X size={16} />
         </button>
         
-        <h2 style={{ margin: '0 0 8px', fontSize: 24, color: 'var(--text-primary)' }}>Connect a Sending Account</h2>
-        <p style={{ color: 'var(--text-secondary)', marginBottom: 24 }}>Choose the email provider you want to connect.</p>
+        <h2 style={{ margin: '0 0 6px', fontSize: 22, fontWeight: 700, color: 'var(--text-primary)' }}>Connect a Sending Account</h2>
+        <p style={{ color: 'var(--text-secondary)', marginBottom: 20, fontSize: 13.5 }}>Choose the email provider you want to connect.</p>
         
         {step === 'provider' && (
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
             <ProviderCard 
               name="Desktop Outlook (1-Click Local Connect)" 
               description="Sends via your local Outlook app — emails land in Sent Items instantly"
               icon={<Mail size={20} />} 
-              bgColor="rgba(0, 120, 212, 0.15)" 
-              textColor="#e41937" 
+              bgColor="var(--tone-sky-bg)" 
+              textColor="var(--tone-sky-ink)" 
               onClick={handleConnectLocalOutlook} 
             />
             <ProviderCard 
               name="Gmail (App Password - Recommended)" 
               description="Genuine Gmail delivery, permanent connection, zero proxy"
               icon={<Mail size={20} />} 
-              bgColor="rgba(234, 67, 53, 0.1)" 
-              textColor="#ea4335" 
+              bgColor="var(--tone-coral-bg)" 
+              textColor="var(--tone-coral-ink)" 
               onClick={() => {
                 setProvider('google');
                 setSmtpData(prev => ({ 
@@ -179,16 +179,16 @@ export default function ConnectionWizard({ onClose, onSuccess }) {
               name="Gmail (1-Click OAuth)" 
               description="Connect via Google login popup"
               icon={<Mail size={20} />} 
-              bgColor="rgba(234, 67, 53, 0.06)" 
-              textColor="#ea4335" 
+              bgColor="var(--tone-coral-bg)" 
+              textColor="var(--tone-coral-ink)" 
               onClick={() => handleOAuthConnect('google')} 
             />
             <ProviderCard 
               name="Microsoft Outlook / 365 (Direct / App Password - Recommended)" 
               description="Direct connection for any PC, Mac, Linux, or remote workstation"
               icon={<Mail size={20} />} 
-              bgColor="rgba(0, 120, 212, 0.15)" 
-              textColor="#e41937" 
+              bgColor="var(--tone-sky-bg)" 
+              textColor="var(--tone-sky-ink)" 
               onClick={() => {
                 setProvider('microsoft');
                 setSmtpData(prev => ({ 
@@ -203,8 +203,8 @@ export default function ConnectionWizard({ onClose, onSuccess }) {
               name="Microsoft Outlook / 365 (Cloud OAuth)" 
               description="For @outlook.com or Microsoft 365 work accounts via popup"
               icon={<Mail size={20} />} 
-              bgColor="rgba(0, 120, 212, 0.08)" 
-              textColor="#e41937" 
+              bgColor="var(--tone-sky-bg)" 
+              textColor="var(--tone-sky-ink)" 
               onClick={() => handleOAuthConnect('microsoft')} 
             />
             <ProviderCard 

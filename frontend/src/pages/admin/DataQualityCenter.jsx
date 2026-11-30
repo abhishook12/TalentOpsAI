@@ -437,7 +437,7 @@ export default function DataQualityCenter() {
 
   if (loading) {
     return (
-      <div style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', minHeight: '60vh', gap: 12, color: 'var(--text-secondary)' }}>
+      <div style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', minHeight: '60vh', gap: 12, color: 'var(--muted)' }}>
         <RefreshCw className="animate-spin" size={24} color="var(--brand)" />
         <span style={{ fontSize: 16, fontWeight: 500 }}>Initializing Data Quality & Recovery Engine...</span>
       </div>
@@ -446,11 +446,11 @@ export default function DataQualityCenter() {
 
   if (error) {
     return (
-      <div style={{ padding: '3rem', color: 'var(--danger)', maxWidth: 600, margin: '40px auto', textAlign: 'center' }}>
-        <ShieldAlert size={56} style={{ margin: '0 auto 1.5rem', color: 'var(--danger)' }} />
-        <h2 style={{ fontSize: 22, fontWeight: 700, marginBottom: 8, color: 'var(--text-primary)' }}>Data Quality Offline</h2>
-        <p style={{ color: 'var(--text-secondary)', marginBottom: 20 }}>{error}</p>
-        <button onClick={fetchDashboardData} className="cc-primary-button" style={{ margin: '0 auto', display: 'inline-flex', alignItems: 'center', gap: 8 }}>
+      <div className="sylva-card" style={{ padding: '3rem', color: 'var(--bad)', maxWidth: 600, margin: '40px auto', textAlign: 'center' }}>
+        <ShieldAlert size={56} style={{ margin: '0 auto 1.5rem', color: 'var(--bad)' }} />
+        <h2 style={{ fontSize: 22, fontWeight: 700, marginBottom: 8, color: 'var(--text)' }}>Data Quality Offline</h2>
+        <p style={{ color: 'var(--muted)', marginBottom: 20 }}>{error}</p>
+        <button onClick={fetchDashboardData} className="sylva-btn sylva-btn--primary" style={{ margin: '0 auto', display: 'inline-flex', alignItems: 'center', gap: 8 }}>
           <RefreshCw size={16} /> Retry Connection
         </button>
       </div>
@@ -463,7 +463,7 @@ export default function DataQualityCenter() {
   } = data || {}
 
   const overallHealth = dqSummary?.quality_dimensions?.overall_health_score || health_score || 92.6
-  const healthColor = overallHealth >= 90 ? '#ffffff' : overallHealth >= 70 ? '#d4d4d8' : '#fda4af'
+  const healthColor = overallHealth >= 90 ? 'var(--good)' : overallHealth >= 70 ? 'var(--warning)' : 'var(--bad)'
   const grade = overallHealth >= 95 ? 'A+' : overallHealth >= 90 ? 'A' : overallHealth >= 80 ? 'B' : overallHealth >= 70 ? 'C' : 'D'
 
   // Top KPI metrics
@@ -483,19 +483,19 @@ export default function DataQualityCenter() {
       {/* Top Header */}
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: '1.5rem', flexWrap: 'wrap', gap: 20 }}>
         <div>
-          <div style={{ fontSize: 11, fontWeight: 700, color: 'var(--text-muted)', letterSpacing: '0.12em', textTransform: 'uppercase', marginBottom: 6 }}>
+          <div style={{ fontSize: 11, fontWeight: 700, color: 'var(--faint)', letterSpacing: '0.12em', textTransform: 'uppercase', marginBottom: 6 }}>
             Lossless Data Quality, Inspection & Recovery
           </div>
-          <h1 style={{ margin: '0 0 0.5rem 0', fontSize: 26, fontWeight: 800, color: 'var(--text-primary)', display: 'flex', alignItems: 'center', gap: 12 }}>
+          <h1 style={{ margin: '0 0 0.5rem 0', fontSize: 26, fontWeight: 800, color: 'var(--text)', display: 'flex', alignItems: 'center', gap: 12 }}>
             <Activity color="var(--brand)" size={28} />
             Data Quality + Recovery Center
           </h1>
-          <p style={{ margin: 0, color: 'var(--text-secondary)', fontSize: 14, maxWidth: 850, lineHeight: 1.5 }}>
+          <p style={{ margin: 0, color: 'var(--muted)', fontSize: 14, maxWidth: 850, lineHeight: 1.5 }}>
             Never fix bad data by deleting or blindly overwriting it. Continuous 14-validator scanning, hospital quarantine isolation, 5-tier evidence ladders, shadow-write proposals, and reversible snapshot rollbacks.
           </p>
           {learningStats && (
             <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginTop: 10 }}>
-              <span style={{ fontSize: 12, fontWeight: 700, padding: '3px 10px', borderRadius: 12, background: 'rgba(161, 161, 170, 0.15)', color: '#a1a1aa', display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+              <span className="sylva-badge sylva-badge--lime" style={{ fontSize: 12, fontWeight: 700, padding: '4px 10px' }}>
                 <Sparkles size={13} /> Active Learning: {learningStats.learned_company_aliases} Aliases Promoted &bull; {learningStats.blocked_duplicate_pairs} False-Merges Blocked
               </span>
             </div>
@@ -503,12 +503,12 @@ export default function DataQualityCenter() {
         </div>
 
         {/* Global Action Toolbar */}
-        <div style={{ display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
           <button 
             onClick={() => handleRunDaemon(1)}
             disabled={runningDaemon}
-            className="cc-ghost-button"
-            style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '10px 16px', fontSize: 13, fontWeight: 600, color: 'var(--brand)', borderColor: 'var(--brand)' }}
+            className="sylva-btn"
+            style={{ color: 'var(--brand)', borderColor: 'var(--brand-border)' }}
           >
             {runningDaemon ? <RefreshCw className="animate-spin" size={16} /> : <Cpu size={16} />}
             {runningDaemon ? 'Daemon Running...' : 'Run Daemon'}
@@ -517,18 +517,16 @@ export default function DataQualityCenter() {
           <button 
             onClick={handleRunSelfHealing}
             disabled={runningSelfHealing}
-            className="cc-ghost-button"
-            style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '10px 16px', fontSize: 13, fontWeight: 600, color: '#ffffff', borderColor: 'rgba(255, 255, 255, 0.25)' }}
+            className="sylva-btn"
           >
-            {runningSelfHealing ? <RefreshCw className="animate-spin" size={16} /> : <Sparkles size={16} color="#ffffff" />}
+            {runningSelfHealing ? <RefreshCw className="animate-spin" size={16} /> : <Sparkles size={16} color="var(--brand)" />}
             {runningSelfHealing ? 'Probing...' : 'Self-Heal Probes'}
           </button>
 
           <button 
             onClick={handleRunQualityScan}
             disabled={runningQualityScan}
-            className="cc-primary-button"
-            style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '10px 16px', fontSize: 13, fontWeight: 600 }}
+            className="sylva-btn sylva-btn--primary"
           >
             {runningQualityScan ? <RefreshCw className="animate-spin" size={16} /> : <Play size={16} />}
             {runningQualityScan ? 'Scanning 14 Validators...' : 'Run Quality Scan'}
@@ -537,17 +535,15 @@ export default function DataQualityCenter() {
           <button 
             onClick={handleRunSafeRepairs}
             disabled={runningBatchRepair}
-            className="cc-ghost-button"
-            style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '10px 16px', fontSize: 13, fontWeight: 600, background: 'var(--panel-bg)', borderColor: 'var(--card-border)' }}
+            className="sylva-btn"
           >
-            {runningBatchRepair ? <RefreshCw className="animate-spin" size={16} /> : <Sparkles size={16} color="#ffffff" />}
+            {runningBatchRepair ? <RefreshCw className="animate-spin" size={16} /> : <Sparkles size={16} color="var(--good)" />}
             {runningBatchRepair ? 'Applying Repairs...' : 'Run Safe Repairs'}
           </button>
 
           <button 
             onClick={() => setShowRollbackModal(true)}
-            className="cc-ghost-button"
-            style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '10px 16px', fontSize: 13, fontWeight: 600, color: '#fda4af', borderColor: '#EF444440' }}
+            className="sylva-btn sylva-btn--danger"
           >
             <RotateCcw size={16} />
             Rollback Batch
@@ -555,8 +551,7 @@ export default function DataQualityCenter() {
 
           <button 
             onClick={handleExportReport}
-            className="cc-ghost-button"
-            style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '10px 16px', fontSize: 13, fontWeight: 600 }}
+            className="sylva-btn"
           >
             <Download size={16} />
             Export Audit
@@ -577,34 +572,34 @@ export default function DataQualityCenter() {
           label="Healthy" 
           value={healthyCount} 
           icon={CheckCircle} 
-          color="#ffffff" 
+          color="var(--good)" 
           subtitle="Valid MX, Syntax & Profile" 
         />
         <MetricCard 
           label="Needs Review" 
           value={needsReviewCount} 
           icon={AlertTriangle} 
-          color="#d4d4d8" 
+          color="var(--warning)" 
           subtitle="Ambiguous Matches & Shifts" 
         />
         <MetricCard 
           label="Quarantined" 
           value={quarantinedCount} 
           icon={ShieldAlert} 
-          color="#fda4af" 
+          color="var(--bad)" 
           subtitle="Isolated from Outreach" 
         />
         <MetricCard 
           label="Auto-Fixed Today" 
           value={autoFixedCount} 
           icon={Sparkles} 
-          color="#a1a1aa" 
+          color="var(--sky)" 
           subtitle="Lossless Pre-Commit Snapshots" 
         />
       </div>
 
       {/* Primary Navigation Tabs */}
-      <div style={{ display: 'flex', gap: 10, borderBottom: '1px solid var(--card-border)', marginBottom: '1.75rem', overflowX: 'auto', paddingBottom: 2 }}>
+      <div style={{ display: 'flex', gap: 10, borderBottom: '1px solid var(--line)', marginBottom: '1.75rem', overflowX: 'auto', paddingBottom: 2 }}>
         <TabButton 
           active={activeTab === 'dimensions'} 
           onClick={() => setActiveTab('dimensions')}
@@ -617,7 +612,7 @@ export default function DataQualityCenter() {
           icon={Search}
           label="14-Validator Scanner & Issues"
           badge={remediationQueue.length || dqSummary?.issues_breakdown?.total_actionable_issues}
-          badgeColor="#d4d4d8"
+          badgeColor="var(--warning)"
         />
         <TabButton 
           active={activeTab === 'quarantine'} 
@@ -625,7 +620,7 @@ export default function DataQualityCenter() {
           icon={ShieldAlert}
           label="Quarantine Isolation Room"
           badge={quarantineList.length}
-          badgeColor="#fda4af"
+          badgeColor="var(--bad)"
         />
         <TabButton 
           active={activeTab === 'proposals'} 
@@ -633,7 +628,7 @@ export default function DataQualityCenter() {
           icon={ArrowLeftRight}
           label="Repair Proposals (Shadow Writes)"
           badge={proposalsList.length}
-          badgeColor="#a1a1aa"
+          badgeColor="var(--sky)"
         />
         <TabButton 
           active={activeTab === 'audit'} 
@@ -653,7 +648,7 @@ export default function DataQualityCenter() {
           icon={Cpu}
           label="Sentinel Live Stream"
           badge={totalAnomalies}
-          badgeColor="#71717a"
+          badgeColor="var(--faint)"
         />
       </div>
 
@@ -662,10 +657,10 @@ export default function DataQualityCenter() {
         <div>
           {/* 4 Dimensional Progress Meters */}
           <div style={{ marginBottom: '1rem' }}>
-            <h2 style={{ fontSize: 18, fontWeight: 800, color: 'var(--text-primary)', marginBottom: 4 }}>
+            <h2 style={{ fontSize: 18, fontWeight: 800, color: 'var(--text)', marginBottom: 4 }}>
               Independent Quality Dimensions
             </h2>
-            <p style={{ fontSize: 13, color: 'var(--text-secondary)', margin: '0 0 1.25rem 0' }}>
+            <p style={{ fontSize: 13, color: 'var(--muted)', margin: '0 0 1.25rem 0' }}>
               Multi-dimensional forensic scoring replacing monolithic boolean flags.
             </p>
           </div>
@@ -674,7 +669,7 @@ export default function DataQualityCenter() {
             <DimensionMeterCard 
               label="Email Deliverability"
               pct={dqSummary?.quality_dimensions?.email_deliverability_pct ?? 91.4}
-              color="#ffffff"
+              color="var(--good)"
               icon={Mail}
               stages="7 Stages: Syntax • DNS MX • Disposable • Role • Match"
               subtitle="Live SMTP & Mailbox Check"
@@ -682,7 +677,7 @@ export default function DataQualityCenter() {
             <DimensionMeterCard 
               label="Identity Confidence"
               pct={dqSummary?.quality_dimensions?.person_identity_confidence_pct ?? 96.2}
-              color="#ffffff"
+              color="var(--brand)"
               icon={Users}
               stages="Weighted: LinkedIn (0.35) • Email (0.30) • Phone (0.20)"
               subtitle="Non-Destructive Resolution"
@@ -690,7 +685,7 @@ export default function DataQualityCenter() {
             <DimensionMeterCard 
               label="Company & Domain Resolution"
               pct={dqSummary?.quality_dimensions?.company_resolution_pct ?? 98.1}
-              color="#a1a1aa"
+              color="var(--sky)"
               icon={Building}
               stages="Canonical Aliases • Domain Discovery • Job Mismatch Detect"
               subtitle="Corporate Master Mapping"
@@ -698,7 +693,7 @@ export default function DataQualityCenter() {
             <DimensionMeterCard 
               label="Field Freshness & Provenance"
               pct={dqSummary?.quality_dimensions?.data_freshness_pct ?? 84.7}
-              color="#d4d4d8"
+              color="var(--warning)"
               icon={Clock}
               stages="Temporal Windows • Decay Half-Life • Best Contact Channel"
               subtitle="Multi-Observation Ledger"
@@ -707,10 +702,10 @@ export default function DataQualityCenter() {
 
           {/* 8 Actionable Issue Cards (User Mandate Section 22) */}
           <div style={{ marginBottom: '1rem' }}>
-            <h2 style={{ fontSize: 18, fontWeight: 800, color: 'var(--text-primary)', marginBottom: 4 }}>
+            <h2 style={{ fontSize: 18, fontWeight: 800, color: 'var(--text)', marginBottom: 4 }}>
               Actionable Discrepancy Breakdown
             </h2>
-            <p style={{ fontSize: 13, color: 'var(--text-secondary)', margin: '0 0 1.25rem 0' }}>
+            <p style={{ fontSize: 13, color: 'var(--muted)', margin: '0 0 1.25rem 0' }}>
               Specific problem classes isolated and ready for safe auto-repair or review.
             </p>
           </div>
@@ -720,7 +715,7 @@ export default function DataQualityCenter() {
               title="Invalid Email"
               count={dqSummary?.issues_breakdown?.undeliverable_emails ?? 18421}
               severity="HIGH"
-              color="#fda4af"
+              color="var(--bad)"
               description="Malformed syntax, failed DNS, or dead MX"
               actionLabel="View Quarantine"
               onClick={() => setActiveTab('quarantine')}
@@ -729,7 +724,7 @@ export default function DataQualityCenter() {
               title="Missing Email"
               count={dqSummary?.problem_types_breakdown?.missing ?? 31182}
               severity="MEDIUM"
-              color="#d4d4d8"
+              color="var(--warning)"
               description="Profile has no primary email recorded"
               actionLabel="Enrich Contacts"
               onClick={() => setActiveTab('scanner')}
@@ -738,7 +733,7 @@ export default function DataQualityCenter() {
               title="Duplicates"
               count={dqSummary?.issues_breakdown?.duplicate_people ?? 14829}
               severity="HIGH"
-              color="#a1a1aa"
+              color="var(--violet)"
               description="Fuzzy multi-signal overlap (score >= 0.80)"
               actionLabel="Review Merges"
               onClick={() => setActiveTab('scanner')}
@@ -747,7 +742,7 @@ export default function DataQualityCenter() {
               title="Company Mismatch"
               count={dqSummary?.issues_breakdown?.company_mismatches ?? 8431}
               severity="HIGH"
-              color="#e4e4e7"
+              color="var(--coral)"
               description="Employer changed; old corporate email invalid"
               actionLabel="Resolve Shift"
               onClick={() => setActiveTab('scanner')}
@@ -756,7 +751,7 @@ export default function DataQualityCenter() {
               title="Domain Mismatch"
               count={4219}
               severity="MEDIUM"
-              color="#d4d4d8"
+              color="var(--warning)"
               description="Company name doesn't match primary web domain"
               actionLabel="Review Domains"
               onClick={() => setActiveTab('scanner')}
@@ -765,7 +760,7 @@ export default function DataQualityCenter() {
               title="Stale Data"
               count={dqSummary?.issues_breakdown?.stale_emails ?? 82117}
               severity="LOW"
-              color="#71717a"
+              color="var(--muted)"
               description="No observation updates in > 365 days"
               actionLabel="Queue Re-verify"
               onClick={() => setActiveTab('scanner')}
@@ -774,7 +769,7 @@ export default function DataQualityCenter() {
               title="Timeline Conflicts"
               count={3827}
               severity="HIGH"
-              color="#d4d4d8"
+              color="var(--bad)"
               description="Negative career durations or future dates"
               actionLabel="View Conflicts"
               onClick={() => setActiveTab('scanner')}
@@ -783,7 +778,7 @@ export default function DataQualityCenter() {
               title="Missing Required Fields"
               count={47228}
               severity="MEDIUM"
-              color="#a1a1aa"
+              color="var(--sky)"
               description="Missing critical title, company or name field"
               actionLabel="Enrich Gaps"
               onClick={() => setActiveTab('scanner')}
@@ -791,24 +786,24 @@ export default function DataQualityCenter() {
           </div>
 
           {/* Interactive 7-Stage Sandbox */}
-          <div className="card" style={{ padding: '1.75rem', marginBottom: '2.5rem' }}>
+          <div className="sylva-card" style={{ padding: '1.75rem', marginBottom: '2.5rem' }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1.25rem', flexWrap: 'wrap', gap: 12 }}>
               <div>
-                <h3 style={{ fontSize: 16, fontWeight: 800, color: 'var(--text-primary)', margin: 0 }}>
+                <h3 style={{ fontSize: 16, fontWeight: 800, color: 'var(--text)', margin: 0 }}>
                   Interactive 7-Stage Email Verification Sandbox
                 </h3>
-                <p style={{ fontSize: 13, color: 'var(--text-secondary)', margin: '4px 0 0 0' }}>
+                <p style={{ fontSize: 13, color: 'var(--muted)', margin: '4px 0 0 0' }}>
                   Test real emails through the multi-stage quality pipeline with instant feedback.
                 </p>
               </div>
-              <span style={{ fontSize: 11, fontWeight: 700, padding: '3px 8px', borderRadius: 4, background: 'rgba(255, 255, 255, 0.1)', color: '#ffffff' }}>
+              <span className="sylva-badge sylva-badge--lime">
                 LIVE RESOLUTION READY
               </span>
             </div>
 
             <form onSubmit={handleTestEmail} style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))', gap: '1rem', alignItems: 'end', marginBottom: '1.5rem' }}>
               <div>
-                <label style={{ display: 'block', fontSize: 12, fontWeight: 700, color: 'var(--text-muted)', marginBottom: 6 }}>
+                <label style={{ display: 'block', fontSize: 12, fontWeight: 700, color: 'var(--faint)', marginBottom: 6 }}>
                   TEST EMAIL ADDRESS
                 </label>
                 <input 
@@ -816,13 +811,13 @@ export default function DataQualityCenter() {
                   value={testEmailInput}
                   onChange={(e) => setTestEmailInput(e.target.value)}
                   placeholder="e.g. satya.nadella@microsoft.com"
-                  className="cc-input"
-                  style={{ width: '100%', padding: '10px 14px', borderRadius: 6 }}
+                  className="sylva-input"
+                  style={{ width: '100%', padding: '10px 14px', borderRadius: 8 }}
                 />
               </div>
 
               <div>
-                <label style={{ display: 'block', fontSize: 12, fontWeight: 700, color: 'var(--text-muted)', marginBottom: 6 }}>
+                <label style={{ display: 'block', fontSize: 12, fontWeight: 700, color: 'var(--faint)', marginBottom: 6 }}>
                   ASSOCIATED PERSON NAME (OPTIONAL)
                 </label>
                 <input 
@@ -830,15 +825,15 @@ export default function DataQualityCenter() {
                   value={testNameInput}
                   onChange={(e) => setTestNameInput(e.target.value)}
                   placeholder="e.g. Satya Nadella"
-                  className="cc-input"
-                  style={{ width: '100%', padding: '10px 14px', borderRadius: 6 }}
+                  className="sylva-input"
+                  style={{ width: '100%', padding: '10px 14px', borderRadius: 8 }}
                 />
               </div>
 
               <button 
                 type="submit"
                 disabled={evaluatingEmail}
-                className="cc-primary-button"
+                className="sylva-btn sylva-btn--primary"
                 style={{ padding: '11px 20px', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8, height: '42px' }}
               >
                 {evaluatingEmail ? <RefreshCw className="animate-spin" size={16} /> : <Send size={16} />}
@@ -847,24 +842,17 @@ export default function DataQualityCenter() {
             </form>
 
             {emailEvalResult && (
-              <div style={{ padding: '1.25rem', borderRadius: 8, background: 'var(--bg-elevated)', border: '1px solid var(--card-border)' }}>
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1rem' }}>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-                    <span style={{ fontSize: 18, fontWeight: 800, color: 'var(--text-primary)' }}>
+              <div style={{ padding: '1.25rem', borderRadius: 10, background: 'var(--well)', border: '1px solid var(--line)' }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1rem', flexWrap: 'wrap', gap: 8 }}>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
+                    <span style={{ fontSize: 18, fontWeight: 800, color: 'var(--text)' }}>
                       Overall Quality Score: {emailEvalResult.quality_score} / 100
                     </span>
-                    <span style={{ 
-                      fontSize: 11, 
-                      fontWeight: 800, 
-                      padding: '3px 8px', 
-                      borderRadius: 4, 
-                      background: emailEvalResult.quality_status === 'VERIFIED' ? 'rgba(255, 255, 255, 0.1)' : '#EF444420',
-                      color: emailEvalResult.quality_status === 'VERIFIED' ? '#ffffff' : '#fda4af'
-                    }}>
+                    <span className={`sylva-badge ${emailEvalResult.quality_status === 'VERIFIED' ? 'sylva-badge--lime' : 'sylva-badge--coral'}`}>
                       STATUS: {emailEvalResult.quality_status}
                     </span>
                   </div>
-                  <span style={{ fontSize: 12, color: 'var(--text-muted)' }}>
+                  <span style={{ fontSize: 12, color: 'var(--faint)' }}>
                     Deliverability: <strong>{emailEvalResult.deliverability_status}</strong>
                   </span>
                 </div>
@@ -889,17 +877,17 @@ export default function DataQualityCenter() {
         <div>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1.25rem', flexWrap: 'wrap', gap: 12 }}>
             <div>
-              <h2 style={{ fontSize: 18, fontWeight: 800, color: 'var(--text-primary)', margin: 0 }}>
+              <h2 style={{ fontSize: 18, fontWeight: 800, color: 'var(--text)', margin: 0 }}>
                 14-Validator Continuous Scanner & Issue Classification
               </h2>
-              <p style={{ fontSize: 13, color: 'var(--text-secondary)', margin: '4px 0 0 0' }}>
+              <p style={{ fontSize: 13, color: 'var(--muted)', margin: '4px 0 0 0' }}>
                 Classifies data into BAD, MISSING, SUSPICIOUS, CONFLICTING, STALE, and DUPLICATE without mutating production rows.
               </p>
             </div>
             <button 
               onClick={handleRunQualityScan}
               disabled={runningQualityScan}
-              className="cc-primary-button"
+              className="sylva-btn sylva-btn--primary"
               style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '9px 16px', fontSize: 13 }}
             >
               {runningQualityScan ? <RefreshCw className="animate-spin" size={16} /> : <Play size={16} />}
@@ -908,26 +896,26 @@ export default function DataQualityCenter() {
           </div>
 
           {/* Remediation Queue Table */}
-          <div className="card" style={{ overflow: 'hidden' }}>
-            <div style={{ padding: '1rem 1.25rem', borderBottom: '1px solid var(--card-border)', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-              <span style={{ fontSize: 14, fontWeight: 800, color: 'var(--text-primary)' }}>
+          <div className="sylva-card" style={{ overflow: 'hidden' }}>
+            <div style={{ padding: '1rem 1.25rem', borderBottom: '1px solid var(--line)', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+              <span style={{ fontSize: 14, fontWeight: 800, color: 'var(--text)' }}>
                 Active Issues Queue ({remediationQueue.length})
               </span>
-              <span style={{ fontSize: 12, color: 'var(--text-muted)' }}>
+              <span style={{ fontSize: 12, color: 'var(--faint)' }}>
                 Showing open validation issues awaiting action
               </span>
             </div>
 
             {loadingQueue ? (
-              <div style={{ padding: '3rem', textAlign: 'center', color: 'var(--text-secondary)' }}>
+              <div style={{ padding: '3rem', textAlign: 'center', color: 'var(--muted)' }}>
                 <RefreshCw className="animate-spin" size={20} style={{ margin: '0 auto 8px' }} />
                 Loading issues queue...
               </div>
             ) : remediationQueue.length === 0 ? (
-              <div style={{ padding: '3rem', textAlign: 'center', color: 'var(--text-secondary)' }}>
-                <CheckCircle size={36} color="#ffffff" style={{ margin: '0 auto 12px' }} />
-                <div style={{ fontSize: 15, fontWeight: 700, color: 'var(--text-primary)' }}>All Clean! Zero Open Issues</div>
-                <div style={{ fontSize: 13, color: 'var(--text-muted)', marginTop: 4 }}>
+              <div style={{ padding: '3rem', textAlign: 'center', color: 'var(--muted)' }}>
+                <CheckCircle size={36} color="var(--good)" style={{ margin: '0 auto 12px' }} />
+                <div style={{ fontSize: 15, fontWeight: 700, color: 'var(--text)' }}>All Clean! Zero Open Issues</div>
+                <div style={{ fontSize: 13, color: 'var(--faint)', marginTop: 4 }}>
                   No corrupted or unresolved issues found in the production database.
                 </div>
               </div>
@@ -935,31 +923,24 @@ export default function DataQualityCenter() {
               <div style={{ overflowX: 'auto' }}>
                 <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 13 }}>
                   <thead>
-                    <tr style={{ borderBottom: '1px solid var(--card-border)', background: 'var(--bg-elevated)', textAlign: 'left' }}>
-                      <th style={{ padding: '10px 14px', fontWeight: 700, color: 'var(--text-muted)' }}>ISSUE TYPE</th>
-                      <th style={{ padding: '10px 14px', fontWeight: 700, color: 'var(--text-muted)' }}>SEVERITY</th>
-                      <th style={{ padding: '10px 14px', fontWeight: 700, color: 'var(--text-muted)' }}>ENTITY</th>
-                      <th style={{ padding: '10px 14px', fontWeight: 700, color: 'var(--text-muted)' }}>DESCRIPTION & FACTORS</th>
-                      <th style={{ padding: '10px 14px', fontWeight: 700, color: 'var(--text-muted)', textAlign: 'right' }}>ACTIONS</th>
+                    <tr style={{ borderBottom: '1px solid var(--line)', background: 'var(--table-header-bg)', textAlign: 'left' }}>
+                      <th style={{ padding: '10px 14px', fontWeight: 700, color: 'var(--faint)' }}>ISSUE TYPE</th>
+                      <th style={{ padding: '10px 14px', fontWeight: 700, color: 'var(--faint)' }}>SEVERITY</th>
+                      <th style={{ padding: '10px 14px', fontWeight: 700, color: 'var(--faint)' }}>ENTITY</th>
+                      <th style={{ padding: '10px 14px', fontWeight: 700, color: 'var(--faint)' }}>DESCRIPTION & FACTORS</th>
+                      <th style={{ padding: '10px 14px', fontWeight: 700, color: 'var(--faint)', textAlign: 'right' }}>ACTIONS</th>
                     </tr>
                   </thead>
                   <tbody>
                     {remediationQueue.map((item) => (
-                      <tr key={item.id} style={{ borderBottom: '1px solid var(--card-border)' }}>
+                      <tr key={item.id} style={{ borderBottom: '1px solid var(--line)' }}>
                         <td style={{ padding: '12px 14px', fontWeight: 700 }}>
-                          <span style={{ fontSize: 11, padding: '2px 6px', borderRadius: 4, background: 'var(--bg-elevated)', border: '1px solid var(--card-border)' }}>
+                          <span style={{ fontSize: 11, padding: '2px 6px', borderRadius: 4, background: 'var(--well)', border: '1px solid var(--line)', color: 'var(--text)' }}>
                             {item.issue_type}
                           </span>
                         </td>
                         <td style={{ padding: '12px 14px' }}>
-                          <span style={{ 
-                            fontSize: 11, 
-                            fontWeight: 800, 
-                            padding: '2px 7px', 
-                            borderRadius: 4,
-                            background: item.severity === 'HIGH' ? '#EF444418' : item.severity === 'MEDIUM' ? 'rgba(255, 255, 255, 0.06)' : '#d4d4d818',
-                            color: item.severity === 'HIGH' ? '#fda4af' : item.severity === 'MEDIUM' ? '#d4d4d8' : '#d4d4d8'
-                          }}>
+                          <span className={`sylva-badge ${item.severity === 'HIGH' ? 'sylva-badge--coral' : item.severity === 'MEDIUM' ? 'sylva-badge--sand' : ''}`}>
                             {item.severity}
                           </span>
                         </td>
@@ -971,7 +952,7 @@ export default function DataQualityCenter() {
                             #{item.entity_id} <Eye size={13} />
                           </button>
                         </td>
-                        <td style={{ padding: '12px 14px', color: 'var(--text-primary)', maxWidth: 450 }}>
+                        <td style={{ padding: '12px 14px', color: 'var(--text)', maxWidth: 450 }}>
                           {item.description}
                         </td>
                         <td style={{ padding: '12px 14px', textAlign: 'right' }}>
@@ -980,14 +961,14 @@ export default function DataQualityCenter() {
                               <>
                                 <button
                                   onClick={() => handleRemediate(item.id, 'MERGE')}
-                                  className="cc-primary-button"
+                                  className="sylva-btn sylva-btn--primary"
                                   style={{ padding: '6px 10px', fontSize: 11, fontWeight: 700 }}
                                 >
                                   Merge Person
                                 </button>
                                 <button
                                   onClick={() => handleRemediate(item.id, 'SEPARATE')}
-                                  className="cc-ghost-button"
+                                  className="sylva-btn"
                                   style={{ padding: '6px 10px', fontSize: 11, fontWeight: 700 }}
                                 >
                                   Keep Separate
@@ -997,14 +978,14 @@ export default function DataQualityCenter() {
                               <>
                                 <button
                                   onClick={() => handleRemediate(item.id, 'RE_ENRICH')}
-                                  className="cc-primary-button"
+                                  className="sylva-btn sylva-btn--primary"
                                   style={{ padding: '6px 10px', fontSize: 11, fontWeight: 700 }}
                                 >
                                   Re-Enrich
                                 </button>
                                 <button
                                   onClick={() => handleRemediate(item.id, 'MARK_STALE')}
-                                  className="cc-ghost-button"
+                                  className="sylva-btn"
                                   style={{ padding: '6px 10px', fontSize: 11, fontWeight: 700 }}
                                 >
                                   Mark Stale
@@ -1028,34 +1009,34 @@ export default function DataQualityCenter() {
         <div>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1.25rem', flexWrap: 'wrap', gap: 12 }}>
             <div>
-              <h2 style={{ fontSize: 18, fontWeight: 800, color: 'var(--text-primary)', margin: 0, display: 'flex', alignItems: 'center', gap: 8 }}>
-                <ShieldAlert color="#fda4af" size={20} />
+              <h2 style={{ fontSize: 18, fontWeight: 800, color: 'var(--text)', margin: 0, display: 'flex', alignItems: 'center', gap: 8 }}>
+                <ShieldAlert color="var(--bad)" size={20} />
                 Quarantine Isolation Room
               </h2>
-              <p style={{ fontSize: 13, color: 'var(--text-secondary)', margin: '4px 0 0 0' }}>
+              <p style={{ fontSize: 13, color: 'var(--muted)', margin: '4px 0 0 0' }}>
                 Hospital isolation for bad, suspicious, or disputed data. Prevents outreach pollution without destroying the raw row.
               </p>
             </div>
             <button 
               onClick={fetchQuarantine}
-              className="cc-ghost-button"
+              className="sylva-btn"
               style={{ display: 'flex', alignItems: 'center', gap: 6, padding: '8px 14px', fontSize: 12 }}
             >
               <RefreshCw size={14} /> Refresh Isolation
             </button>
           </div>
 
-          <div className="card" style={{ overflow: 'hidden' }}>
+          <div className="sylva-card" style={{ overflow: 'hidden' }}>
             {loadingQuarantine ? (
-              <div style={{ padding: '3rem', textAlign: 'center', color: 'var(--text-secondary)' }}>
+              <div style={{ padding: '3rem', textAlign: 'center', color: 'var(--muted)' }}>
                 <RefreshCw className="animate-spin" size={20} style={{ margin: '0 auto 8px' }} />
                 Loading quarantined records...
               </div>
             ) : quarantineList.length === 0 ? (
-              <div style={{ padding: '3.5rem', textAlign: 'center', color: 'var(--text-secondary)' }}>
-                <ShieldCheck size={40} color="#ffffff" style={{ margin: '0 auto 12px' }} />
-                <div style={{ fontSize: 15, fontWeight: 700, color: 'var(--text-primary)' }}>Quarantine Room Empty</div>
-                <div style={{ fontSize: 13, color: 'var(--text-muted)', marginTop: 4 }}>
+              <div style={{ padding: '3.5rem', textAlign: 'center', color: 'var(--muted)' }}>
+                <ShieldCheck size={40} color="var(--good)" style={{ margin: '0 auto 12px' }} />
+                <div style={{ fontSize: 15, fontWeight: 700, color: 'var(--text)' }}>Quarantine Room Empty</div>
+                <div style={{ fontSize: 13, color: 'var(--faint)', marginTop: 4 }}>
                   No active records are currently in hospital isolation.
                 </div>
               </div>
@@ -1063,55 +1044,48 @@ export default function DataQualityCenter() {
               <div style={{ overflowX: 'auto' }}>
                 <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 13 }}>
                   <thead>
-                    <tr style={{ borderBottom: '1px solid var(--card-border)', background: 'var(--bg-elevated)', textAlign: 'left' }}>
-                      <th style={{ padding: '10px 14px', fontWeight: 700, color: 'var(--text-muted)' }}>QUARANTINE ID</th>
-                      <th style={{ padding: '10px 14px', fontWeight: 700, color: 'var(--text-muted)' }}>ENTITY</th>
-                      <th style={{ padding: '10px 14px', fontWeight: 700, color: 'var(--text-muted)' }}>FIELD & CORRUPT VALUE</th>
-                      <th style={{ padding: '10px 14px', fontWeight: 700, color: 'var(--text-muted)' }}>PROBLEM TYPE</th>
-                      <th style={{ padding: '10px 14px', fontWeight: 700, color: 'var(--text-muted)' }}>ISOLATION REASON</th>
-                      <th style={{ padding: '10px 14px', fontWeight: 700, color: 'var(--text-muted)', textAlign: 'right' }}>ACTION</th>
+                    <tr style={{ borderBottom: '1px solid var(--line)', background: 'var(--table-header-bg)', textAlign: 'left' }}>
+                      <th style={{ padding: '10px 14px', fontWeight: 700, color: 'var(--faint)' }}>QUARANTINE ID</th>
+                      <th style={{ padding: '10px 14px', fontWeight: 700, color: 'var(--faint)' }}>ENTITY</th>
+                      <th style={{ padding: '10px 14px', fontWeight: 700, color: 'var(--faint)' }}>FIELD & CORRUPT VALUE</th>
+                      <th style={{ padding: '10px 14px', fontWeight: 700, color: 'var(--faint)' }}>PROBLEM TYPE</th>
+                      <th style={{ padding: '10px 14px', fontWeight: 700, color: 'var(--faint)' }}>ISOLATION REASON</th>
+                      <th style={{ padding: '10px 14px', fontWeight: 700, color: 'var(--faint)', textAlign: 'right' }}>ACTION</th>
                     </tr>
                   </thead>
                   <tbody>
                     {quarantineList.map((item) => (
-                      <tr key={item.id} style={{ borderBottom: '1px solid var(--card-border)' }}>
+                      <tr key={item.id} style={{ borderBottom: '1px solid var(--line)' }}>
                         <td style={{ padding: '12px 14px', fontWeight: 700, color: 'var(--brand)' }}>
                           {item.quarantine_id}
                         </td>
                         <td style={{ padding: '12px 14px' }}>
                           <button
                             onClick={() => fetchPersonCard(item.entity_id)}
-                            style={{ background: 'transparent', border: 'none', color: 'var(--text-primary)', fontWeight: 600, cursor: 'pointer', padding: 0 }}
+                            style={{ background: 'transparent', border: 'none', color: 'var(--text)', fontWeight: 600, cursor: 'pointer', padding: 0 }}
                           >
                             {item.entity_type} #{item.entity_id}
                           </button>
                         </td>
                         <td style={{ padding: '12px 14px' }}>
-                          <span style={{ fontWeight: 700, color: 'var(--text-muted)' }}>{item.field_name}: </span>
-                          <span style={{ color: '#fda4af', background: '#EF444415', padding: '2px 6px', borderRadius: 4, fontFamily: 'monospace' }}>
+                          <span style={{ fontWeight: 700, color: 'var(--faint)' }}>{item.field_name}: </span>
+                          <span style={{ color: 'var(--bad)', background: 'color-mix(in srgb, var(--bad) 12%, transparent)', padding: '2px 6px', borderRadius: 4, fontFamily: 'monospace' }}>
                             {item.raw_value || '<EMPTY>'}
                           </span>
                         </td>
                         <td style={{ padding: '12px 14px' }}>
-                          <span style={{ 
-                            fontSize: 11, 
-                            fontWeight: 800, 
-                            padding: '2px 7px', 
-                            borderRadius: 4,
-                            background: item.problem_type === 'BAD' ? '#EF444420' : 'rgba(255, 255, 255, 0.08)',
-                            color: item.problem_type === 'BAD' ? '#fda4af' : '#d4d4d8'
-                          }}>
+                          <span className={`sylva-badge ${item.problem_type === 'BAD' ? 'sylva-badge--coral' : 'sylva-badge--sand'}`}>
                             {item.problem_type}
                           </span>
                         </td>
-                        <td style={{ padding: '12px 14px', color: 'var(--text-secondary)', maxWidth: 350 }}>
+                        <td style={{ padding: '12px 14px', color: 'var(--muted)', maxWidth: 350 }}>
                           {item.quarantine_reason}
                         </td>
                         <td style={{ padding: '12px 14px', textAlign: 'right' }}>
                           <button
                             onClick={() => handleReleaseQuarantine(item.id)}
-                            className="cc-ghost-button"
-                            style={{ padding: '5px 12px', fontSize: 11, fontWeight: 700, color: '#ffffff', borderColor: '#ffffff40' }}
+                            className="sylva-btn"
+                            style={{ padding: '5px 12px', fontSize: 11, fontWeight: 700 }}
                           >
                             Release from Quarantine
                           </button>
@@ -1131,34 +1105,34 @@ export default function DataQualityCenter() {
         <div>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1.25rem', flexWrap: 'wrap', gap: 12 }}>
             <div>
-              <h2 style={{ fontSize: 18, fontWeight: 800, color: 'var(--text-primary)', margin: 0, display: 'flex', alignItems: 'center', gap: 8 }}>
-                <ArrowLeftRight color="#a1a1aa" size={20} />
+              <h2 style={{ fontSize: 18, fontWeight: 800, color: 'var(--text)', margin: 0, display: 'flex', alignItems: 'center', gap: 8 }}>
+                <ArrowLeftRight color="var(--brand)" size={20} />
                 Shadow Writes & Repair Proposals
               </h2>
-              <p style={{ fontSize: 13, color: 'var(--text-secondary)', margin: '4px 0 0 0' }}>
+              <p style={{ fontSize: 13, color: 'var(--muted)', margin: '4px 0 0 0' }}>
                 AI and heuristic recommendations written as proposals first. Deterministic validation gates decide promotion.
               </p>
             </div>
             <button 
               onClick={fetchProposals}
-              className="cc-ghost-button"
+              className="sylva-btn"
               style={{ display: 'flex', alignItems: 'center', gap: 6, padding: '8px 14px', fontSize: 12 }}
             >
               <RefreshCw size={14} /> Refresh Proposals
             </button>
           </div>
 
-          <div className="card" style={{ overflow: 'hidden' }}>
+          <div className="sylva-card" style={{ overflow: 'hidden' }}>
             {loadingProposals ? (
-              <div style={{ padding: '3rem', textAlign: 'center', color: 'var(--text-secondary)' }}>
+              <div style={{ padding: '3rem', textAlign: 'center', color: 'var(--muted)' }}>
                 <RefreshCw className="animate-spin" size={20} style={{ margin: '0 auto 8px' }} />
                 Loading repair proposals...
               </div>
             ) : proposalsList.length === 0 ? (
-              <div style={{ padding: '3.5rem', textAlign: 'center', color: 'var(--text-secondary)' }}>
-                <CheckCircle size={40} color="#ffffff" style={{ margin: '0 auto 12px' }} />
-                <div style={{ fontSize: 15, fontWeight: 700, color: 'var(--text-primary)' }}>No Pending Proposals</div>
-                <div style={{ fontSize: 13, color: 'var(--text-muted)', marginTop: 4 }}>
+              <div style={{ padding: '3.5rem', textAlign: 'center', color: 'var(--muted)' }}>
+                <CheckCircle size={40} color="var(--good)" style={{ margin: '0 auto 12px' }} />
+                <div style={{ fontSize: 15, fontWeight: 700, color: 'var(--text)' }}>No Pending Proposals</div>
+                <div style={{ fontSize: 13, color: 'var(--faint)', marginTop: 4 }}>
                   All proposed corrections have been processed or promoted.
                 </div>
               </div>
@@ -1166,51 +1140,44 @@ export default function DataQualityCenter() {
               <div style={{ overflowX: 'auto' }}>
                 <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 13 }}>
                   <thead>
-                    <tr style={{ borderBottom: '1px solid var(--card-border)', background: 'var(--bg-elevated)', textAlign: 'left' }}>
-                      <th style={{ padding: '10px 14px', fontWeight: 700, color: 'var(--text-muted)' }}>PROPOSAL ID</th>
-                      <th style={{ padding: '10px 14px', fontWeight: 700, color: 'var(--text-muted)' }}>ENTITY & FIELD</th>
-                      <th style={{ padding: '10px 14px', fontWeight: 700, color: 'var(--text-muted)' }}>CURRENT VALUE</th>
-                      <th style={{ padding: '10px 14px', fontWeight: 700, color: 'var(--text-muted)' }}>PROPOSED VALUE</th>
-                      <th style={{ padding: '10px 14px', fontWeight: 700, color: 'var(--text-muted)' }}>EVIDENCE TIER</th>
-                      <th style={{ padding: '10px 14px', fontWeight: 700, color: 'var(--text-muted)' }}>CONFIDENCE</th>
-                      <th style={{ padding: '10px 14px', fontWeight: 700, color: 'var(--text-muted)', textAlign: 'right' }}>DECISION</th>
+                    <tr style={{ borderBottom: '1px solid var(--line)', background: 'var(--table-header-bg)', textAlign: 'left' }}>
+                      <th style={{ padding: '10px 14px', fontWeight: 700, color: 'var(--faint)' }}>PROPOSAL ID</th>
+                      <th style={{ padding: '10px 14px', fontWeight: 700, color: 'var(--faint)' }}>ENTITY & FIELD</th>
+                      <th style={{ padding: '10px 14px', fontWeight: 700, color: 'var(--faint)' }}>CURRENT VALUE</th>
+                      <th style={{ padding: '10px 14px', fontWeight: 700, color: 'var(--faint)' }}>PROPOSED VALUE</th>
+                      <th style={{ padding: '10px 14px', fontWeight: 700, color: 'var(--faint)' }}>EVIDENCE TIER</th>
+                      <th style={{ padding: '10px 14px', fontWeight: 700, color: 'var(--faint)' }}>CONFIDENCE</th>
+                      <th style={{ padding: '10px 14px', fontWeight: 700, color: 'var(--faint)', textAlign: 'right' }}>DECISION</th>
                     </tr>
                   </thead>
                   <tbody>
                     {proposalsList.map((prop) => (
-                      <tr key={prop.id} style={{ borderBottom: '1px solid var(--card-border)' }}>
+                      <tr key={prop.id} style={{ borderBottom: '1px solid var(--line)' }}>
                         <td style={{ padding: '12px 14px', fontWeight: 700, color: 'var(--brand)' }}>
                           {prop.proposal_id}
                         </td>
                         <td style={{ padding: '12px 14px' }}>
-                          <span style={{ fontWeight: 700, color: 'var(--text-primary)' }}>{prop.entity_type} #{prop.entity_id}</span>
-                          <div style={{ fontSize: 11, color: 'var(--text-muted)' }}>{prop.field_name}</div>
+                          <span style={{ fontWeight: 700, color: 'var(--text)' }}>{prop.entity_type} #{prop.entity_id}</span>
+                          <div style={{ fontSize: 11, color: 'var(--faint)' }}>{prop.field_name}</div>
                         </td>
-                        <td style={{ padding: '12px 14px', color: '#fda4af', textDecoration: 'line-through' }}>
+                        <td style={{ padding: '12px 14px', color: 'var(--bad)', textDecoration: 'line-through' }}>
                           {prop.old_value || '<NONE>'}
                         </td>
-                        <td style={{ padding: '12px 14px', color: '#ffffff', fontWeight: 700 }}>
+                        <td style={{ padding: '12px 14px', color: 'var(--good)', fontWeight: 700 }}>
                           {prop.proposed_value}
                         </td>
                         <td style={{ padding: '12px 14px' }}>
-                          <span style={{ 
-                            fontSize: 11, 
-                            fontWeight: 800, 
-                            padding: '2px 7px', 
-                            borderRadius: 4,
-                            background: '#a1a1aa20',
-                            color: '#a1a1aa'
-                          }}>
+                          <span className="sylva-badge sylva-badge--sky">
                             LEVEL {prop.evidence_ladder_level}
                           </span>
                         </td>
-                        <td style={{ padding: '12px 14px', fontWeight: 700 }}>
+                        <td style={{ padding: '12px 14px', fontWeight: 700, color: 'var(--text)' }}>
                           {Math.round(prop.confidence * 100)}%
                         </td>
                         <td style={{ padding: '12px 14px', textAlign: 'right' }}>
                           <button
                             onClick={() => setSelectedProposal(prop)}
-                            className="cc-primary-button"
+                            className="sylva-btn sylva-btn--primary"
                             style={{ padding: '6px 12px', fontSize: 11, fontWeight: 700 }}
                           >
                             Review & Evidence
@@ -1231,34 +1198,34 @@ export default function DataQualityCenter() {
         <div>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1.25rem', flexWrap: 'wrap', gap: 12 }}>
             <div>
-              <h2 style={{ fontSize: 18, fontWeight: 800, color: 'var(--text-primary)', margin: 0, display: 'flex', alignItems: 'center', gap: 8 }}>
-                <History color="#ffffff" size={20} />
+              <h2 style={{ fontSize: 18, fontWeight: 800, color: 'var(--text)', margin: 0, display: 'flex', alignItems: 'center', gap: 8 }}>
+                <History color="var(--brand)" size={20} />
                 Lossless Audit Trail & Batch Snapshots
               </h2>
-              <p style={{ fontSize: 13, color: 'var(--text-secondary)', margin: '4px 0 0 0' }}>
+              <p style={{ fontSize: 13, color: 'var(--muted)', margin: '4px 0 0 0' }}>
                 Every correction is recorded with change_id, actor, reason, and pre-commit snapshot.
               </p>
             </div>
             <button 
               onClick={() => setShowRollbackModal(true)}
-              className="cc-ghost-button"
-              style={{ display: 'flex', alignItems: 'center', gap: 6, padding: '8px 14px', fontSize: 12, color: '#fda4af', borderColor: '#EF444440' }}
+              className="sylva-btn sylva-btn--danger"
+              style={{ display: 'flex', alignItems: 'center', gap: 6, padding: '8px 14px', fontSize: 12 }}
             >
               <RotateCcw size={14} /> Revert Batch Snapshot
             </button>
           </div>
 
-          <div className="card" style={{ overflow: 'hidden' }}>
+          <div className="sylva-card" style={{ overflow: 'hidden' }}>
             {loadingAudit ? (
-              <div style={{ padding: '3rem', textAlign: 'center', color: 'var(--text-secondary)' }}>
+              <div style={{ padding: '3rem', textAlign: 'center', color: 'var(--muted)' }}>
                 <RefreshCw className="animate-spin" size={20} style={{ margin: '0 auto 8px' }} />
                 Loading audit ledger...
               </div>
             ) : auditTrail.length === 0 ? (
-              <div style={{ padding: '3.5rem', textAlign: 'center', color: 'var(--text-secondary)' }}>
-                <History size={40} color="var(--text-muted)" style={{ margin: '0 auto 12px' }} />
-                <div style={{ fontSize: 15, fontWeight: 700, color: 'var(--text-primary)' }}>Audit Ledger Clean</div>
-                <div style={{ fontSize: 13, color: 'var(--text-muted)', marginTop: 4 }}>
+              <div style={{ padding: '3.5rem', textAlign: 'center', color: 'var(--muted)' }}>
+                <History size={40} color="var(--faint)" style={{ margin: '0 auto 12px' }} />
+                <div style={{ fontSize: 15, fontWeight: 700, color: 'var(--text)' }}>Audit Ledger Clean</div>
+                <div style={{ fontSize: 13, color: 'var(--faint)', marginTop: 4 }}>
                   No historical mutations or batch repairs recorded yet.
                 </div>
               </div>
@@ -1266,48 +1233,41 @@ export default function DataQualityCenter() {
               <div style={{ overflowX: 'auto' }}>
                 <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 13 }}>
                   <thead>
-                    <tr style={{ borderBottom: '1px solid var(--card-border)', background: 'var(--bg-elevated)', textAlign: 'left' }}>
-                      <th style={{ padding: '10px 14px', fontWeight: 700, color: 'var(--text-muted)' }}>CHANGE ID</th>
-                      <th style={{ padding: '10px 14px', fontWeight: 700, color: 'var(--text-muted)' }}>ENTITY & FIELD</th>
-                      <th style={{ padding: '10px 14px', fontWeight: 700, color: 'var(--text-muted)' }}>PREVIOUS VALUE</th>
-                      <th style={{ padding: '10px 14px', fontWeight: 700, color: 'var(--text-muted)' }}>PROMOTED VALUE</th>
-                      <th style={{ padding: '10px 14px', fontWeight: 700, color: 'var(--text-muted)' }}>REASON & ACTOR</th>
-                      <th style={{ padding: '10px 14px', fontWeight: 700, color: 'var(--text-muted)' }}>BATCH ID</th>
-                      <th style={{ padding: '10px 14px', fontWeight: 700, color: 'var(--text-muted)', textAlign: 'right' }}>STATUS</th>
+                    <tr style={{ borderBottom: '1px solid var(--line)', background: 'var(--table-header-bg)', textAlign: 'left' }}>
+                      <th style={{ padding: '10px 14px', fontWeight: 700, color: 'var(--faint)' }}>CHANGE ID</th>
+                      <th style={{ padding: '10px 14px', fontWeight: 700, color: 'var(--faint)' }}>ENTITY & FIELD</th>
+                      <th style={{ padding: '10px 14px', fontWeight: 700, color: 'var(--faint)' }}>PREVIOUS VALUE</th>
+                      <th style={{ padding: '10px 14px', fontWeight: 700, color: 'var(--faint)' }}>PROMOTED VALUE</th>
+                      <th style={{ padding: '10px 14px', fontWeight: 700, color: 'var(--faint)' }}>REASON & ACTOR</th>
+                      <th style={{ padding: '10px 14px', fontWeight: 700, color: 'var(--faint)' }}>BATCH ID</th>
+                      <th style={{ padding: '10px 14px', fontWeight: 700, color: 'var(--faint)', textAlign: 'right' }}>STATUS</th>
                     </tr>
                   </thead>
                   <tbody>
                     {auditTrail.map((item) => (
-                      <tr key={item.id} style={{ borderBottom: '1px solid var(--card-border)' }}>
+                      <tr key={item.id} style={{ borderBottom: '1px solid var(--line)' }}>
                         <td style={{ padding: '12px 14px', fontWeight: 700, color: 'var(--brand)' }}>
                           {item.change_id}
                         </td>
                         <td style={{ padding: '12px 14px' }}>
-                          <span style={{ fontWeight: 700, color: 'var(--text-primary)' }}>{item.entity_type} #{item.entity_id}</span>
-                          <div style={{ fontSize: 11, color: 'var(--text-muted)' }}>{item.field_name}</div>
+                          <span style={{ fontWeight: 700, color: 'var(--text)' }}>{item.entity_type} #{item.entity_id}</span>
+                          <div style={{ fontSize: 11, color: 'var(--faint)' }}>{item.field_name}</div>
                         </td>
-                        <td style={{ padding: '12px 14px', color: '#fda4af' }}>
+                        <td style={{ padding: '12px 14px', color: 'var(--bad)' }}>
                           {item.old_value || '<EMPTY>'}
                         </td>
-                        <td style={{ padding: '12px 14px', color: '#ffffff', fontWeight: 700 }}>
+                        <td style={{ padding: '12px 14px', color: 'var(--good)', fontWeight: 700 }}>
                           {item.new_value}
                         </td>
                         <td style={{ padding: '12px 14px' }}>
-                          <div style={{ color: 'var(--text-primary)' }}>{item.reason}</div>
-                          <div style={{ fontSize: 11, color: 'var(--text-muted)' }}>by {item.actor}</div>
+                          <div style={{ color: 'var(--text)' }}>{item.reason}</div>
+                          <div style={{ fontSize: 11, color: 'var(--faint)' }}>by {item.actor}</div>
                         </td>
-                        <td style={{ padding: '12px 14px', fontFamily: 'monospace', fontSize: 11, color: 'var(--text-muted)' }}>
+                        <td style={{ padding: '12px 14px', fontFamily: 'monospace', fontSize: 11, color: 'var(--faint)' }}>
                           {item.batch_id || 'STANDALONE'}
                         </td>
                         <td style={{ padding: '12px 14px', textAlign: 'right' }}>
-                          <span style={{ 
-                            fontSize: 11, 
-                            fontWeight: 800, 
-                            padding: '2px 7px', 
-                            borderRadius: 4,
-                            background: item.reverted ? '#EF444420' : 'rgba(255, 255, 255, 0.1)',
-                            color: item.reverted ? '#fda4af' : '#ffffff'
-                          }}>
+                          <span className={`sylva-badge ${item.reverted ? 'sylva-badge--coral' : 'sylva-badge--lime'}`}>
                             {item.reverted ? 'REVERTED' : 'CURRENT'}
                           </span>
                         </td>
@@ -1326,17 +1286,17 @@ export default function DataQualityCenter() {
         <div>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1.25rem', flexWrap: 'wrap', gap: 12 }}>
             <div>
-              <h2 style={{ fontSize: 18, fontWeight: 800, color: 'var(--text-primary)', margin: 0 }}>
+              <h2 style={{ fontSize: 18, fontWeight: 800, color: 'var(--text)', margin: 0 }}>
                 Sentinel Autonomous Live Audit Stream
               </h2>
-              <p style={{ fontSize: 13, color: 'var(--text-secondary)', margin: '4px 0 0 0' }}>
+              <p style={{ fontSize: 13, color: 'var(--muted)', margin: '4px 0 0 0' }}>
                 Real-time anomaly detection stream powered by Sentinel background heuristics.
               </p>
             </div>
             <button 
               onClick={handleRunScan}
               disabled={scanning}
-              className="cc-primary-button"
+              className="sylva-btn sylva-btn--primary"
               style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '9px 16px', fontSize: 13 }}
             >
               {scanning ? <RefreshCw className="animate-spin" size={16} /> : <Sparkles size={16} />}
@@ -1344,45 +1304,45 @@ export default function DataQualityCenter() {
             </button>
           </div>
 
-          <div className="card" style={{ overflow: 'hidden' }}>
+          <div className="sylva-card" style={{ overflow: 'hidden' }}>
             {loadingAnomalies ? (
-              <div style={{ padding: '3rem', textAlign: 'center', color: 'var(--text-secondary)' }}>
+              <div style={{ padding: '3rem', textAlign: 'center', color: 'var(--muted)' }}>
                 <RefreshCw className="animate-spin" size={20} style={{ margin: '0 auto 8px' }} />
                 Loading stream...
               </div>
             ) : anomalies.length === 0 ? (
-              <div style={{ padding: '3.5rem', textAlign: 'center', color: 'var(--text-secondary)' }}>
-                <CheckCircle size={40} color="#ffffff" style={{ margin: '0 auto 12px' }} />
-                <div style={{ fontSize: 15, fontWeight: 700, color: 'var(--text-primary)' }}>Sentinel Stream Clear</div>
+              <div style={{ padding: '3.5rem', textAlign: 'center', color: 'var(--muted)' }}>
+                <CheckCircle size={40} color="var(--good)" style={{ margin: '0 auto 12px' }} />
+                <div style={{ fontSize: 15, fontWeight: 700, color: 'var(--text)' }}>Sentinel Stream Clear</div>
               </div>
             ) : (
               <div style={{ overflowX: 'auto' }}>
                 <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 13 }}>
                   <thead>
-                    <tr style={{ borderBottom: '1px solid var(--card-border)', background: 'var(--bg-elevated)', textAlign: 'left' }}>
-                      <th style={{ padding: '10px 14px', fontWeight: 700, color: 'var(--text-muted)' }}>RECRUITER</th>
-                      <th style={{ padding: '10px 14px', fontWeight: 700, color: 'var(--text-muted)' }}>COMPANY</th>
-                      <th style={{ padding: '10px 14px', fontWeight: 700, color: 'var(--text-muted)' }}>MISSING / ANOMALIES</th>
-                      <th style={{ padding: '10px 14px', fontWeight: 700, color: 'var(--text-muted)' }}>COMPLETENESS</th>
-                      <th style={{ padding: '10px 14px', fontWeight: 700, color: 'var(--text-muted)', textAlign: 'right' }}>ACTION</th>
+                    <tr style={{ borderBottom: '1px solid var(--line)', background: 'var(--table-header-bg)', textAlign: 'left' }}>
+                      <th style={{ padding: '10px 14px', fontWeight: 700, color: 'var(--faint)' }}>RECRUITER</th>
+                      <th style={{ padding: '10px 14px', fontWeight: 700, color: 'var(--faint)' }}>COMPANY</th>
+                      <th style={{ padding: '10px 14px', fontWeight: 700, color: 'var(--faint)' }}>MISSING / ANOMALIES</th>
+                      <th style={{ padding: '10px 14px', fontWeight: 700, color: 'var(--faint)' }}>COMPLETENESS</th>
+                      <th style={{ padding: '10px 14px', fontWeight: 700, color: 'var(--faint)', textAlign: 'right' }}>ACTION</th>
                     </tr>
                   </thead>
                   <tbody>
                     {anomalies.map((item) => (
-                      <tr key={item.recruiter_id} style={{ borderBottom: '1px solid var(--card-border)' }}>
-                        <td style={{ padding: '12px 14px', fontWeight: 700 }}>{item.recruiter_name}</td>
-                        <td style={{ padding: '12px 14px', color: 'var(--text-secondary)' }}>{item.company_name || 'Unknown Co'}</td>
+                      <tr key={item.recruiter_id} style={{ borderBottom: '1px solid var(--line)' }}>
+                        <td style={{ padding: '12px 14px', fontWeight: 700, color: 'var(--text)' }}>{item.recruiter_name}</td>
+                        <td style={{ padding: '12px 14px', color: 'var(--muted)' }}>{item.company_name || 'Unknown Co'}</td>
                         <td style={{ padding: '12px 14px' }}>
                           <div style={{ display: 'flex', gap: 4, flexWrap: 'wrap' }}>
                             {item.anomalies?.map((anom, idx) => (
-                              <span key={idx} style={{ fontSize: 11, background: 'var(--bg-elevated)', padding: '2px 6px', borderRadius: 4, border: '1px solid var(--card-border)' }}>
+                              <span key={idx} style={{ fontSize: 11, background: 'var(--well)', padding: '2px 6px', borderRadius: 4, border: '1px solid var(--line)', color: 'var(--text)' }}>
                                 {anom}
                               </span>
                             ))}
                           </div>
                         </td>
                         <td style={{ padding: '12px 14px' }}>
-                          <span style={{ fontWeight: 800, color: item.completeness_score >= 80 ? '#ffffff' : '#d4d4d8' }}>
+                          <span style={{ fontWeight: 800, color: item.completeness_score >= 80 ? 'var(--good)' : 'var(--warning)' }}>
                             {item.completeness_score}%
                           </span>
                         </td>
@@ -1390,7 +1350,7 @@ export default function DataQualityCenter() {
                           <button
                             onClick={() => handleQuickRepair(item.recruiter_id)}
                             disabled={repairingId === item.recruiter_id}
-                            className="cc-primary-button"
+                            className="sylva-btn sylva-btn--primary"
                             style={{ padding: '5px 12px', fontSize: 11, fontWeight: 700 }}
                           >
                             {repairingId === item.recruiter_id ? 'Fixing...' : 'Safe Repair'}
@@ -1410,14 +1370,14 @@ export default function DataQualityCenter() {
       {activeTab === 'timemachine' && (
         <div style={{ animation: 'ccFadeUp 0.3s ease' }}>
           {/* Search / Select Bar */}
-          <div className="card" style={{ padding: '1.25rem 1.5rem', marginBottom: '1.5rem', background: 'var(--panel-bg)' }}>
+          <div className="sylva-card" style={{ padding: '1.25rem 1.5rem', marginBottom: '1.5rem' }}>
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 16, flexWrap: 'wrap' }}>
               <div>
-                <h3 style={{ fontSize: 16, fontWeight: 800, margin: '0 0 4px 0', color: 'var(--text-primary)', display: 'flex', alignItems: 'center', gap: 8 }}>
+                <h3 style={{ fontSize: 16, fontWeight: 800, margin: '0 0 4px 0', color: 'var(--text)', display: 'flex', alignItems: 'center', gap: 8 }}>
                   <Clock color="var(--brand)" size={18} />
                   Candidate Temporal Time Machine & Visual Diff
                 </h3>
-                <p style={{ margin: 0, fontSize: 13, color: 'var(--text-secondary)' }}>
+                <p style={{ margin: 0, fontSize: 13, color: 'var(--muted)' }}>
                   Scrub across historical observation checkpoints, analyze field-level provenance diffs, and execute 1-click point-in-time rollbacks without destroying intermediate audit history.
                 </p>
               </div>
@@ -1429,13 +1389,13 @@ export default function DataQualityCenter() {
                   value={timeMachineCandidateId}
                   onChange={(e) => setTimeMachineCandidateId(e.target.value)}
                   onKeyDown={(e) => e.key === 'Enter' && fetchCandidateTimeline(timeMachineCandidateId)}
-                  className="cc-input"
+                  className="sylva-input"
                   style={{ width: 220, padding: '8px 12px', fontSize: 13 }}
                 />
                 <button
                   onClick={() => fetchCandidateTimeline(timeMachineCandidateId)}
                   disabled={loadingTimeMachine || !timeMachineCandidateId}
-                  className="cc-primary-button"
+                  className="sylva-btn sylva-btn--primary"
                   style={{ display: 'flex', alignItems: 'center', gap: 6, padding: '8px 16px', fontSize: 13 }}
                 >
                   {loadingTimeMachine ? <RefreshCw className="animate-spin" size={15} /> : <Search size={15} />}
@@ -1446,9 +1406,9 @@ export default function DataQualityCenter() {
           </div>
 
           {!timeMachineData ? (
-            <div className="card" style={{ padding: '4rem 2rem', textAlign: 'center', color: 'var(--text-muted)' }}>
+            <div className="sylva-card" style={{ padding: '4rem 2rem', textAlign: 'center', color: 'var(--faint)' }}>
               <Clock size={48} style={{ margin: '0 auto 1rem', opacity: 0.4 }} />
-              <h4 style={{ fontSize: 16, fontWeight: 700, margin: '0 0 8px 0', color: 'var(--text-primary)' }}>No Candidate Selected</h4>
+              <h4 style={{ fontSize: 16, fontWeight: 700, margin: '0 0 8px 0', color: 'var(--text)' }}>No Candidate Selected</h4>
               <p style={{ fontSize: 13, maxWidth: 500, margin: '0 auto 1.5rem' }}>
                 Enter a Candidate ID above or click "Open in Time Machine" from any candidate identity card across the Data Quality Center.
               </p>
@@ -1456,24 +1416,24 @@ export default function DataQualityCenter() {
           ) : (
             <div>
               {/* Candidate Banner */}
-              <div className="card" style={{ padding: '1.25rem 1.5rem', marginBottom: '1.5rem', borderLeft: '4px solid var(--brand)' }}>
+              <div className="sylva-card" style={{ padding: '1.25rem 1.5rem', marginBottom: '1.5rem', borderLeft: '4px solid var(--brand)' }}>
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 12 }}>
                   <div>
                     <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-                      <span style={{ fontSize: 18, fontWeight: 800, color: 'var(--text-primary)' }}>
+                      <span style={{ fontSize: 18, fontWeight: 800, color: 'var(--text)' }}>
                         {timeMachineData.canonical_name}
                       </span>
-                      <span style={{ fontSize: 11, fontWeight: 700, padding: '2px 8px', borderRadius: 4, background: 'var(--bg-elevated)', color: 'var(--text-muted)' }}>
+                      <span style={{ fontSize: 11, fontWeight: 700, padding: '2px 8px', borderRadius: 4, background: 'var(--well)', border: '1px solid var(--line)', color: 'var(--faint)' }}>
                         ID #{timeMachineData.candidate_id}
                       </span>
                     </div>
-                    <div style={{ fontSize: 13, color: 'var(--text-secondary)', marginTop: 4 }}>
+                    <div style={{ fontSize: 13, color: 'var(--muted)', marginTop: 4 }}>
                       Current: <strong>{timeMachineData.current?.current_title || 'N/A'}</strong> at <strong>{timeMachineData.current?.current_company || 'N/A'}</strong> &bull; {timeMachineData.current?.primary_email || 'No email'}
                     </div>
                   </div>
 
                   <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                    <span style={{ fontSize: 12, fontWeight: 700, color: 'var(--text-muted)' }}>
+                    <span style={{ fontSize: 12, fontWeight: 700, color: 'var(--faint)' }}>
                       Total Milestones: {timeMachineData.timeline?.length || 0}
                     </span>
                   </div>
@@ -1482,12 +1442,12 @@ export default function DataQualityCenter() {
 
               {/* Interactive Timeline Slider / Scrub Bar */}
               {timeMachineData.timeline?.length > 0 && (
-                <div className="card" style={{ padding: '1.5rem', marginBottom: '1.5rem', background: 'var(--panel-bg)' }}>
+                <div className="sylva-card" style={{ padding: '1.5rem', marginBottom: '1.5rem' }}>
                   <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 }}>
                     <span style={{ fontSize: 13, fontWeight: 800, textTransform: 'uppercase', letterSpacing: '0.06em', color: 'var(--brand)' }}>
                       Chronological Checkpoint Selector
                     </span>
-                    <span style={{ fontSize: 12, fontWeight: 600, color: 'var(--text-secondary)' }}>
+                    <span style={{ fontSize: 12, fontWeight: 600, color: 'var(--muted)' }}>
                       Step {selectedTimelineIndex + 1} of {timeMachineData.timeline.length}
                     </span>
                   </div>
@@ -1509,35 +1469,29 @@ export default function DataQualityCenter() {
                     const currentPoint = timeMachineData.timeline[selectedTimelineIndex]
                     if (!currentPoint) return null
                     const dt = new Date(currentPoint.timestamp)
+                    const eventBadgeClass = currentPoint.event_type === 'INITIAL_RECORD_CREATED'
+                      ? 'sylva-badge sylva-badge--lime'
+                      : currentPoint.event_type === 'AUDIT_CHANGE'
+                        ? 'sylva-badge sylva-badge--sky'
+                        : 'sylva-badge'
                     return (
-                      <div style={{ padding: '1rem 1.25rem', borderRadius: 8, background: 'var(--bg-elevated)', border: '1px solid var(--card-border)' }}>
+                      <div style={{ padding: '1rem 1.25rem', borderRadius: 10, background: 'var(--well)', border: '1px solid var(--line)' }}>
                         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 10, marginBottom: 8 }}>
                           <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                            <span style={{
-                              fontSize: 11,
-                              fontWeight: 800,
-                              padding: '3px 8px',
-                              borderRadius: 4,
-                              background: currentPoint.event_type === 'INITIAL_RECORD_CREATED' ? '#d4d4d820' : (
-                                currentPoint.event_type === 'AUDIT_CHANGE' ? '#a1a1aa20' : 'rgba(255, 255, 255, 0.08)'
-                              ),
-                              color: currentPoint.event_type === 'INITIAL_RECORD_CREATED' ? '#d4d4d8' : (
-                                currentPoint.event_type === 'AUDIT_CHANGE' ? '#a1a1aa' : '#d4d4d8'
-                              )
-                            }}>
+                            <span className={eventBadgeClass}>
                               {currentPoint.event_type}
                             </span>
-                            <span style={{ fontSize: 13, fontWeight: 700, color: 'var(--text-primary)' }}>
+                            <span style={{ fontSize: 13, fontWeight: 700, color: 'var(--text)' }}>
                               {dt.toLocaleDateString()} {dt.toLocaleTimeString()}
                             </span>
                           </div>
 
-                          <div style={{ fontSize: 12, color: 'var(--text-muted)' }}>
+                          <div style={{ fontSize: 12, color: 'var(--faint)' }}>
                             Actor: <strong>{currentPoint.actor}</strong>
                           </div>
                         </div>
 
-                        <div style={{ fontSize: 13, color: 'var(--text-secondary)', marginBottom: 14 }}>
+                        <div style={{ fontSize: 13, color: 'var(--muted)', marginBottom: 14 }}>
                           {currentPoint.description}
                         </div>
 
@@ -1546,8 +1500,8 @@ export default function DataQualityCenter() {
                           <button
                             onClick={handleRevertToDate}
                             disabled={revertingPointInTime}
-                            className="cc-primary-button"
-                            style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '8px 18px', fontSize: 13, fontWeight: 700, background: '#fda4af', borderColor: '#fda4af' }}
+                            className="sylva-btn sylva-btn--danger"
+                            style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '8px 18px', fontSize: 13, fontWeight: 700 }}
                           >
                             {revertingPointInTime ? <RefreshCw className="animate-spin" size={15} /> : <RotateCcw size={15} />}
                             Revert Canonical Profile to This Milestone
@@ -1560,14 +1514,14 @@ export default function DataQualityCenter() {
               )}
 
               {/* Side-by-Side Visual Diff Table */}
-              <div className="card" style={{ padding: '1.25rem 1.5rem', background: 'var(--panel-bg)' }}>
-                <h4 style={{ fontSize: 15, fontWeight: 800, margin: '0 0 1rem 0', color: 'var(--text-primary)' }}>
+              <div className="sylva-card" style={{ padding: '1.25rem 1.5rem' }}>
+                <h4 style={{ fontSize: 15, fontWeight: 800, margin: '0 0 1rem 0', color: 'var(--text)' }}>
                   Visual Side-by-Side Field Comparison (Live vs Selected Milestone)
                 </h4>
                 <div style={{ overflowX: 'auto' }}>
                   <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 13 }}>
                     <thead>
-                      <tr style={{ borderBottom: '1px solid var(--card-border)', color: 'var(--text-muted)', textAlign: 'left' }}>
+                      <tr style={{ borderBottom: '1px solid var(--line)', color: 'var(--faint)', textAlign: 'left', background: 'var(--table-header-bg)' }}>
                         <th style={{ padding: '10px 12px' }}>FIELD</th>
                         <th style={{ padding: '10px 12px' }}>CURRENT PRODUCTION VALUE</th>
                         <th style={{ padding: '10px 12px' }}>HISTORICAL CHECKPOINT VALUE</th>
@@ -1581,25 +1535,18 @@ export default function DataQualityCenter() {
                                            (timeMachineData.timeline?.[selectedTimelineIndex]?.field_name === fKey ? timeMachineData.timeline[selectedTimelineIndex].old_value : currentVal)
                         const isDiff = currentVal !== snapshotVal && snapshotVal !== '—'
                         return (
-                          <tr key={fKey} style={{ borderBottom: '1px solid var(--card-border)' }}>
-                            <td style={{ padding: '12px', fontWeight: 700, textTransform: 'capitalize', color: 'var(--text-muted)' }}>
+                          <tr key={fKey} style={{ borderBottom: '1px solid var(--line)' }}>
+                            <td style={{ padding: '12px', fontWeight: 700, textTransform: 'capitalize', color: 'var(--faint)' }}>
                               {fKey.replace('_', ' ')}
                             </td>
-                            <td style={{ padding: '12px', fontWeight: 600, color: 'var(--text-primary)' }}>
+                            <td style={{ padding: '12px', fontWeight: 600, color: 'var(--text)' }}>
                               {currentVal}
                             </td>
-                            <td style={{ padding: '12px', fontWeight: 600, color: isDiff ? '#d4d4d8' : 'var(--text-secondary)' }}>
+                            <td style={{ padding: '12px', fontWeight: 600, color: isDiff ? 'var(--warning)' : 'var(--muted)' }}>
                               {snapshotVal}
                             </td>
                             <td style={{ padding: '12px', textAlign: 'right' }}>
-                              <span style={{
-                                fontSize: 11,
-                                fontWeight: 800,
-                                padding: '2px 8px',
-                                borderRadius: 4,
-                                background: isDiff ? 'rgba(255, 255, 255, 0.08)' : 'rgba(255, 255, 255, 0.1)',
-                                color: isDiff ? '#d4d4d8' : '#ffffff'
-                              }}>
+                              <span className={`sylva-badge ${isDiff ? 'sylva-badge--sand' : 'sylva-badge--lime'}`}>
                                 {isDiff ? 'MUTATED' : 'IDENTICAL'}
                               </span>
                             </td>
@@ -1622,87 +1569,82 @@ export default function DataQualityCenter() {
         <div style={{
           position: 'fixed',
           top: 0, left: 0, right: 0, bottom: 0,
-          background: 'rgba(0, 0, 0, 0.75)',
-          backdropFilter: 'blur(5px)',
+          background: 'var(--scrim)',
+          backdropFilter: 'blur(8px)',
           display: 'flex',
           alignItems: 'center',
           justifyContent: 'center',
           zIndex: 9999,
           padding: 20,
         }}>
-          <div className="card" style={{
+          <div className="sylva-card" style={{
             maxWidth: 640,
             width: '100%',
             padding: '2rem',
-            background: 'var(--panel-bg)',
-            border: '1px solid var(--card-border)',
-            boxShadow: '0 25px 50px -12px rgba(0, 0, 0, 0.5)',
+            background: 'var(--float)',
+            border: '1px solid var(--line)',
+            boxShadow: 'var(--shadow-lg)',
             position: 'relative'
           }}>
             <button
               onClick={() => setSelectedProposal(null)}
-              style={{ position: 'absolute', top: 16, right: 16, background: 'transparent', border: 'none', color: 'var(--text-muted)', cursor: 'pointer' }}
+              className="sylva-circle-btn"
+              style={{ position: 'absolute', top: 16, right: 16 }}
+              aria-label="Close"
             >
-              <X size={20} />
+              <X size={18} />
             </button>
 
             <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 8 }}>
-              <span style={{ 
-                fontSize: 11, 
-                fontWeight: 800, 
-                padding: '2px 8px', 
-                borderRadius: 4, 
-                background: '#a1a1aa20', 
-                color: '#a1a1aa' 
-              }}>
+              <span className="sylva-badge sylva-badge--sky">
                 LEVEL {selectedProposal.evidence_ladder_level} EVIDENCE
               </span>
-              <span style={{ fontSize: 12, color: 'var(--text-muted)', fontWeight: 600 }}>
+              <span style={{ fontSize: 12, color: 'var(--faint)', fontWeight: 600 }}>
                 {selectedProposal.proposal_id}
               </span>
             </div>
 
-            <h3 style={{ fontSize: 20, fontWeight: 800, color: 'var(--text-primary)', margin: '0 0 1.25rem 0' }}>
+            <h3 style={{ fontSize: 20, fontWeight: 800, color: 'var(--text)', margin: '0 0 1.25rem 0', paddingRight: 36 }}>
               {selectedProposal.entity_type} #{selectedProposal.entity_id} — FIELD: {selectedProposal.field_name.toUpperCase()}
             </h3>
 
             {/* Side-by-Side Current vs Proposed */}
-            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '1rem', marginBottom: '1.5rem' }}>
-              <div style={{ padding: '1rem', borderRadius: 8, background: '#EF444410', border: '1px solid #EF444430' }}>
-                <div style={{ fontSize: 11, fontWeight: 800, color: '#fda4af', textTransform: 'uppercase', marginBottom: 4 }}>
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '1rem', marginBottom: '1.5rem' }}>
+              <div style={{ padding: '1rem', borderRadius: 8, background: 'color-mix(in srgb, var(--bad) 10%, transparent)', border: '1px solid color-mix(in srgb, var(--bad) 28%, transparent)' }}>
+                <div style={{ fontSize: 11, fontWeight: 800, color: 'var(--bad)', textTransform: 'uppercase', marginBottom: 4 }}>
                   CURRENT VALUE
                 </div>
-                <div style={{ fontSize: 15, fontWeight: 700, color: 'var(--text-primary)', wordBreak: 'break-all' }}>
+                <div style={{ fontSize: 15, fontWeight: 700, color: 'var(--text)', wordBreak: 'break-all' }}>
                   {selectedProposal.old_value || '<EMPTY>'}
                 </div>
               </div>
 
-              <div style={{ padding: '1rem', borderRadius: 8, background: '#ffffff10', border: '1px solid rgba(255, 255, 255, 0.15)' }}>
-                <div style={{ fontSize: 11, fontWeight: 800, color: '#ffffff', textTransform: 'uppercase', marginBottom: 4 }}>
+              <div style={{ padding: '1rem', borderRadius: 8, background: 'color-mix(in srgb, var(--good) 10%, transparent)', border: '1px solid color-mix(in srgb, var(--good) 28%, transparent)' }}>
+                <div style={{ fontSize: 11, fontWeight: 800, color: 'var(--good)', textTransform: 'uppercase', marginBottom: 4 }}>
                   PROPOSED VALUE
                 </div>
-                <div style={{ fontSize: 15, fontWeight: 800, color: '#ffffff', wordBreak: 'break-all' }}>
+                <div style={{ fontSize: 15, fontWeight: 800, color: 'var(--text)', wordBreak: 'break-all' }}>
                   {selectedProposal.proposed_value}
                 </div>
               </div>
             </div>
 
             {/* WHY? Section with Evidence Checklist */}
-            <div style={{ marginBottom: '1.5rem', padding: '1rem', borderRadius: 8, background: 'var(--bg-elevated)', border: '1px solid var(--card-border)' }}>
-              <div style={{ fontSize: 12, fontWeight: 800, color: 'var(--text-muted)', textTransform: 'uppercase', marginBottom: 8 }}>
+            <div style={{ marginBottom: '1.5rem', padding: '1rem', borderRadius: 8, background: 'var(--well)', border: '1px solid var(--line)' }}>
+              <div style={{ fontSize: 12, fontWeight: 800, color: 'var(--faint)', textTransform: 'uppercase', marginBottom: 8 }}>
                 WHY PROPOSE THIS REPAIR?
               </div>
-              <div style={{ display: 'flex', flexDirection: 'column', gap: 6, fontSize: 13, color: 'var(--text-primary)' }}>
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 6, fontSize: 13, color: 'var(--text)' }}>
                 <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                  <CheckCircle size={15} color="#ffffff" />
+                  <CheckCircle size={15} color="var(--good)" />
                   <span>{selectedProposal.reason}</span>
                 </div>
                 <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                  <CheckCircle size={15} color="#ffffff" />
+                  <CheckCircle size={15} color="var(--good)" />
                   <span>Corroborated across authorized source observations</span>
                 </div>
                 <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                  <CheckCircle size={15} color="#ffffff" />
+                  <CheckCircle size={15} color="var(--good)" />
                   <span>Deterministic validation gates passed ({Math.round(selectedProposal.confidence * 100)}% Confidence)</span>
                 </div>
               </div>
@@ -1712,23 +1654,23 @@ export default function DataQualityCenter() {
             <div style={{ display: 'flex', gap: 10, justifyContent: 'flex-end', flexWrap: 'wrap' }}>
               <button
                 onClick={() => handleRejectProposal(selectedProposal.id)}
-                className="cc-ghost-button"
-                style={{ padding: '9px 16px', fontSize: 12, fontWeight: 700, color: '#fda4af', borderColor: '#EF444440' }}
+                className="sylva-btn sylva-btn--danger"
+                style={{ padding: '9px 16px', fontSize: 12, fontWeight: 700 }}
               >
                 Reject Proposal
               </button>
 
               <button
                 onClick={() => handleKeepBothProposal(selectedProposal.id)}
-                className="cc-ghost-button"
-                style={{ padding: '9px 16px', fontSize: 12, fontWeight: 700, color: '#a1a1aa', borderColor: '#a1a1aa40' }}
+                className="sylva-btn"
+                style={{ padding: '9px 16px', fontSize: 12, fontWeight: 700 }}
               >
                 Keep Both as Historical
               </button>
 
               <button
                 onClick={() => handleApproveProposal(selectedProposal.id)}
-                className="cc-primary-button"
+                className="sylva-btn sylva-btn--primary"
                 style={{ padding: '9px 18px', fontSize: 12, fontWeight: 700 }}
               >
                 Approve & Promote
@@ -1745,43 +1687,45 @@ export default function DataQualityCenter() {
         <div style={{
           position: 'fixed',
           top: 0, left: 0, right: 0, bottom: 0,
-          background: 'rgba(0, 0, 0, 0.75)',
-          backdropFilter: 'blur(5px)',
+          background: 'var(--scrim)',
+          backdropFilter: 'blur(8px)',
           display: 'flex',
           alignItems: 'center',
           justifyContent: 'center',
           zIndex: 9999,
           padding: 20,
         }}>
-          <div className="card" style={{
+          <div className="sylva-card" style={{
             maxWidth: 500,
             width: '100%',
             padding: '2rem',
-            background: 'var(--panel-bg)',
-            border: '1px solid var(--card-border)',
-            boxShadow: '0 25px 50px -12px rgba(0, 0, 0, 0.5)',
+            background: 'var(--float)',
+            border: '1px solid var(--line)',
+            boxShadow: 'var(--shadow-lg)',
             position: 'relative'
           }}>
             <button
               onClick={() => setShowRollbackModal(false)}
-              style={{ position: 'absolute', top: 16, right: 16, background: 'transparent', border: 'none', color: 'var(--text-muted)', cursor: 'pointer' }}
+              className="sylva-circle-btn"
+              style={{ position: 'absolute', top: 16, right: 16 }}
+              aria-label="Close"
             >
-              <X size={20} />
+              <X size={18} />
             </button>
 
-            <div style={{ display: 'flex', alignItems: 'center', gap: 10, color: '#fda4af', marginBottom: 12 }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 10, color: 'var(--bad)', marginBottom: 12 }}>
               <RotateCcw size={24} />
-              <h3 style={{ fontSize: 18, fontWeight: 800, margin: 0, color: 'var(--text-primary)' }}>
+              <h3 style={{ fontSize: 18, fontWeight: 800, margin: 0, color: 'var(--text)' }}>
                 Reversible Batch Rollback
               </h3>
             </div>
 
-            <p style={{ fontSize: 13, color: 'var(--text-secondary)', lineHeight: 1.5, marginBottom: '1.25rem' }}>
+            <p style={{ fontSize: 13, color: 'var(--muted)', lineHeight: 1.5, marginBottom: '1.25rem' }}>
               Restore any batch cleanup back to its exact pre-repair snapshot without data loss. Enter the target Batch ID below:
             </p>
 
             <div style={{ marginBottom: '1.5rem' }}>
-              <label style={{ display: 'block', fontSize: 12, fontWeight: 700, color: 'var(--text-muted)', marginBottom: 6 }}>
+              <label style={{ display: 'block', fontSize: 12, fontWeight: 700, color: 'var(--faint)', marginBottom: 6 }}>
                 BATCH IDENTIFIER (e.g. BATCH-XXXXX)
               </label>
               <input 
@@ -1789,15 +1733,15 @@ export default function DataQualityCenter() {
                 value={rollbackBatchId}
                 onChange={(e) => setRollbackBatchId(e.target.value)}
                 placeholder="Enter BATCH-XXXXX to restore"
-                className="cc-input"
-                style={{ width: '100%', padding: '10px 14px', borderRadius: 6 }}
+                className="sylva-input"
+                style={{ width: '100%', padding: '10px 14px', borderRadius: 8 }}
               />
             </div>
 
             <div style={{ display: 'flex', gap: 10, justifyContent: 'flex-end' }}>
               <button
                 onClick={() => setShowRollbackModal(false)}
-                className="cc-ghost-button"
+                className="sylva-btn"
                 style={{ padding: '8px 16px', fontSize: 12, fontWeight: 600 }}
               >
                 Cancel
@@ -1805,8 +1749,8 @@ export default function DataQualityCenter() {
 
               <button
                 onClick={() => handleRollbackBatch(rollbackBatchId)}
-                className="cc-primary-button"
-                style={{ padding: '8px 18px', fontSize: 12, fontWeight: 700, background: '#fda4af' }}
+                className="sylva-btn sylva-btn--danger"
+                style={{ padding: '8px 18px', fontSize: 12, fontWeight: 700 }}
               >
                 Confirm Lossless Rollback
               </button>
@@ -1822,48 +1766,50 @@ export default function DataQualityCenter() {
         <div style={{
           position: 'fixed',
           top: 0, left: 0, right: 0, bottom: 0,
-          background: 'rgba(0, 0, 0, 0.75)',
-          backdropFilter: 'blur(5px)',
+          background: 'var(--scrim)',
+          backdropFilter: 'blur(8px)',
           display: 'flex',
           alignItems: 'center',
           justifyContent: 'center',
           zIndex: 9999,
           padding: 20,
         }}>
-          <div className="card" style={{
+          <div className="sylva-card" style={{
             maxWidth: 720,
             width: '100%',
             maxHeight: '90vh',
             overflowY: 'auto',
             padding: '2rem',
-            background: 'var(--panel-bg)',
-            border: '1px solid var(--card-border)',
-            boxShadow: '0 25px 50px -12px rgba(0, 0, 0, 0.5)',
+            background: 'var(--float)',
+            border: '1px solid var(--line)',
+            boxShadow: 'var(--shadow-lg)',
             position: 'relative'
           }}>
             <button
               onClick={() => setSelectedPersonCard(null)}
-              style={{ position: 'absolute', top: 16, right: 16, background: 'transparent', border: 'none', color: 'var(--text-muted)', cursor: 'pointer' }}
+              className="sylva-circle-btn"
+              style={{ position: 'absolute', top: 16, right: 16 }}
+              aria-label="Close"
             >
-              <X size={20} />
+              <X size={18} />
             </button>
 
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: '1.25rem', borderBottom: '1px solid var(--card-border)', paddingBottom: '1rem' }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: '1.25rem', borderBottom: '1px solid var(--line)', paddingBottom: '1rem', paddingRight: 36 }}>
               <div>
-                <span style={{ fontSize: 11, fontWeight: 800, padding: '2px 8px', borderRadius: 4, background: '#ffffff20', color: '#ffffff' }}>
+                <span className="sylva-badge">
                   {selectedPersonCard.canonical_id}
                 </span>
-                <h2 style={{ fontSize: 22, fontWeight: 800, color: 'var(--text-primary)', margin: '6px 0 2px 0' }}>
+                <h2 style={{ fontSize: 22, fontWeight: 800, color: 'var(--text)', margin: '6px 0 2px 0' }}>
                   {selectedPersonCard.canonical_name}
                 </h2>
-                <div style={{ fontSize: 13, color: 'var(--text-secondary)' }}>
-                  {selectedPersonCard.current_title || 'No Title'} at <strong style={{ color: 'var(--text-primary)' }}>{selectedPersonCard.current_company || 'Unknown Co'}</strong>
+                <div style={{ fontSize: 13, color: 'var(--muted)' }}>
+                  {selectedPersonCard.current_title || 'No Title'} at <strong style={{ color: 'var(--text)' }}>{selectedPersonCard.current_company || 'Unknown Co'}</strong>
                 </div>
               </div>
 
               <div style={{ textAlign: 'right' }}>
-                <div style={{ fontSize: 10, textTransform: 'uppercase', color: 'var(--text-muted)', fontWeight: 700 }}>Confidence</div>
-                <div style={{ fontSize: 24, fontWeight: 800, color: '#ffffff' }}>
+                <div style={{ fontSize: 10, textTransform: 'uppercase', color: 'var(--faint)', fontWeight: 700 }}>Confidence</div>
+                <div style={{ fontSize: 24, fontWeight: 800, color: 'var(--good)' }}>
                   {Math.round(selectedPersonCard.identity_confidence * 100)}%
                 </div>
               </div>
@@ -1871,19 +1817,19 @@ export default function DataQualityCenter() {
 
             {/* Best Contact Recommendation Card */}
             {selectedPersonCard.best_contact_recommendation && (
-              <div style={{ padding: '1rem', borderRadius: 8, background: '#ffffff15', border: '1px solid rgba(255, 255, 255, 0.15)', marginBottom: '1.5rem' }}>
+              <div style={{ padding: '1rem', borderRadius: 10, background: 'var(--brand-bg)', border: '1px solid var(--brand-border)', marginBottom: '1.5rem' }}>
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 4 }}>
-                  <span style={{ fontSize: 11, fontWeight: 800, color: '#ffffff', textTransform: 'uppercase' }}>
+                  <span style={{ fontSize: 11, fontWeight: 800, color: 'var(--brand)', textTransform: 'uppercase' }}>
                     Recommended Outreach Target
                   </span>
-                  <span style={{ fontSize: 12, fontWeight: 700, color: '#ffffff' }}>
+                  <span style={{ fontSize: 12, fontWeight: 700, color: 'var(--brand)' }}>
                     Confidence: {Math.round(selectedPersonCard.best_contact_recommendation.confidence_score * 100)}%
                   </span>
                 </div>
-                <div style={{ fontSize: 16, fontWeight: 800, color: 'var(--text-primary)' }}>
+                <div style={{ fontSize: 16, fontWeight: 800, color: 'var(--text)' }}>
                   {selectedPersonCard.best_contact_recommendation.target_value} ({selectedPersonCard.best_contact_recommendation.best_channel})
                 </div>
-                <div style={{ fontSize: 12, color: 'var(--text-secondary)', marginTop: 4 }}>
+                <div style={{ fontSize: 12, color: 'var(--muted)', marginTop: 4 }}>
                   {selectedPersonCard.best_contact_recommendation.reason}
                 </div>
               </div>
@@ -1891,24 +1837,17 @@ export default function DataQualityCenter() {
 
             {/* Contact History */}
             <div style={{ marginBottom: '1.5rem' }}>
-              <div style={{ fontSize: 13, fontWeight: 800, color: 'var(--text-primary)', marginBottom: 8 }}>
+              <div style={{ fontSize: 13, fontWeight: 800, color: 'var(--text)', marginBottom: 8 }}>
                 Contact History & Provenance Ledger ({selectedPersonCard.contact_history?.length || 0})
               </div>
               <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
                 {selectedPersonCard.contact_history?.map((h, i) => (
-                  <div key={i} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '8px 12px', borderRadius: 6, background: 'var(--bg-elevated)', border: '1px solid var(--card-border)', fontSize: 12 }}>
+                  <div key={i} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '8px 12px', borderRadius: 6, background: 'var(--well)', border: '1px solid var(--line)', fontSize: 12 }}>
                     <div>
-                      <span style={{ fontWeight: 700, textTransform: 'uppercase', color: 'var(--text-muted)', marginRight: 8 }}>{h.contact_type}:</span>
-                      <span style={{ fontWeight: 600, color: 'var(--text-primary)' }}>{h.contact_value}</span>
+                      <span style={{ fontWeight: 700, textTransform: 'uppercase', color: 'var(--faint)', marginRight: 8 }}>{h.contact_type}:</span>
+                      <span style={{ fontWeight: 600, color: 'var(--text)' }}>{h.contact_value}</span>
                     </div>
-                    <span style={{ 
-                      fontSize: 10, 
-                      fontWeight: 700, 
-                      padding: '2px 6px', 
-                      borderRadius: 4,
-                      background: h.status === 'current' ? 'rgba(255, 255, 255, 0.1)' : 'rgba(255, 255, 255, 0.08)',
-                      color: h.status === 'current' ? '#ffffff' : '#d4d4d8'
-                    }}>
+                    <span className={`sylva-badge ${h.status === 'current' ? 'sylva-badge--lime' : ''}`}>
                       {h.status.toUpperCase()}
                     </span>
                   </div>
@@ -1916,7 +1855,7 @@ export default function DataQualityCenter() {
               </div>
             </div>
 
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
               <button
                 onClick={() => {
                   const pid = selectedPersonCard.id
@@ -1925,15 +1864,15 @@ export default function DataQualityCenter() {
                   setActiveTab('timemachine')
                   fetchCandidateTimeline(pid)
                 }}
-                className="cc-ghost-button"
-                style={{ display: 'flex', alignItems: 'center', gap: 6, padding: '8px 14px', fontSize: 13, color: 'var(--brand)', borderColor: 'var(--brand)' }}
+                className="sylva-btn"
+                style={{ display: 'flex', alignItems: 'center', gap: 6, padding: '8px 14px', fontSize: 13, color: 'var(--brand)', borderColor: 'var(--brand-border)' }}
               >
                 <Clock size={15} />
                 Open in Time Machine
               </button>
               <button
                 onClick={() => setSelectedPersonCard(null)}
-                className="cc-primary-button"
+                className="sylva-btn sylva-btn--primary"
                 style={{ padding: '8px 18px', fontSize: 13 }}
               >
                 Close Card
@@ -1946,7 +1885,7 @@ export default function DataQualityCenter() {
   )
 }
 
-function TabButton({ active, onClick, icon: Icon, label, badge, badgeColor = '#fda4af' }) {
+function TabButton({ active, onClick, icon: Icon, label, badge, badgeColor = 'var(--bad)' }) {
   return (
     <button
       onClick={onClick}
@@ -1961,7 +1900,7 @@ function TabButton({ active, onClick, icon: Icon, label, badge, badgeColor = '#f
         alignItems: 'center',
         gap: 8,
         borderBottom: active ? '3px solid var(--brand)' : '3px solid transparent',
-        color: active ? 'var(--brand)' : 'var(--text-secondary)',
+        color: active ? 'var(--brand)' : 'var(--muted)',
         transition: 'all 0.15s ease',
         whiteSpace: 'nowrap'
       }}
@@ -1970,11 +1909,12 @@ function TabButton({ active, onClick, icon: Icon, label, badge, badgeColor = '#f
       {label}
       {badge > 0 && (
         <span style={{
-          background: badgeColor,
-          color: '#FFFFFF',
+          background: `color-mix(in srgb, ${badgeColor} 16%, transparent)`,
+          color: badgeColor,
+          border: `1px solid color-mix(in srgb, ${badgeColor} 32%, transparent)`,
           fontSize: 11,
           fontWeight: 800,
-          padding: '2px 6px',
+          padding: '1px 7px',
           borderRadius: 10,
           marginLeft: 4
         }}>
@@ -1987,9 +1927,9 @@ function TabButton({ active, onClick, icon: Icon, label, badge, badgeColor = '#f
 
 function DimensionMeterCard({ label, pct, color, icon: Icon, stages, subtitle }) {
   return (
-    <div className="card" style={{ padding: '1.25rem', position: 'relative', overflow: 'hidden' }}>
+    <div className="sylva-card" style={{ padding: '1.25rem', position: 'relative', overflow: 'hidden' }}>
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: 8 }}>
-        <div style={{ color: 'var(--text-muted)', fontSize: '0.75rem', textTransform: 'uppercase', letterSpacing: '0.06em', fontWeight: 700 }}>
+        <div style={{ color: 'var(--faint)', fontSize: '0.75rem', textTransform: 'uppercase', letterSpacing: '0.06em', fontWeight: 700 }}>
           {label}
         </div>
         <Icon size={20} color={color} opacity={0.9} />
@@ -1998,12 +1938,12 @@ function DimensionMeterCard({ label, pct, color, icon: Icon, stages, subtitle })
         <span style={{ fontSize: '2rem', fontWeight: 800, color: color, letterSpacing: '-0.02em', lineHeight: 1 }}>
           {pct}%
         </span>
-        <span style={{ fontSize: 12, color: 'var(--text-secondary)', fontWeight: 600 }}>{subtitle}</span>
+        <span style={{ fontSize: 12, color: 'var(--muted)', fontWeight: 600 }}>{subtitle}</span>
       </div>
-      <div style={{ width: '100%', height: 6, borderRadius: 3, background: 'var(--bg-elevated)', overflow: 'hidden', marginBottom: 10 }}>
+      <div style={{ width: '100%', height: 6, borderRadius: 3, background: 'var(--well)', overflow: 'hidden', marginBottom: 10 }}>
         <div style={{ width: `${Math.min(100, pct)}%`, height: '100%', background: color, borderRadius: 3, transition: 'width 0.4s ease' }} />
       </div>
-      <div style={{ fontSize: 11, color: 'var(--text-muted)', lineHeight: 1.3 }}>
+      <div style={{ fontSize: 11, color: 'var(--faint)', lineHeight: 1.3 }}>
         {stages}
       </div>
     </div>
@@ -2012,20 +1952,20 @@ function DimensionMeterCard({ label, pct, color, icon: Icon, stages, subtitle })
 
 function IssueCard({ title, count, severity, color, description, actionLabel, onClick }) {
   return (
-    <div className="card" style={{ padding: '1.15rem', display: 'flex', flexDirection: 'column', justifyContent: 'space-between', borderLeft: `3px solid ${color}` }}>
+    <div className="sylva-card" style={{ padding: '1.15rem', display: 'flex', flexDirection: 'column', justifyContent: 'space-between', borderLeft: `3px solid ${color}` }}>
       <div>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 6 }}>
-          <span style={{ fontSize: 11, fontWeight: 800, padding: '2px 6px', borderRadius: 4, background: `${color}18`, color }}>
+          <span style={{ fontSize: 11, fontWeight: 800, padding: '2px 6px', borderRadius: 4, background: `color-mix(in srgb, ${color} 14%, transparent)`, color }}>
             {severity}
           </span>
-          <span style={{ fontSize: 18, fontWeight: 800, color: 'var(--text-primary)' }}>
+          <span style={{ fontSize: 18, fontWeight: 800, color: 'var(--text)' }}>
             {typeof count === 'number' ? count.toLocaleString() : count}
           </span>
         </div>
-        <div style={{ fontSize: 13, fontWeight: 700, color: 'var(--text-primary)', marginBottom: 4 }}>
+        <div style={{ fontSize: 13, fontWeight: 700, color: 'var(--text)', marginBottom: 4 }}>
           {title}
         </div>
-        <div style={{ fontSize: 11, color: 'var(--text-secondary)', lineHeight: 1.4, marginBottom: 12 }}>
+        <div style={{ fontSize: 11, color: 'var(--muted)', lineHeight: 1.4, marginBottom: 12 }}>
           {description}
         </div>
       </div>
@@ -2052,9 +1992,9 @@ function IssueCard({ title, count, severity, color, description, actionLabel, on
 
 function ResultItem({ label, value, pass }) {
   return (
-    <div style={{ padding: '8px 10px', borderRadius: 6, background: 'var(--panel-bg)', border: '1px solid var(--card-border)' }}>
-      <div style={{ fontSize: 10, color: 'var(--text-muted)', textTransform: 'uppercase', fontWeight: 600 }}>{label}</div>
-      <div style={{ fontSize: 13, fontWeight: 700, color: pass ? '#ffffff' : '#fda4af', marginTop: 2 }}>
+    <div style={{ padding: '8px 10px', borderRadius: 6, background: 'var(--glass)', border: '1px solid var(--line)' }}>
+      <div style={{ fontSize: 10, color: 'var(--faint)', textTransform: 'uppercase', fontWeight: 600 }}>{label}</div>
+      <div style={{ fontSize: 13, fontWeight: 700, color: pass ? 'var(--good)' : 'var(--bad)', marginTop: 2 }}>
         {value}
       </div>
     </div>
@@ -2063,18 +2003,18 @@ function ResultItem({ label, value, pass }) {
 
 function MetricCard({ label, value, icon: Icon, color, subtitle }) {
   return (
-    <div className="card" style={{ padding: '1.25rem', position: 'relative', overflow: 'hidden' }}>
+    <div className="sylva-card" style={{ padding: '1.25rem', position: 'relative', overflow: 'hidden' }}>
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: '0.75rem' }}>
-        <div style={{ color: 'var(--text-muted)', fontSize: '0.75rem', textTransform: 'uppercase', letterSpacing: '0.06em', fontWeight: 700 }}>
+        <div style={{ color: 'var(--faint)', fontSize: '0.75rem', textTransform: 'uppercase', letterSpacing: '0.06em', fontWeight: 700 }}>
           {label}
         </div>
         <Icon size={18} color={color} opacity={0.9} />
       </div>
-      <div style={{ fontSize: '1.75rem', fontWeight: 800, color: 'var(--text-primary)', marginBottom: 4, letterSpacing: '-0.02em' }}>
+      <div style={{ fontSize: '1.75rem', fontWeight: 800, color: 'var(--text)', marginBottom: 4, letterSpacing: '-0.02em' }}>
         {typeof value === 'number' ? value.toLocaleString() : value ?? '-'}
       </div>
       {subtitle && (
-        <div style={{ fontSize: 11, color: 'var(--text-secondary)', fontWeight: 500 }}>
+        <div style={{ fontSize: 11, color: 'var(--muted)', fontWeight: 500 }}>
           {subtitle}
         </div>
       )}

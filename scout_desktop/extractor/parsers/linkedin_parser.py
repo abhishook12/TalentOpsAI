@@ -194,11 +194,13 @@ class LinkedInParser(BasePlatformParser):
                                 break
                 break
 
-        if not company:
-            rail_comp = FieldClassifier.extract_linkedin_affiliation_company(lines[:16])
-            if rail_comp:
-                company = rail_comp
-                header_fields["company"] = company
+        rail_comp = FieldClassifier.extract_linkedin_affiliation_company(lines[:20])
+        if rail_comp and (not company or not any(re.search(r"\b(?:at|@)\b", l, re.IGNORECASE) for l in lines[name_idx+1:name_idx+5] if name_idx >= 0)):
+            company = rail_comp
+            header_fields["company"] = company
+        elif not company and rail_comp:
+            company = rail_comp
+            header_fields["company"] = company
 
         # Regex scan for emails and phones anywhere in profile text
         for line in lines:

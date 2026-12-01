@@ -84,6 +84,19 @@ SMTP_PORT = int(os.getenv("SMTP_PORT", "587"))
 SMTP_USER = os.getenv("SMTP_USER", "")
 SMTP_PASSWORD = os.getenv("SMTP_PASSWORD", "")
 SMTP_FROM = os.getenv("SMTP_FROM", "noreply@talentops.ai")
+
+# ── TalentOps Archive (Separate Supabase Archive Project — Server-Only) ──────
+TALENTOPS_ARCHIVE_SUPABASE_URL = os.getenv("TALENTOPS_ARCHIVE_SUPABASE_URL", "").strip().rstrip("/")
+TALENTOPS_ARCHIVE_SUPABASE_SERVICE_ROLE_KEY = os.getenv("TALENTOPS_ARCHIVE_SUPABASE_SERVICE_ROLE_KEY", "").strip()
+TALENTOPS_ARCHIVE_SUPABASE_BUCKET = (
+    os.getenv("TALENTOPS_ARCHIVE_SUPABASE_BUCKET")
+    or os.getenv("TALENTOPS_ARCHIVE_BUCKET")
+    or "talentops-archive"
+).strip() or "talentops-archive"
+TALENTOPS_ARCHIVE_MAX_RAW_UPLOAD_BYTES = int(os.getenv("TALENTOPS_ARCHIVE_MAX_RAW_UPLOAD_BYTES", str(50 * 1024 * 1024)))
+TALENTOPS_ARCHIVE_MAX_OBJECT_BYTES = int(os.getenv("TALENTOPS_ARCHIVE_MAX_OBJECT_BYTES", str(25 * 1024 * 1024)))
+TALENTOPS_ARCHIVE_MAX_BUCKET_BYTES = int(os.getenv("TALENTOPS_ARCHIVE_MAX_BUCKET_BYTES", str(900 * 1024 * 1024)))
+TALENTOPS_ARCHIVE_SIGNED_URL_TTL_SECONDS = int(os.getenv("TALENTOPS_ARCHIVE_SIGNED_URL_TTL_SECONDS", "120"))
 CORS_ORIGINS = [
     o.strip()
     for o in os.getenv(

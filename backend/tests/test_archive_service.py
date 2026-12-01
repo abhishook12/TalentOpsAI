@@ -56,6 +56,9 @@ class FakeArchiveClient(SupabaseArchiveClient):
         self.storage: Dict[str, bytes] = {}
         self.audit_events: List[Dict[str, Any]] = []
         self.fail_upload = fail_upload
+        self.fail_commit = False
+        self.fail_commit_duplicate = False
+        self.fail_delete = False
         self._next_id = 1
         self._next_res_id = 1
         self._lock = threading.Lock()
@@ -174,6 +177,10 @@ class FakeArchiveClient(SupabaseArchiveClient):
         object_path: str,
         archive_bytes: int,
     ) -> Dict[str, Any]:
+        if self.fail_commit_duplicate:
+            raise DuplicateManifestError("Database unique constraint rejected duplicate active manifest.")
+        if self.fail_commit:
+            raise RuntimeError("Simulated commit RPC failure")
         with self._lock:
             target = None
             for m in self.manifests:
@@ -217,7 +224,15 @@ class FakeArchiveClient(SupabaseArchiveClient):
         if self.fail_upload:
             raise RuntimeError("Simulated storage outage")
         with self._lock:
+            if object_path in self.storage:
+                raise RuntimeError(f"Object already exists at {object_path}")
             self.storage[object_path] = payload_bytes
+
+    def delete_compressed_object(self, object_path: str) -> None:
+        if self.fail_delete:
+            raise RuntimeError("Simulated delete failure")
+        with self._lock:
+            self.storage.pop(object_path, None)
 
     def download_compressed_object(self, object_path: str) -> bytes:
         return self.storage[object_path]
@@ -414,6 +429,9 @@ def test_sql_migration_locks_down_storage_and_tables_with_no_permissive_policies
     assert "reserve_archive_quota(" in sql
     assert "commit_archive_quota_reservation(" in sql
     assert "release_archive_quota_reservation(" in sql
+    assert "orphan_cleanup_required" in sql
+    assert "orphan_cleaned" in sql
+    assert "orphan_cleanup_failed" in sql
     assert "GRANT EXECUTE ON FUNCTION public.get_talentops_archive_usage_bytes() TO service_role;" in sql
 
 
@@ -572,3 +590,57 @@ def test_quota_reservation_idempotent_retry_and_release_on_failure():
     r2 = client.reserve_quota(2, "h" * 64, "Sheet1", 200)
     assert r1 == r2
     assert sum(r["reserved_bytes"] for r in client.reservations if r["status"] == "active") == 200
+
+
+def test_post_upload_commit_rpc_failure_cleans_up_object_and_allows_retry_with_unique_path():
+    client = FakeArchiveClient()
+    client.fail_commit = True
+    raw = _build_xlsx({"Sheet1": [["name", "email"], ["Alice", "alice@acme.com"]]})
+
+    res_fail = prepare_and_archive_file(client, "commit_fail.xlsx", "Desktop/commit_fail.xlsx", raw, "admin@talentops.ai")
+    m_fail = res_fail[0]
+    assert m_fail["ingestion_status"] == "failed"
+    assert m_fail["storage_object_path"] is None
+    # Uploaded orphan was deleted and reservation released
+    assert len(client.storage) == 0
+    assert all(r["status"] == "released" for r in client.reservations)
+    assert any(e["event_type"] == "orphan_cleaned" for e in client.audit_events)
+
+    # Retry succeeds and uses a fresh unique object path containing the new manifest ID
+    client.fail_commit = False
+    res_ok = prepare_and_archive_file(client, "commit_fail.xlsx", "Desktop/commit_fail.xlsx", raw, "admin@talentops.ai")
+    m_ok = res_ok[0]
+    assert m_ok["ingestion_status"] == "archived"
+    assert m_ok["id"] != m_fail["id"]
+    assert f"/{m_ok['id']}/" in m_ok["storage_object_path"]
+    assert m_ok["storage_object_path"] in client.storage
+
+
+def test_post_upload_duplicate_conflict_cleans_up_object_and_rejects_manifest():
+    client = FakeArchiveClient()
+    client.fail_commit_duplicate = True
+    raw = _build_xlsx({"Sheet1": [["name", "email"], ["Alice", "alice@acme.com"]]})
+
+    res = prepare_and_archive_file(client, "dup_race.xlsx", "Desktop/dup_race.xlsx", raw, "admin@talentops.ai")
+    m = res[0]
+    assert m["ingestion_status"] == "rejected"
+    assert m["storage_object_path"] is None
+    assert len(client.storage) == 0
+    assert all(r["status"] == "released" for r in client.reservations)
+    assert any(e["event_type"] == "orphan_cleaned" for e in client.audit_events)
+
+
+def test_post_upload_cleanup_failure_marks_orphan_cleanup_required():
+    client = FakeArchiveClient()
+    client.fail_commit = True
+    client.fail_delete = True
+    raw = _build_xlsx({"Sheet1": [["name", "email"], ["Alice", "alice@acme.com"]]})
+
+    res = prepare_and_archive_file(client, "orphan.xlsx", "Desktop/orphan.xlsx", raw, "admin@talentops.ai")
+    m = res[0]
+    assert m["ingestion_status"] == "orphan_cleanup_required"
+    assert m["storage_object_path"] is not None
+    assert m["storage_object_path"] in client.storage
+    assert all(r["status"] == "released" for r in client.reservations)
+    assert any(e["event_type"] == "orphan_cleanup_failed" for e in client.audit_events)
+    assert not any(e["event_type"] == "orphan_cleaned" for e in client.audit_events)

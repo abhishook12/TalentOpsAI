@@ -420,6 +420,17 @@ class SupabaseArchiveClient:
             raise RuntimeError(f"Archive object download failed (HTTP {resp.status_code})")
         return resp.content
 
+    def delete_compressed_object(self, object_path: str) -> None:
+        """Server-only deletion of an archive object (used for post-upload rollback cleanup)."""
+        self._require_configured()
+        resp = requests.delete(
+            f"{self.supabase_url}/storage/v1/object/{self.bucket}/{object_path.lstrip('/')}",
+            headers=self._headers(),
+            timeout=20,
+        )
+        if not resp.ok and resp.status_code != 404:
+            raise RuntimeError(f"Archive object deletion failed (HTTP {resp.status_code})")
+
     def create_signed_download_url(self, object_path: str, expires_in: Optional[int] = None) -> str:
         self._require_configured()
         ttl = max(30, min(int(expires_in or self.signed_url_ttl), 300))
@@ -699,9 +710,8 @@ def prepare_and_archive_file(
             created_manifests.append(manifest)
             continue
 
-        # Create manifest in 'validated' state first; never mark 'archived' until reservation + upload + commit succeed.
+        # Create manifest in 'validated' state first so we have a unique manifest ID for the object path.
         safe_sheet_slug = re.sub(r"[^a-zA-Z0-9_-]+", "_", sheet.sheet_name or "default").strip("_") or "default"
-        object_path = f"archives/{sha256_hash[:16]}/{safe_sheet_slug}.jsonl.gz"
 
         manifest = client.create_manifest(
             {
@@ -712,7 +722,7 @@ def prepare_and_archive_file(
                 "source_file_size_bytes": file_size,
                 "original_format": original_format,
                 "normalized_format": "jsonl.gz",
-                "storage_object_path": object_path,
+                "storage_object_path": None,
                 "imported_by": imported_by,
                 "total_rows": sheet.total_rows,
                 "total_columns": sheet.total_columns,
@@ -725,8 +735,64 @@ def prepare_and_archive_file(
                 "archive_bytes": 0,
             }
         )
+        object_path = f"archives/{sha256_hash[:16]}/{manifest['id']}/{safe_sheet_slug}.jsonl.gz"
 
         reservation_id: Optional[int] = None
+        uploaded = False
+
+        def _handle_post_upload_failure(failure_status: str, failure_reason: str, audit_event: str) -> Dict[str, Any]:
+            if reservation_id is not None:
+                client.release_quota_reservation(reservation_id)
+            if not uploaded:
+                updated = client.update_manifest(
+                    manifest["id"],
+                    {
+                        "ingestion_status": failure_status,
+                        "rejection_reason": failure_reason,
+                        "storage_object_path": None,
+                        "archive_bytes": 0,
+                    },
+                )
+                client.record_audit_event(manifest["id"], audit_event, imported_by, {"reason": failure_reason})
+                return updated
+
+            try:
+                client.delete_compressed_object(object_path)
+                client.record_audit_event(
+                    manifest["id"],
+                    "orphan_cleaned",
+                    imported_by,
+                    {"object_path": object_path, "reason": failure_reason},
+                )
+                updated = client.update_manifest(
+                    manifest["id"],
+                    {
+                        "ingestion_status": failure_status,
+                        "rejection_reason": failure_reason,
+                        "storage_object_path": None,
+                        "archive_bytes": 0,
+                    },
+                )
+                client.record_audit_event(manifest["id"], audit_event, imported_by, {"reason": failure_reason})
+                return updated
+            except Exception as cleanup_exc:
+                orphan_reason = f"{failure_reason} | Orphan cleanup failed: {cleanup_exc}"
+                client.record_audit_event(
+                    manifest["id"],
+                    "orphan_cleanup_failed",
+                    imported_by,
+                    {"object_path": object_path, "cleanup_error": str(cleanup_exc), "reason": failure_reason},
+                )
+                return client.update_manifest(
+                    manifest["id"],
+                    {
+                        "ingestion_status": "orphan_cleanup_required",
+                        "rejection_reason": orphan_reason,
+                        "storage_object_path": object_path,
+                        "archive_bytes": 0,
+                    },
+                )
+
         try:
             reservation_id = client.reserve_quota(
                 manifest_id=manifest["id"],
@@ -735,6 +801,7 @@ def prepare_and_archive_file(
                 candidate_bytes=len(sheet.compressed_bytes),
             )
             client.upload_compressed_object(object_path, sheet.compressed_bytes)
+            uploaded = True
             manifest = client.commit_quota_reservation(
                 reservation_id=reservation_id,
                 manifest_id=manifest["id"],
@@ -752,44 +819,11 @@ def prepare_and_archive_file(
                 },
             )
         except DuplicateManifestError as exc:
-            if reservation_id is not None:
-                client.release_quota_reservation(reservation_id)
-            manifest = client.update_manifest(
-                manifest["id"],
-                {
-                    "ingestion_status": "rejected",
-                    "rejection_reason": str(exc),
-                    "storage_object_path": None,
-                    "archive_bytes": 0,
-                },
-            )
-            client.record_audit_event(manifest["id"], "rejected", imported_by, {"reason": str(exc)})
+            manifest = _handle_post_upload_failure("rejected", str(exc), "rejected")
         except ArchiveQuotaError as exc:
-            if reservation_id is not None:
-                client.release_quota_reservation(reservation_id)
-            manifest = client.update_manifest(
-                manifest["id"],
-                {
-                    "ingestion_status": "failed",
-                    "rejection_reason": str(exc),
-                    "storage_object_path": None,
-                    "archive_bytes": 0,
-                },
-            )
-            client.record_audit_event(manifest["id"], "quota_blocked", imported_by, {"reason": str(exc)})
+            manifest = _handle_post_upload_failure("failed", str(exc), "quota_blocked")
         except Exception as exc:
-            if reservation_id is not None:
-                client.release_quota_reservation(reservation_id)
-            manifest = client.update_manifest(
-                manifest["id"],
-                {
-                    "ingestion_status": "failed",
-                    "rejection_reason": f"Archive upload failed: {exc}",
-                    "storage_object_path": None,
-                    "archive_bytes": 0,
-                },
-            )
-            client.record_audit_event(manifest["id"], "upload_failed", imported_by, {"reason": str(exc)})
+            manifest = _handle_post_upload_failure("failed", f"Archive upload failed: {exc}", "upload_failed")
 
         created_manifests.append(manifest)
 

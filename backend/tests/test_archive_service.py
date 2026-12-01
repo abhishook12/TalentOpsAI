@@ -414,9 +414,8 @@ def test_sql_migration_locks_down_storage_and_tables_with_no_permissive_policies
     assert "app_metadata" not in sql
     assert "public = true" not in sql.lower()
 
-    # 2. RLS enabled and privileges revoked from anon and authenticated
-    assert "ALTER TABLE storage.objects ENABLE ROW LEVEL SECURITY;" in sql
-    assert "REVOKE ALL ON storage.objects FROM anon, authenticated;" in sql
+    # 2. RLS enabled (storage.objects verified via pg_class, archive tables enabled & revoked)
+    assert "c.relname = 'objects' AND c.relrowsecurity = true" in sql
     assert "ALTER TABLE public.archive_import_manifests ENABLE ROW LEVEL SECURITY;" in sql
     assert "ALTER TABLE public.archive_quota_reservations ENABLE ROW LEVEL SECURITY;" in sql
     assert "ALTER TABLE public.archive_audit_events ENABLE ROW LEVEL SECURITY;" in sql

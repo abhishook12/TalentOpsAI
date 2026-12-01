@@ -31,14 +31,20 @@ SET
     file_size_limit = EXCLUDED.file_size_limit,
     allowed_mime_types = EXCLUDED.allowed_mime_types;
 
--- Remove any prior permissive policies and leave zero anon/authenticated policies
-DROP POLICY IF EXISTS "talentops_archive_deny_client_select" ON storage.objects;
-DROP POLICY IF EXISTS "talentops_archive_deny_client_insert" ON storage.objects;
-DROP POLICY IF EXISTS "talentops_archive_deny_client_update" ON storage.objects;
-DROP POLICY IF EXISTS "talentops_archive_deny_client_delete" ON storage.objects;
-
-ALTER TABLE storage.objects ENABLE ROW LEVEL SECURITY;
-REVOKE ALL ON storage.objects FROM anon, authenticated;
+-- Supabase manages storage.objects ownership under supabase_storage_admin with RLS enabled by default.
+-- Verify storage.objects has RLS enabled (zero anon/authenticated allow policies are created below).
+DO $$
+BEGIN
+    IF NOT EXISTS (
+        SELECT 1
+        FROM pg_class c
+        JOIN pg_namespace n ON n.oid = c.relnamespace
+        WHERE n.nspname = 'storage' AND c.relname = 'objects' AND c.relrowsecurity = true
+    ) THEN
+        RAISE EXCEPTION 'storage.objects does not have RLS enabled';
+    END IF;
+END
+$$;
 
 -- ── B. Archive Import Manifests Table ────────────────────────────────────────
 CREATE TABLE IF NOT EXISTS public.archive_import_manifests (

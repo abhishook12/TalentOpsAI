@@ -1,4 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
+import DataQualityStatus from '../components/DataQualityStatus';
 import { cloneElement, useEffect, useRef, useState, useMemo, useCallback, memo } from 'react';
 import { useSessionState } from '../hooks/useSessionState';
 import {
@@ -320,11 +321,14 @@ export default function Analytics() {
         stagger
       >
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: 10, marginBottom: 14 }}>
+          <DataQualityStatus data={dataQuality} />
+          {dataQuality?.data_source !== 'unavailable' && <>
           <SylvaMetricCard label="Known State" numericValue={dq?.known_state_count || 0} tone="lime" icon={MapPin} />
           <SylvaMetricCard label="Explicit State" numericValue={dq?.explicit_state_count || 0} tone="sky" icon={Target} />
           <SylvaMetricCard label="Inferred State" numericValue={dq?.inferred_state_count || 0} tone="sand" icon={Wand2} />
           <SylvaMetricCard label="Unprovenanced State" numericValue={dq?.unprovenanced_state_count || 0} tone="neutral" icon={Info} />
           <SylvaMetricCard label="Unknown State" numericValue={dq?.unknown_state_count || 0} tone="coral" icon={AlertTriangle} />
+          </>}
         </div>
         {(!dataQuality?.source_healthy || dataQuality?.is_stale) && (
           <div

@@ -24,6 +24,7 @@ httpx
 requests
 pytest-cov
 duckdb
+filelock>=3.16
 google-genai==2.11.0
 pytest-env
 Pillow

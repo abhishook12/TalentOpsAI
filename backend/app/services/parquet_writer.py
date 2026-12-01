@@ -7,6 +7,7 @@ import urllib.request
 import urllib.error
 import gc
 from contextlib import contextmanager
+from filelock import FileLock
 import duckdb
 import pandas as pd
 from typing import List, Dict, Any
@@ -23,24 +24,9 @@ logger = logging.getLogger("parquet_writer")
 def parquet_write_lock(target_path: str, timeout: float = 30.0):
     """Serialize writers across processes so a complete Parquet file is swapped once."""
     lock_path = f"{target_path}.write.lock"
-    deadline = time.monotonic() + timeout
-    descriptor = None
-    while descriptor is None:
-        try:
-            descriptor = os.open(lock_path, os.O_CREAT | os.O_EXCL | os.O_WRONLY)
-        except FileExistsError:
-            if time.monotonic() >= deadline:
-                raise TimeoutError("Timed out waiting for the Parquet write lock")
-            time.sleep(0.1)
-    try:
-        os.write(descriptor, str(os.getpid()).encode())
+    # Kernel locks are released on process exit, even when the lock file remains.
+    with FileLock(lock_path, timeout=timeout):
         yield
-    finally:
-        os.close(descriptor)
-        try:
-            os.unlink(lock_path)
-        except FileNotFoundError:
-            pass
 
 
 def validate_parquet_candidate(path: str, expected_columns=None) -> int:
@@ -85,12 +71,7 @@ def safe_replace_parquet(temp_path: str, target_path: str, max_retries: int = 5,
             else:
                 raise
 
-    try:
-        shutil.move(temp_path, target_path)
-        return True
-    except Exception as e:
-        logger.warning("safe_replace_parquet could not replace file after %d attempts: %s", max_retries, e)
-        return False
+    return False
 
 SUPABASE_URL = "https://dcqvsvgrdsrgnbwwssup.supabase.co"
 # Supabase storage API for uploads usually requires authentication.
@@ -111,6 +92,8 @@ class ParquetWriter:
         """Get the current maximum recruiter_id."""
         if not os.path.exists(PARQUET_FILE):
             return 0
+        row = con.execute("SELECT MAX(recruiter_id) FROM read_parquet(?)", [PARQUET_FILE]).fetchall()[0]
+        return int(row[0]) if row and row[0] is not None else 0
 
     def _replace_validated(self, temp_path: str, expected_columns) -> None:
         row_count = validate_parquet_candidate(temp_path, expected_columns)
@@ -124,12 +107,6 @@ class ParquetWriter:
         if not safe_replace_parquet(temp_path, PARQUET_FILE):
             raise RuntimeError("Could not atomically replace the Parquet mirror")
         logger.info("Validated and replaced Parquet mirror with %s rows", row_count)
-        try:
-            res = con.execute(f"SELECT MAX(recruiter_id) FROM read_parquet('{PARQUET_FILE.replace(os.sep, '/')}')").fetchone()
-            return int(res[0]) if res and res[0] is not None else 0
-        except Exception as e:
-            logger.error(f"Error getting max id: {e}")
-            return 0
 
     def _get_parquet_schema(self, con) -> Dict[str, str]:
         """Get the schema of the existing Parquet file as dict {col: type}."""

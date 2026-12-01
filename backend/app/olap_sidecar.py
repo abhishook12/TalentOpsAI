@@ -25,7 +25,7 @@ class MemoryOLAPSidecar:
 
     @staticmethod
     def _payload(source, healthy, reason, metrics, *, stale=False):
-        return {"data_source": source, "source_healthy": healthy, "is_stale": stale,
+        return {**metrics, "data_source": source, "source_healthy": healthy, "is_stale": stale,
                 "degraded_reason": reason, "generated_at": datetime.now(timezone.utc).isoformat(),
                 "metrics": metrics}
 
@@ -34,6 +34,8 @@ class MemoryOLAPSidecar:
         total, emails, phones, companies, known, states, review, unknown, explicit, inferred, unprovenanced = [int(value or 0) for value in row]
         return {
             "total_recruiters": total, "states_covered": states,
+            "quality_score": round((emails * .4 + phones * .2 + companies * .2 + known * .2) / total * 100, 1) if total else None,
+            "duplicate_risk_count": None,
             "email_coverage": round(emails / total * 100, 1) if total else 0,
             "phone_coverage": round(phones / total * 100, 1) if total else 0,
             "company_coverage": round(companies / total * 100, 1) if total else 0,

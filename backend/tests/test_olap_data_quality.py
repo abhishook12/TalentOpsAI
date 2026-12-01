@@ -1,4 +1,10 @@
 from app.olap_sidecar import MemoryOLAPSidecar
+from sqlalchemy import create_engine
+from sqlalchemy.exc import IntegrityError
+from sqlalchemy.orm import Session
+
+from app.models.staging_models import DiscoveryStaging
+from app.services.ingestion_funnel import UniversalIngestionFunnel
 
 
 def test_parquet_failure_uses_truthful_postgres_metrics(monkeypatch):
@@ -36,3 +42,32 @@ def test_state_provenance_classes_are_disjoint():
         + metrics["unprovenanced_state_count"]
     )
     assert metrics["known_state_count"] + metrics["unknown_state_count"] == metrics["total_recruiters"]
+
+
+def test_duplicate_collision_does_not_poison_the_next_batch_record(monkeypatch):
+    engine = create_engine("sqlite://")
+    DiscoveryStaging.__table__.create(engine)
+    duplicate = DiscoveryStaging(batch_id="batch", discovery_id="one", device_id="device", owner_user_id=1)
+    following = DiscoveryStaging(batch_id="batch", discovery_id="two", device_id="device", owner_user_id=1)
+    funnel = UniversalIngestionFunnel()
+
+    with Session(engine) as db:
+        db.add_all([duplicate, following])
+        db.commit()
+
+        calls = []
+
+        def process(staged, _db):
+            calls.append(staged.discovery_id)
+            if staged.discovery_id == "one":
+                raise IntegrityError(None, None, Exception("duplicate email"))
+            return {"status": "ENRICHED"}
+
+        monkeypatch.setattr(funnel, "process_staging_record", process)
+        result = funnel.process_staging_batch(db, limit=2)
+
+        db.expire_all()
+        saved_duplicate = db.query(DiscoveryStaging).filter_by(discovery_id="one").one()
+        assert calls == ["one", "two"]
+        assert saved_duplicate.decision == "DUPLICATE"
+        assert result["enriched_existing"] == 2

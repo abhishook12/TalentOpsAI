@@ -1,6 +1,9 @@
 import gzip
 import io
 import json
+import threading
+import time
+from concurrent.futures import ThreadPoolExecutor
 from typing import Any, Dict, List, Optional
 
 import openpyxl
@@ -16,7 +19,9 @@ from app.models.staging_models import DiscoveryStaging
 from app.routes.archive import get_archive_client, router as archive_router
 from app.services.archive_service import (
     ArchiveQuotaError,
+    DuplicateManifestError,
     SupabaseArchiveClient,
+    _normalize_stem,
     inspect_archive_bytes,
     normalize_manifest_to_staging,
     prepare_and_archive_file,
@@ -47,10 +52,14 @@ class FakeArchiveClient(SupabaseArchiveClient):
             signed_url_ttl=120,
         )
         self.manifests: List[Dict[str, Any]] = []
+        self.reservations: List[Dict[str, Any]] = []
         self.storage: Dict[str, bytes] = {}
         self.audit_events: List[Dict[str, Any]] = []
         self.fail_upload = fail_upload
         self._next_id = 1
+        self._next_res_id = 1
+        self._lock = threading.Lock()
+        self.upload_delay = 0.0
 
     def get_bucket_usage_bytes(self) -> int:
         # Exercise full pagination loop directly in FakeArchiveClient
@@ -68,39 +77,147 @@ class FakeArchiveClient(SupabaseArchiveClient):
         return total
 
     def list_manifests(self, status_filter: Optional[str] = None, limit: int = 100, offset: int = 0) -> List[Dict[str, Any]]:
-        rows = list(reversed(self.manifests))
+        with self._lock:
+            rows = list(reversed(self.manifests))
         if status_filter:
             rows = [r for r in rows if r.get("ingestion_status") == status_filter]
         return rows[offset : offset + limit]
 
+    def find_duplicate_manifest(
+        self, sha256_hash: str, sheet_name: Optional[str], source_filename: str
+    ) -> Optional[Dict[str, Any]]:
+        target_stem = _normalize_stem(source_filename)
+        target_sheet = (sheet_name or "").strip().lower()
+        page_size = 500
+        offset = 0
+        while True:
+            batch = self.list_manifests(limit=page_size, offset=offset)
+            for m in batch:
+                if m.get("ingestion_status") not in ("archived", "normalized", "visible_in_site"):
+                    continue
+                m_sheet = (m.get("sheet_name") or "").strip().lower()
+                if m_sheet != target_sheet:
+                    continue
+                if m.get("sha256_hash") == sha256_hash:
+                    return m
+                m_stem = m.get("normalized_source_stem") or _normalize_stem(m.get("source_filename", ""))
+                if target_stem and m_stem == target_stem:
+                    return m
+            if len(batch) < page_size:
+                break
+            offset += page_size
+        return None
+
     def get_manifest(self, manifest_id: int) -> Optional[Dict[str, Any]]:
-        for m in self.manifests:
-            if m["id"] == manifest_id:
-                return dict(m)
+        with self._lock:
+            for m in self.manifests:
+                if m["id"] == manifest_id:
+                    return dict(m)
         return None
 
     def create_manifest(self, payload: Dict[str, Any]) -> Dict[str, Any]:
-        row = dict(payload)
-        row["id"] = self._next_id
-        self._next_id += 1
-        self.manifests.append(row)
-        return dict(row)
+        with self._lock:
+            row = dict(payload)
+            row["id"] = self._next_id
+            self._next_id += 1
+            self.manifests.append(row)
+            return dict(row)
 
     def update_manifest(self, manifest_id: int, patch: Dict[str, Any]) -> Dict[str, Any]:
-        for m in self.manifests:
-            if m["id"] == manifest_id:
-                m.update(patch)
-                return dict(m)
+        with self._lock:
+            for m in self.manifests:
+                if m["id"] == manifest_id:
+                    m.update(patch)
+                    return dict(m)
         raise AssertionError(f"Manifest {manifest_id} not found")
 
-    def upload_compressed_object(self, object_path: str, payload_bytes: bytes) -> None:
-        if len(payload_bytes) > self.max_object_bytes:
+    def reserve_quota(
+        self,
+        manifest_id: int,
+        sha256_hash: str,
+        sheet_name: Optional[str],
+        candidate_bytes: int,
+    ) -> int:
+        if candidate_bytes > self.max_object_bytes:
             raise ArchiveQuotaError("Object exceeds max size limit")
-        if self.get_bucket_usage_bytes() + len(payload_bytes) > self.max_bucket_bytes:
-            raise ArchiveQuotaError("Bucket quota limit reached")
+        sheet_key = (sheet_name or "").strip().lower()
+        with self._lock:
+            for r in self.reservations:
+                if r["sha256_hash"] == sha256_hash and r["sheet_key"] == sheet_key and r["status"] == "active":
+                    r["manifest_id"] = manifest_id
+                    r["reserved_bytes"] = candidate_bytes
+                    return r["id"]
+            committed = sum(
+                int(m.get("archive_bytes") or 0)
+                for m in self.manifests
+                if m.get("ingestion_status") in ("archived", "normalized", "visible_in_site")
+            )
+            active_reserved = sum(int(r["reserved_bytes"]) for r in self.reservations if r["status"] == "active")
+            if committed + active_reserved + candidate_bytes > self.max_bucket_bytes:
+                raise ArchiveQuotaError("Bucket quota limit reached")
+            res = {
+                "id": self._next_res_id,
+                "manifest_id": manifest_id,
+                "sha256_hash": sha256_hash,
+                "sheet_key": sheet_key,
+                "reserved_bytes": candidate_bytes,
+                "status": "active",
+            }
+            self._next_res_id += 1
+            self.reservations.append(res)
+            return res["id"]
+
+    def commit_quota_reservation(
+        self,
+        reservation_id: int,
+        manifest_id: int,
+        object_path: str,
+        archive_bytes: int,
+    ) -> Dict[str, Any]:
+        with self._lock:
+            target = None
+            for m in self.manifests:
+                if m["id"] == manifest_id:
+                    target = m
+                    break
+            assert target is not None
+            t_sheet = (target.get("sheet_name") or "").strip().lower()
+            t_stem = target.get("normalized_source_stem") or _normalize_stem(target.get("source_filename", ""))
+            for m in self.manifests:
+                if m["id"] == manifest_id or m.get("ingestion_status") not in ("archived", "normalized", "visible_in_site"):
+                    continue
+                if (m.get("sheet_name") or "").strip().lower() == t_sheet:
+                    if m.get("sha256_hash") == target.get("sha256_hash") or (t_stem and m.get("normalized_source_stem") == t_stem):
+                        raise DuplicateManifestError("Database unique constraint rejected duplicate active manifest.")
+            for r in self.reservations:
+                if r["id"] == reservation_id and r["status"] == "active":
+                    r["status"] = "committed"
+            usage_after = sum(
+                int(m.get("archive_bytes") or 0)
+                for m in self.manifests
+                if m["id"] != manifest_id and m.get("ingestion_status") in ("archived", "normalized", "visible_in_site")
+            ) + archive_bytes
+            target.update({
+                "ingestion_status": "archived",
+                "storage_object_path": object_path,
+                "archive_bytes": archive_bytes,
+                "bucket_usage_bytes_after": usage_after,
+            })
+            return dict(target)
+
+    def release_quota_reservation(self, reservation_id: int) -> None:
+        with self._lock:
+            for r in self.reservations:
+                if r["id"] == reservation_id and r["status"] == "active":
+                    r["status"] = "released"
+
+    def upload_compressed_object(self, object_path: str, payload_bytes: bytes) -> None:
+        if self.upload_delay:
+            time.sleep(self.upload_delay)
         if self.fail_upload:
             raise RuntimeError("Simulated storage outage")
-        self.storage[object_path] = payload_bytes
+        with self._lock:
+            self.storage[object_path] = payload_bytes
 
     def download_compressed_object(self, object_path: str) -> bytes:
         return self.storage[object_path]
@@ -283,12 +400,20 @@ def test_sql_migration_locks_down_storage_and_tables_with_no_permissive_policies
     assert "ALTER TABLE storage.objects ENABLE ROW LEVEL SECURITY;" in sql
     assert "REVOKE ALL ON storage.objects FROM anon, authenticated;" in sql
     assert "ALTER TABLE public.archive_import_manifests ENABLE ROW LEVEL SECURITY;" in sql
+    assert "ALTER TABLE public.archive_quota_reservations ENABLE ROW LEVEL SECURITY;" in sql
     assert "ALTER TABLE public.archive_audit_events ENABLE ROW LEVEL SECURITY;" in sql
     assert "REVOKE ALL ON public.archive_import_manifests FROM PUBLIC, anon, authenticated;" in sql
+    assert "REVOKE ALL ON public.archive_quota_reservations FROM PUBLIC, anon, authenticated;" in sql
     assert "REVOKE ALL ON public.archive_audit_events FROM PUBLIC, anon, authenticated;" in sql
 
-    # 3. Server-only exact usage aggregate RPC restricted to service_role
+    # 3. Exact deduplication & server-only quota reservation RPCs restricted to service_role
+    assert "normalized_source_stem" in sql
+    assert "uq_archive_manifests_active_stem_sheet" in sql
+    assert "find_archive_duplicate_manifest(" in sql
     assert "get_talentops_archive_usage_bytes()" in sql
+    assert "reserve_archive_quota(" in sql
+    assert "commit_archive_quota_reservation(" in sql
+    assert "release_archive_quota_reservation(" in sql
     assert "GRANT EXECUTE ON FUNCTION public.get_talentops_archive_usage_bytes() TO service_role;" in sql
 
 
@@ -370,3 +495,80 @@ async def test_oversized_raw_upload_rejected_before_full_memory_load():
         assert resp.status_code == 413
     finally:
         test_app.dependency_overrides.clear()
+
+
+def test_duplicate_detection_across_more_than_1250_manifests():
+    client = FakeArchiveClient()
+    # Seed oldest manifest (#1) as an original file, followed by 1,260 newer manifests
+    client.create_manifest({
+        "source_filename": "old_leads_original.xlsx",
+        "normalized_source_stem": _normalize_stem("old_leads_original.xlsx"),
+        "source_path_or_label": "Desktop/old_leads_original.xlsx",
+        "sha256_hash": "a" * 64,
+        "source_file_size_bytes": 500,
+        "original_format": "xlsx",
+        "normalized_format": "jsonl.gz",
+        "sheet_name": "Leads",
+        "imported_by": "admin@talentops.ai",
+        "ingestion_status": "archived",
+        "archive_bytes": 100,
+    })
+    for i in range(1, 1261):
+        client.create_manifest({
+            "source_filename": f"batch_{i}.xlsx",
+            "normalized_source_stem": _normalize_stem(f"batch_{i}.xlsx"),
+            "source_path_or_label": f"Desktop/batch_{i}.xlsx",
+            "sha256_hash": f"{i:064x}",
+            "source_file_size_bytes": 500,
+            "original_format": "xlsx",
+            "normalized_format": "jsonl.gz",
+            "sheet_name": "Leads",
+            "imported_by": "admin@talentops.ai",
+            "ingestion_status": "archived",
+            "archive_bytes": 100,
+        })
+
+    raw_clean = _build_xlsx({"Leads": [["name", "email"], ["Alice", "alice@acme.com"]]})
+    res = prepare_and_archive_file(client, "old_leads_clean.xlsx", "Desktop/old_leads_clean.xlsx", raw_clean, "admin@talentops.ai")
+    assert res[0]["ingestion_status"] == "rejected"
+    assert res[0]["duplicate_of_manifest_id"] == 1
+
+
+def test_concurrent_uploads_only_one_consumes_final_quota_capacity():
+    raw1 = _build_xlsx({"Sheet1": [["name", "email"], ["Alice", "alice@acme.com"]]})
+    raw2 = _build_xlsx({"Sheet1": [["name", "email"], ["Bob", "bob@acme.com"]]})
+    _, _, s1 = inspect_archive_bytes("first.xlsx", raw1)
+    _, _, s2 = inspect_archive_bytes("second.xlsx", raw2)
+    single_size = max(len(s1[0].compressed_bytes), len(s2[0].compressed_bytes))
+
+    # Bucket has room for ONLY ONE of the two compressed uploads
+    client = FakeArchiveClient(max_bucket_bytes=single_size + 5)
+    client.upload_delay = 0.05
+    barrier = threading.Barrier(2)
+
+    def _run_upload(name: str, data: bytes):
+        barrier.wait(timeout=5)
+        return prepare_and_archive_file(client, name, f"Desktop/{name}", data, "admin@talentops.ai")[0]
+
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        f1 = pool.submit(_run_upload, "first.xlsx", raw1)
+        f2 = pool.submit(_run_upload, "second.xlsx", raw2)
+        m1, m2 = f1.result(), f2.result()
+
+    statuses = sorted([m1["ingestion_status"], m2["ingestion_status"]])
+    assert statuses == ["archived", "failed"]
+    assert client.get_bucket_usage_bytes() <= client.max_bucket_bytes
+
+
+def test_quota_reservation_idempotent_retry_and_release_on_failure():
+    client = FakeArchiveClient(max_bucket_bytes=500, fail_upload=True)
+    raw = _build_xlsx({"Sheet1": [["name", "email"], ["Alice", "alice@acme.com"]]})
+    res_fail = prepare_and_archive_file(client, "retry_me.xlsx", "Desktop/retry_me.xlsx", raw, "admin@talentops.ai")
+    assert res_fail[0]["ingestion_status"] == "failed"
+    assert all(r["status"] == "released" for r in client.reservations)
+
+    # Idempotent retry for same hash/sheet reuses active reservation without double-counting
+    r1 = client.reserve_quota(1, "h" * 64, "Sheet1", 200)
+    r2 = client.reserve_quota(2, "h" * 64, "Sheet1", 200)
+    assert r1 == r2
+    assert sum(r["reserved_bytes"] for r in client.reservations if r["status"] == "active") == 200

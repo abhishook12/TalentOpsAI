@@ -107,6 +107,10 @@ class ArchiveQuotaError(RuntimeError):
     """Raised when an upload would exceed configured object or bucket limits."""
 
 
+class DuplicateManifestError(RuntimeError):
+    """Raised when a database unique constraint rejects a duplicate active manifest."""
+
+
 class RawUploadTooLargeError(ValueError):
     """Raised when an incoming raw upload exceeds the configured raw-file byte limit."""
 
@@ -241,19 +245,121 @@ class SupabaseArchiveClient:
     def find_duplicate_manifest(
         self, sha256_hash: str, sheet_name: Optional[str], source_filename: str
     ) -> Optional[Dict[str, Any]]:
-        """Detect duplicate SHA-256 hashes or duplicate original/clean sheet versions."""
-        manifests = self.list_manifests(limit=500)
+        """Detect duplicate SHA-256 hashes or duplicate original/clean sheet versions across ALL manifests."""
         target_stem = _normalize_stem(source_filename)
         target_sheet = (sheet_name or "").strip().lower()
-        for m in manifests:
-            if m.get("ingestion_status") not in ("archived", "normalized", "visible_in_site"):
-                continue
-            if m.get("sha256_hash") == sha256_hash and (m.get("sheet_name") or "").strip().lower() == target_sheet:
-                return m
-            if target_stem and _normalize_stem(m.get("source_filename", "")) == target_stem:
-                if (m.get("sheet_name") or "").strip().lower() == target_sheet:
+
+        if self.is_configured():
+            try:
+                resp = requests.post(
+                    f"{self.supabase_url}/rest/v1/rpc/find_archive_duplicate_manifest",
+                    headers=self._headers({"Content-Type": "application/json"}),
+                    json={
+                        "p_sha256_hash": sha256_hash,
+                        "p_normalized_source_stem": target_stem,
+                        "p_sheet_name": target_sheet,
+                    },
+                    timeout=15,
+                )
+                if resp.ok:
+                    rows = resp.json()
+                    if isinstance(rows, list) and rows:
+                        return rows[0]
+                    return None
+            except Exception as exc:
+                logger.warning("Duplicate RPC fallback to full pagination: %s", exc)
+
+        page_size = 500
+        offset = 0
+        while True:
+            batch = self.list_manifests(limit=page_size, offset=offset)
+            for m in batch:
+                if m.get("ingestion_status") not in ("archived", "normalized", "visible_in_site"):
+                    continue
+                m_sheet = (m.get("sheet_name") or "").strip().lower()
+                if m_sheet != target_sheet:
+                    continue
+                if m.get("sha256_hash") == sha256_hash:
                     return m
+                m_stem = m.get("normalized_source_stem") or _normalize_stem(m.get("source_filename", ""))
+                if target_stem and m_stem == target_stem:
+                    return m
+            if len(batch) < page_size:
+                break
+            offset += page_size
         return None
+
+    def reserve_quota(
+        self,
+        manifest_id: int,
+        sha256_hash: str,
+        sheet_name: Optional[str],
+        candidate_bytes: int,
+    ) -> int:
+        """Atomically reserve quota bytes in DB before upload; idempotent for same hash/sheet."""
+        self._require_configured()
+        if candidate_bytes > self.max_object_bytes:
+            raise ArchiveQuotaError(
+                f"Compressed object size ({candidate_bytes} bytes) exceeds max limit ({self.max_object_bytes} bytes)."
+            )
+        resp = requests.post(
+            f"{self.supabase_url}/rest/v1/rpc/reserve_archive_quota",
+            headers=self._headers({"Content-Type": "application/json"}),
+            json={
+                "p_manifest_id": int(manifest_id),
+                "p_sha256_hash": sha256_hash,
+                "p_sheet_name": (sheet_name or "").strip().lower(),
+                "p_reserved_bytes": int(candidate_bytes),
+                "p_max_bucket_bytes": int(self.max_bucket_bytes),
+            },
+            timeout=15,
+        )
+        if not resp.ok:
+            raise RuntimeError(f"Quota reservation RPC failed (HTTP {resp.status_code})")
+        data = resp.json() or {}
+        if not data.get("ok"):
+            raise ArchiveQuotaError(data.get("reason") or "Bucket quota limit exceeded.")
+        return int(data["reservation_id"])
+
+    def commit_quota_reservation(
+        self,
+        reservation_id: int,
+        manifest_id: int,
+        object_path: str,
+        archive_bytes: int,
+    ) -> Dict[str, Any]:
+        """Atomically convert an active quota reservation into committed archived usage."""
+        self._require_configured()
+        resp = requests.post(
+            f"{self.supabase_url}/rest/v1/rpc/commit_archive_quota_reservation",
+            headers=self._headers({"Content-Type": "application/json"}),
+            json={
+                "p_reservation_id": int(reservation_id),
+                "p_manifest_id": int(manifest_id),
+                "p_object_path": object_path,
+                "p_archive_bytes": int(archive_bytes),
+            },
+            timeout=15,
+        )
+        if resp.status_code == 409 or "23505" in (resp.text or ""):
+            raise DuplicateManifestError("Database unique constraint rejected duplicate active manifest.")
+        if not resp.ok:
+            raise RuntimeError(f"Commit reservation RPC failed (HTTP {resp.status_code})")
+        return self.get_manifest(manifest_id) or {}
+
+    def release_quota_reservation(self, reservation_id: int) -> None:
+        """Release an active quota reservation after upload failure."""
+        if not self.is_configured():
+            return
+        try:
+            requests.post(
+                f"{self.supabase_url}/rest/v1/rpc/release_archive_quota_reservation",
+                headers=self._headers({"Content-Type": "application/json"}),
+                json={"p_reservation_id": int(reservation_id)},
+                timeout=10,
+            )
+        except Exception as exc:
+            logger.warning("Failed to release quota reservation %s: %s", reservation_id, exc)
 
     def create_manifest(self, payload: Dict[str, Any]) -> Dict[str, Any]:
         self._require_configured()
@@ -499,8 +605,9 @@ def prepare_and_archive_file(
     imported_by: str,
     record_type: str = "recruiter",
 ) -> List[Dict[str, Any]]:
-    """Validate every sheet, enforce deduplication and quota guards, compress to JSONL.gz, and archive."""
+    """Validate every sheet, enforce deduplication and atomic quota reservations, compress to JSONL.gz, and archive."""
     safe_name = os.path.basename(filename or "upload.xlsx")
+    normalized_stem = _normalize_stem(safe_name)
     file_size = len(raw_bytes or b"")
 
     try:
@@ -509,6 +616,7 @@ def prepare_and_archive_file(
         manifest = client.create_manifest(
             {
                 "source_filename": safe_name,
+                "normalized_source_stem": normalized_stem,
                 "source_path_or_label": source_path_or_label or safe_name,
                 "sha256_hash": hashlib.sha256(raw_bytes or b"").hexdigest(),
                 "source_file_size_bytes": file_size,
@@ -540,6 +648,7 @@ def prepare_and_archive_file(
             manifest = client.create_manifest(
                 {
                     "source_filename": safe_name,
+                    "normalized_source_stem": normalized_stem,
                     "source_path_or_label": source_path_or_label or safe_name,
                     "sha256_hash": sha256_hash,
                     "source_file_size_bytes": file_size,
@@ -567,6 +676,7 @@ def prepare_and_archive_file(
             manifest = client.create_manifest(
                 {
                     "source_filename": safe_name,
+                    "normalized_source_stem": normalized_stem,
                     "source_path_or_label": source_path_or_label or safe_name,
                     "sha256_hash": sha256_hash,
                     "source_file_size_bytes": file_size,
@@ -589,13 +699,14 @@ def prepare_and_archive_file(
             created_manifests.append(manifest)
             continue
 
-        # Create manifest in 'validated' state first; never mark 'archived' until storage upload succeeds.
+        # Create manifest in 'validated' state first; never mark 'archived' until reservation + upload + commit succeed.
         safe_sheet_slug = re.sub(r"[^a-zA-Z0-9_-]+", "_", sheet.sheet_name or "default").strip("_") or "default"
         object_path = f"archives/{sha256_hash[:16]}/{safe_sheet_slug}.jsonl.gz"
 
         manifest = client.create_manifest(
             {
                 "source_filename": safe_name,
+                "normalized_source_stem": normalized_stem,
                 "source_path_or_label": source_path_or_label or safe_name,
                 "sha256_hash": sha256_hash,
                 "source_file_size_bytes": file_size,
@@ -615,17 +726,20 @@ def prepare_and_archive_file(
             }
         )
 
+        reservation_id: Optional[int] = None
         try:
+            reservation_id = client.reserve_quota(
+                manifest_id=manifest["id"],
+                sha256_hash=sha256_hash,
+                sheet_name=sheet.sheet_name,
+                candidate_bytes=len(sheet.compressed_bytes),
+            )
             client.upload_compressed_object(object_path, sheet.compressed_bytes)
-            usage_after = client.get_bucket_usage_bytes() + len(sheet.compressed_bytes)
-            manifest = client.update_manifest(
-                manifest["id"],
-                {
-                    "ingestion_status": "archived",
-                    "imported_at": _utcnow_iso(),
-                    "archive_bytes": len(sheet.compressed_bytes),
-                    "bucket_usage_bytes_after": usage_after,
-                },
+            manifest = client.commit_quota_reservation(
+                reservation_id=reservation_id,
+                manifest_id=manifest["id"],
+                object_path=object_path,
+                archive_bytes=len(sheet.compressed_bytes),
             )
             client.record_audit_event(
                 manifest["id"],
@@ -637,7 +751,22 @@ def prepare_and_archive_file(
                     "blocked_synthetic_emails": sheet.blocked_synthetic_emails,
                 },
             )
+        except DuplicateManifestError as exc:
+            if reservation_id is not None:
+                client.release_quota_reservation(reservation_id)
+            manifest = client.update_manifest(
+                manifest["id"],
+                {
+                    "ingestion_status": "rejected",
+                    "rejection_reason": str(exc),
+                    "storage_object_path": None,
+                    "archive_bytes": 0,
+                },
+            )
+            client.record_audit_event(manifest["id"], "rejected", imported_by, {"reason": str(exc)})
         except ArchiveQuotaError as exc:
+            if reservation_id is not None:
+                client.release_quota_reservation(reservation_id)
             manifest = client.update_manifest(
                 manifest["id"],
                 {
@@ -649,6 +778,8 @@ def prepare_and_archive_file(
             )
             client.record_audit_event(manifest["id"], "quota_blocked", imported_by, {"reason": str(exc)})
         except Exception as exc:
+            if reservation_id is not None:
+                client.release_quota_reservation(reservation_id)
             manifest = client.update_manifest(
                 manifest["id"],
                 {

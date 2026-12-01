@@ -1,3 +1,4 @@
+import DataQualityStatus from '../components/DataQualityStatus';
 import {
   Globe,
   Users,
@@ -194,7 +195,7 @@ export default function Dashboard() {
     const fieldsAdded = ingestionData?.metrics_today?.fields_added || 0;
     const needsReview = dataQuality?.needs_review_count || 0;
     const totalPeople = dashboardData?.recruiters?.total || dataQuality?.total_recruiters || 0;
-    const qualityScore = typeof dataQuality?.quality_score === 'number' ? dataQuality.quality_score : 88;
+    const qualityScore = typeof dataQuality?.quality_score === 'number' ? dataQuality.quality_score : null;
 
     return [
       {
@@ -204,7 +205,7 @@ export default function Dashboard() {
         deltaTone: 'sky',
         tone: 'sky',
         icon: Users,
-        progress: Math.min(100, Math.round(qualityScore)),
+        progress: qualityScore === null ? undefined : Math.min(100, Math.round(qualityScore)),
         subtitle: 'Verified recruiter & talent records indexed in real time',
         onClick: () => navigate({ to: '/recruiters' }),
       },
@@ -242,23 +243,23 @@ export default function Dashboard() {
     },
     {
       label: 'Missing Emails',
-      value: dataQuality?.total_recruiters
+      value: dataQuality?.total_recruiters && dataQuality?.missing_email_count != null
         ? Math.round((dataQuality.missing_email_count / dataQuality.total_recruiters) * 100)
-        : 0,
+        : null,
       tone: dataQuality?.missing_email_count > 5000 ? 'warning' : 'success',
     },
     {
       label: 'Missing Phones',
-      value: dataQuality?.total_recruiters
+      value: dataQuality?.total_recruiters && dataQuality?.missing_phone_count != null
         ? Math.round((dataQuality.missing_phone_count / dataQuality.total_recruiters) * 100)
-        : 0,
+        : null,
       tone: dataQuality?.missing_phone_count > 10000 ? 'warning' : 'success',
     },
     {
       label: 'Duplicate Risk',
-      value: dataQuality?.total_recruiters
+      value: dataQuality?.total_recruiters && dataQuality?.duplicate_risk_count != null
         ? Math.round((dataQuality.duplicate_risk_count / dataQuality.total_recruiters) * 100)
-        : 0,
+        : null,
       tone: dataQuality?.duplicate_risk_count > 1000 ? 'warning' : 'success',
     },
     {
@@ -456,11 +457,12 @@ export default function Dashboard() {
               subtitle="Live quality metrics, completeness ratios, and risk signals."
               actions={
                 <SylvaBadge tone={dataQuality?.needs_review_count > 0 ? 'sand' : 'lime'} dot>
-                  {dataQuality?.needs_review_count > 0 ? 'Attention' : 'Excellent'}
+                  {dataQuality?.data_source === 'unavailable' ? 'Unavailable' : dataQuality?.is_stale ? 'Stale' : !dataQuality?.source_healthy ? 'Degraded' : dataQuality?.needs_review_count > 0 ? 'Attention' : 'Current'}
                 </SylvaBadge>
               }
               stagger
             >
+              <DataQualityStatus data={dataQuality} />
               <div style={{ display: 'grid', gap: 14 }}>
                 {dataHealth.map((item) => (
                   <div key={item.label} style={{ display: 'grid', gap: 6 }}>

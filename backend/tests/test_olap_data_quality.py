@@ -29,6 +29,7 @@ def test_parquet_failure_uses_truthful_postgres_metrics(monkeypatch):
     assert response["data_source"] == "postgres"
     assert response["source_healthy"] is False
     assert response["metrics"] == postgres_metrics
+    assert response["total_recruiters"] == postgres_metrics["total_recruiters"]
     assert response["metrics"]["unknown_state_count"] == 4
     assert response["metrics"]["explicit_state_count"] != response["metrics"]["total_recruiters"]
 

@@ -21,9 +21,11 @@ from ..models.auth_models import User
 from ..services.archive_service import (
     ARCHIVE_READ_ROLES,
     ArchiveConfigurationError,
+    RawUploadTooLargeError,
     SupabaseArchiveClient,
     normalize_manifest_to_staging,
     prepare_and_archive_file,
+    read_upload_with_limit,
 )
 from ..services.auth_service import get_current_user_from_request
 
@@ -61,6 +63,7 @@ def archive_health_status(
     return {
         "configured": configured,
         "bucket": client.bucket,
+        "max_raw_upload_bytes": client.max_raw_upload_bytes,
         "max_object_bytes": client.max_object_bytes,
         "max_bucket_bytes": client.max_bucket_bytes,
         "current_usage_bytes": usage_bytes,
@@ -78,7 +81,10 @@ async def prepare_and_validate_archive(
 ):
     """Validate every sheet, enforce <=10 populated columns, compress to JSONL.gz, and archive."""
     _require_archive_role(current_user, write=True)
-    raw_bytes = await file.read()
+    try:
+        raw_bytes = await read_upload_with_limit(file, client.max_raw_upload_bytes)
+    except RawUploadTooLargeError as exc:
+        raise HTTPException(status_code=413, detail=str(exc))
     try:
         manifests = prepare_and_archive_file(
             client=client,
@@ -113,11 +119,7 @@ def list_archive_manifests(
         }
     try:
         items = client.list_manifests(status_filter=status, limit=limit)
-        usage = sum(
-            int(m.get("archive_bytes") or 0)
-            for m in items
-            if m.get("ingestion_status") in ("archived", "normalized", "visible_in_site")
-        )
+        usage = client.get_bucket_usage_bytes()
         return {
             "configured": True,
             "items": items,

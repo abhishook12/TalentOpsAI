@@ -4,17 +4,19 @@
 -- Run this migration in the SQL Editor of the NEW "TalentOps Archive"
 -- Supabase project (NOT the live TalentOps app database).
 --
--- Design guarantees:
+-- Security model:
 --   1. Storage bucket `talentops-archive` is strictly PRIVATE (public = false).
---   2. Ordinary frontend users (anon / authenticated) cannot list, read,
---      insert, update, or delete storage objects directly.
---   3. Only the TalentOps backend (using TALENTOPS_ARCHIVE_SUPABASE_SERVICE_ROLE_KEY)
---      writes manifests/objects and mints short-lived signed download URLs.
---   4. Row Level Security is enabled on all archive tables; authenticated
---      users can only SELECT manifests if their app_metadata.role permits it.
+--   2. `storage.objects` has RLS enabled with ZERO anon/authenticated policies,
+--      and direct object privileges are revoked from anon & authenticated.
+--   3. `archive_import_manifests` and `archive_audit_events` have RLS enabled
+--      with ZERO direct browser policies and all privileges revoked from
+--      anon & authenticated.
+--   4. Only the TalentOps backend (using TALENTOPS_ARCHIVE_SUPABASE_SERVICE_ROLE_KEY)
+--      reads/writes manifests, uploads objects, computes exact bucket usage,
+--      and mints short-lived signed download URLs after authenticating users.
 -- ============================================================================
 
--- ── A. Private Storage Bucket ────────────────────────────────────────────────
+-- ── A. Private Storage Bucket & Locked-Down storage.objects ──────────────────
 INSERT INTO storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
 VALUES (
     'talentops-archive',
@@ -29,38 +31,14 @@ SET
     file_size_limit = EXCLUDED.file_size_limit,
     allowed_mime_types = EXCLUDED.allowed_mime_types;
 
--- Ensure RLS is active on storage.objects and deny all direct client access
--- for the private `talentops-archive` bucket. Backend service_role bypasses RLS.
-ALTER TABLE storage.objects ENABLE ROW LEVEL SECURITY;
-
+-- Remove any prior permissive policies and leave zero anon/authenticated policies
 DROP POLICY IF EXISTS "talentops_archive_deny_client_select" ON storage.objects;
-CREATE POLICY "talentops_archive_deny_client_select"
-    ON storage.objects
-    FOR SELECT
-    TO anon, authenticated
-    USING (bucket_id <> 'talentops-archive');
-
 DROP POLICY IF EXISTS "talentops_archive_deny_client_insert" ON storage.objects;
-CREATE POLICY "talentops_archive_deny_client_insert"
-    ON storage.objects
-    FOR INSERT
-    TO anon, authenticated
-    WITH CHECK (bucket_id <> 'talentops-archive');
-
 DROP POLICY IF EXISTS "talentops_archive_deny_client_update" ON storage.objects;
-CREATE POLICY "talentops_archive_deny_client_update"
-    ON storage.objects
-    FOR UPDATE
-    TO anon, authenticated
-    USING (bucket_id <> 'talentops-archive')
-    WITH CHECK (bucket_id <> 'talentops-archive');
-
 DROP POLICY IF EXISTS "talentops_archive_deny_client_delete" ON storage.objects;
-CREATE POLICY "talentops_archive_deny_client_delete"
-    ON storage.objects
-    FOR DELETE
-    TO anon, authenticated
-    USING (bucket_id <> 'talentops-archive');
+
+ALTER TABLE storage.objects ENABLE ROW LEVEL SECURITY;
+REVOKE ALL ON storage.objects FROM anon, authenticated;
 
 -- ── B. Archive Import Manifests Table ────────────────────────────────────────
 CREATE TABLE IF NOT EXISTS public.archive_import_manifests (
@@ -101,7 +79,6 @@ CREATE TABLE IF NOT EXISTS public.archive_import_manifests (
     updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 
--- Indexes for fast deduplication, status filtering, and audit lookups
 CREATE INDEX IF NOT EXISTS idx_archive_manifests_sha256
     ON public.archive_import_manifests (sha256_hash);
 
@@ -112,7 +89,6 @@ CREATE UNIQUE INDEX IF NOT EXISTS uq_archive_manifests_active_hash_sheet
     ON public.archive_import_manifests (sha256_hash, COALESCE(sheet_name, ''))
     WHERE ingestion_status IN ('archived', 'normalized', 'visible_in_site');
 
--- Auto-update `updated_at`
 CREATE OR REPLACE FUNCTION public.set_archive_manifest_updated_at()
 RETURNS TRIGGER
 LANGUAGE plpgsql
@@ -131,7 +107,23 @@ CREATE TRIGGER trg_archive_manifests_updated_at
     FOR EACH ROW
     EXECUTE FUNCTION public.set_archive_manifest_updated_at();
 
--- ── C. Audit Log Table (Uploads, Quota Blocks, Retrievals) ───────────────────
+-- ── C. Exact Server-Only Bucket Usage Aggregate RPC ──────────────────────────
+CREATE OR REPLACE FUNCTION public.get_talentops_archive_usage_bytes()
+RETURNS BIGINT
+LANGUAGE sql
+STABLE
+SECURITY INVOKER
+SET search_path = public
+AS $$
+    SELECT COALESCE(SUM(archive_bytes), 0)::BIGINT
+    FROM public.archive_import_manifests
+    WHERE ingestion_status IN ('archived', 'normalized', 'visible_in_site');
+$$;
+
+REVOKE ALL ON FUNCTION public.get_talentops_archive_usage_bytes() FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.get_talentops_archive_usage_bytes() TO service_role;
+
+-- ── D. Audit Log Table ───────────────────────────────────────────────────────
 CREATE TABLE IF NOT EXISTS public.archive_audit_events (
     id BIGINT GENERATED BY DEFAULT AS IDENTITY PRIMARY KEY,
     manifest_id BIGINT REFERENCES public.archive_import_manifests(id) ON DELETE CASCADE,
@@ -146,34 +138,12 @@ CREATE TABLE IF NOT EXISTS public.archive_audit_events (
 CREATE INDEX IF NOT EXISTS idx_archive_audit_manifest
     ON public.archive_audit_events (manifest_id, created_at DESC);
 
--- ── D. Row Level Security & Least-Privilege Grants ───────────────────────────
+-- ── E. Zero Direct Browser Policies & Strict Privilege Revocation ────────────
+DROP POLICY IF EXISTS "archive_manifests_role_read" ON public.archive_import_manifests;
+DROP POLICY IF EXISTS "archive_audit_admin_read" ON public.archive_audit_events;
+
 ALTER TABLE public.archive_import_manifests ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.archive_audit_events ENABLE ROW LEVEL SECURITY;
 
--- Ordinary frontend roles may NEVER insert, update, or delete manifest or audit rows
-REVOKE INSERT, UPDATE, DELETE ON public.archive_import_manifests FROM anon, authenticated;
-REVOKE INSERT, UPDATE, DELETE ON public.archive_audit_events FROM anon, authenticated;
-REVOKE SELECT ON public.archive_import_manifests FROM anon;
-REVOKE SELECT ON public.archive_audit_events FROM anon;
-GRANT SELECT ON public.archive_import_manifests TO authenticated;
-
--- Role-based read policy using app_metadata (never user_metadata, never auth.role())
-DROP POLICY IF EXISTS "archive_manifests_role_read" ON public.archive_import_manifests;
-CREATE POLICY "archive_manifests_role_read"
-    ON public.archive_import_manifests
-    FOR SELECT
-    TO authenticated
-    USING (
-        (auth.jwt() -> 'app_metadata' ->> 'role') IN ('admin', 'superadmin', 'manager', 'recruiter')
-    );
-
--- Audit events are readable only by admins/superadmins
-GRANT SELECT ON public.archive_audit_events TO authenticated;
-DROP POLICY IF EXISTS "archive_audit_admin_read" ON public.archive_audit_events;
-CREATE POLICY "archive_audit_admin_read"
-    ON public.archive_audit_events
-    FOR SELECT
-    TO authenticated
-    USING (
-        (auth.jwt() -> 'app_metadata' ->> 'role') IN ('admin', 'superadmin')
-    );
+REVOKE ALL ON public.archive_import_manifests FROM PUBLIC, anon, authenticated;
+REVOKE ALL ON public.archive_audit_events FROM PUBLIC, anon, authenticated;

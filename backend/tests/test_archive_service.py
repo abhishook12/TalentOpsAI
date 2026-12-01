@@ -30,11 +30,18 @@ test_app.include_router(archive_router, prefix="/api")
 class FakeArchiveClient(SupabaseArchiveClient):
     """In-memory fake SupabaseArchiveClient for deterministic unit testing."""
 
-    def __init__(self, max_object_bytes: int = 1024 * 1024, max_bucket_bytes: int = 5 * 1024 * 1024, fail_upload: bool = False):
+    def __init__(
+        self,
+        max_raw_upload_bytes: int = 50 * 1024 * 1024,
+        max_object_bytes: int = 1024 * 1024,
+        max_bucket_bytes: int = 5 * 1024 * 1024,
+        fail_upload: bool = False,
+    ):
         super().__init__(
             supabase_url="https://archive-test.supabase.co",
             service_role_key="test-service-role-key-not-real",
             bucket="talentops-archive",
+            max_raw_upload_bytes=max_raw_upload_bytes,
             max_object_bytes=max_object_bytes,
             max_bucket_bytes=max_bucket_bytes,
             signed_url_ttl=120,
@@ -45,11 +52,26 @@ class FakeArchiveClient(SupabaseArchiveClient):
         self.fail_upload = fail_upload
         self._next_id = 1
 
-    def list_manifests(self, status_filter: Optional[str] = None, limit: int = 100) -> List[Dict[str, Any]]:
+    def get_bucket_usage_bytes(self) -> int:
+        # Exercise full pagination loop directly in FakeArchiveClient
+        total = 0
+        page_size = 500
+        offset = 0
+        while True:
+            batch = self.list_manifests(limit=page_size, offset=offset)
+            for m in batch:
+                if m.get("ingestion_status") in ("archived", "normalized", "visible_in_site"):
+                    total += int(m.get("archive_bytes") or 0)
+            if len(batch) < page_size:
+                break
+            offset += page_size
+        return total
+
+    def list_manifests(self, status_filter: Optional[str] = None, limit: int = 100, offset: int = 0) -> List[Dict[str, Any]]:
         rows = list(reversed(self.manifests))
         if status_filter:
             rows = [r for r in rows if r.get("ingestion_status") == status_filter]
-        return rows[:limit]
+        return rows[offset : offset + limit]
 
     def get_manifest(self, manifest_id: int) -> Optional[Dict[str, Any]]:
         for m in self.manifests:
@@ -242,5 +264,109 @@ def test_archive_api_endpoints_and_role_guard():
         assert data["expires_in_seconds"] == 120
         assert data["retrieval_count"] == 1
         assert "signed" in data["signed_url"]
+    finally:
+        test_app.dependency_overrides.clear()
+
+
+def test_sql_migration_locks_down_storage_and_tables_with_no_permissive_policies():
+    import pathlib
+    sql_path = pathlib.Path(__file__).resolve().parents[1] / "supabase_migrations" / "20261201_talentops_archive_init.sql"
+    sql = sql_path.read_text(encoding="utf-8")
+
+    # 1. No permissive bucket_id <> policies and no CREATE POLICY allow rules on storage.objects or archive tables
+    assert "bucket_id <>" not in sql
+    assert "CREATE POLICY" not in sql
+    assert "app_metadata" not in sql
+    assert "public = true" not in sql.lower()
+
+    # 2. RLS enabled and privileges revoked from anon and authenticated
+    assert "ALTER TABLE storage.objects ENABLE ROW LEVEL SECURITY;" in sql
+    assert "REVOKE ALL ON storage.objects FROM anon, authenticated;" in sql
+    assert "ALTER TABLE public.archive_import_manifests ENABLE ROW LEVEL SECURITY;" in sql
+    assert "ALTER TABLE public.archive_audit_events ENABLE ROW LEVEL SECURITY;" in sql
+    assert "REVOKE ALL ON public.archive_import_manifests FROM PUBLIC, anon, authenticated;" in sql
+    assert "REVOKE ALL ON public.archive_audit_events FROM PUBLIC, anon, authenticated;" in sql
+
+    # 3. Server-only exact usage aggregate RPC restricted to service_role
+    assert "get_talentops_archive_usage_bytes()" in sql
+    assert "GRANT EXECUTE ON FUNCTION public.get_talentops_archive_usage_bytes() TO service_role;" in sql
+
+
+def test_quota_calculation_works_beyond_1000_manifests(monkeypatch):
+    client = FakeArchiveClient(max_bucket_bytes=125_050)
+    for i in range(1250):
+        client.create_manifest({
+            "source_filename": f"file_{i}.xlsx",
+            "source_path_or_label": f"Desktop/file_{i}.xlsx",
+            "sha256_hash": f"{i:064x}",
+            "source_file_size_bytes": 500,
+            "original_format": "xlsx",
+            "normalized_format": "jsonl.gz",
+            "imported_by": "admin@talentops.ai",
+            "ingestion_status": "archived",
+            "archive_bytes": 100,
+        })
+
+    # Pagination fallback must sum all 1,250 manifests (125,000 bytes), not stop at 1,000
+    assert client.get_bucket_usage_bytes() == 125_000
+
+    # Uploading a >50-byte object must be blocked by exact quota check
+    raw = _build_xlsx({"Sheet1": [["name", "email"], ["Alice", "alice@acme.com"]]})
+    res = prepare_and_archive_file(client, "over_quota.xlsx", "Desktop/over_quota.xlsx", raw, "admin@talentops.ai")
+    assert res[0]["ingestion_status"] == "failed"
+    assert "quota" in res[0]["rejection_reason"].lower()
+
+    # Verify RPC path when configured
+    rpc_client = SupabaseArchiveClient(
+        supabase_url="https://archive-test.supabase.co",
+        service_role_key="test-service-role-key",
+        bucket="talentops-archive",
+    )
+
+    class FakeResp:
+        ok = True
+        def json(self):
+            return 987654321
+
+    monkeypatch.setattr("app.services.archive_service.requests.post", lambda *a, **kw: FakeResp())
+    assert rpc_client.get_bucket_usage_bytes() == 987654321
+
+
+@pytest.mark.asyncio
+async def test_oversized_raw_upload_rejected_before_full_memory_load():
+    from app.services.archive_service import RawUploadTooLargeError, read_upload_with_limit
+
+    class StreamingFakeUpload:
+        def __init__(self, total_bytes: int):
+            self.remaining = total_bytes
+            self.total_bytes_read = 0
+
+        async def read(self, size: int = -1) -> bytes:
+            if self.remaining <= 0:
+                return b""
+            to_read = self.remaining if size < 0 else min(size, self.remaining)
+            self.remaining -= to_read
+            self.total_bytes_read += to_read
+            return b"x" * to_read
+
+    huge_upload = StreamingFakeUpload(total_bytes=10 * 1024 * 1024)  # 10 MiB stream
+    with pytest.raises(RawUploadTooLargeError):
+        await read_upload_with_limit(huge_upload, max_bytes=4096, chunk_size=2048)
+
+    # Must stop immediately after exceeding 4096 bytes instead of reading all 10 MiB
+    assert huge_upload.total_bytes_read < 16_384
+
+    # Also verify HTTP 413 on /api/archive/prepare-validate
+    client = FakeArchiveClient(max_raw_upload_bytes=1024)
+    admin_user = User(id=1, email="admin@talentops.ai", role="admin")
+    test_app.dependency_overrides[get_archive_client] = lambda: client
+    test_app.dependency_overrides[get_current_user_from_request] = lambda: admin_user
+    try:
+        tc = TestClient(test_app)
+        resp = tc.post(
+            "/api/archive/prepare-validate",
+            files={"file": ("too_big.xlsx", b"A" * 5000, "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")},
+        )
+        assert resp.status_code == 413
     finally:
         test_app.dependency_overrides.clear()

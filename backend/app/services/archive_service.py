@@ -30,6 +30,7 @@ import requests
 from ..config import (
     TALENTOPS_ARCHIVE_MAX_BUCKET_BYTES,
     TALENTOPS_ARCHIVE_MAX_OBJECT_BYTES,
+    TALENTOPS_ARCHIVE_MAX_RAW_UPLOAD_BYTES,
     TALENTOPS_ARCHIVE_SIGNED_URL_TTL_SECONDS,
     TALENTOPS_ARCHIVE_SUPABASE_BUCKET,
     TALENTOPS_ARCHIVE_SUPABASE_SERVICE_ROLE_KEY,
@@ -106,6 +107,32 @@ class ArchiveQuotaError(RuntimeError):
     """Raised when an upload would exceed configured object or bucket limits."""
 
 
+class RawUploadTooLargeError(ValueError):
+    """Raised when an incoming raw upload exceeds the configured raw-file byte limit."""
+
+
+async def read_upload_with_limit(
+    upload_file: Any,
+    max_bytes: int,
+    chunk_size: int = 1024 * 1024,
+) -> bytes:
+    """Read an UploadFile in bounded chunks and abort before loading oversized payloads."""
+    chunks: List[bytes] = []
+    total_read = 0
+    step = max(1024, min(chunk_size, max_bytes + 1)) if max_bytes >= 0 else chunk_size
+    while True:
+        chunk = await upload_file.read(step)
+        if not chunk:
+            break
+        total_read += len(chunk)
+        if total_read > max_bytes:
+            raise RawUploadTooLargeError(
+                f"Raw source file exceeds maximum allowed size ({max_bytes} bytes)."
+            )
+        chunks.append(chunk)
+    return b"".join(chunks)
+
+
 class SupabaseArchiveClient:
     """Server-only HTTP client for the separate TalentOps Archive Supabase project."""
 
@@ -114,6 +141,7 @@ class SupabaseArchiveClient:
         supabase_url: Optional[str] = None,
         service_role_key: Optional[str] = None,
         bucket: Optional[str] = None,
+        max_raw_upload_bytes: Optional[int] = None,
         max_object_bytes: Optional[int] = None,
         max_bucket_bytes: Optional[int] = None,
         signed_url_ttl: Optional[int] = None,
@@ -121,6 +149,9 @@ class SupabaseArchiveClient:
         self.supabase_url = (supabase_url if supabase_url is not None else TALENTOPS_ARCHIVE_SUPABASE_URL).rstrip("/")
         self.service_role_key = service_role_key if service_role_key is not None else TALENTOPS_ARCHIVE_SUPABASE_SERVICE_ROLE_KEY
         self.bucket = bucket if bucket is not None else TALENTOPS_ARCHIVE_SUPABASE_BUCKET
+        self.max_raw_upload_bytes = (
+            max_raw_upload_bytes if max_raw_upload_bytes is not None else TALENTOPS_ARCHIVE_MAX_RAW_UPLOAD_BYTES
+        )
         self.max_object_bytes = max_object_bytes if max_object_bytes is not None else TALENTOPS_ARCHIVE_MAX_OBJECT_BYTES
         self.max_bucket_bytes = max_bucket_bytes if max_bucket_bytes is not None else TALENTOPS_ARCHIVE_MAX_BUCKET_BYTES
         self.signed_url_ttl = signed_url_ttl if signed_url_ttl is not None else TALENTOPS_ARCHIVE_SIGNED_URL_TTL_SECONDS
@@ -145,16 +176,42 @@ class SupabaseArchiveClient:
         return h
 
     def get_bucket_usage_bytes(self) -> int:
-        """Compute current archived byte usage from manifest records."""
-        manifests = self.list_manifests(limit=1000)
-        return sum(int(m.get("archive_bytes") or 0) for m in manifests if m.get("ingestion_status") in ("archived", "normalized", "visible_in_site"))
+        """Compute exact archived byte usage via server-only SQL RPC, with full pagination fallback."""
+        if self.is_configured():
+            try:
+                resp = requests.post(
+                    f"{self.supabase_url}/rest/v1/rpc/get_talentops_archive_usage_bytes",
+                    headers=self._headers({"Content-Type": "application/json"}),
+                    json={},
+                    timeout=15,
+                )
+                if resp.ok:
+                    val = resp.json()
+                    if isinstance(val, (int, float)):
+                        return int(val)
+            except Exception as exc:
+                logger.warning("Archive usage RPC fallback to full pagination: %s", exc)
 
-    def list_manifests(self, status_filter: Optional[str] = None, limit: int = 100) -> List[Dict[str, Any]]:
+        total = 0
+        page_size = 500
+        offset = 0
+        while True:
+            batch = self.list_manifests(limit=page_size, offset=offset)
+            for m in batch:
+                if m.get("ingestion_status") in ("archived", "normalized", "visible_in_site"):
+                    total += int(m.get("archive_bytes") or 0)
+            if len(batch) < page_size:
+                break
+            offset += page_size
+        return total
+
+    def list_manifests(self, status_filter: Optional[str] = None, limit: int = 100, offset: int = 0) -> List[Dict[str, Any]]:
         self._require_configured()
         params: Dict[str, str] = {
             "select": "*",
             "order": "created_at.desc",
             "limit": str(max(1, min(int(limit), 1000))),
+            "offset": str(max(0, int(offset))),
         }
         if status_filter:
             params["ingestion_status"] = f"eq.{status_filter}"

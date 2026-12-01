@@ -413,6 +413,8 @@ class SupabaseArchiveClient:
             raise RuntimeError(f"Archive storage upload failed (HTTP {resp.status_code})")
 
     def download_compressed_object(self, object_path: str) -> bytes:
+        from .resource_lockdown import ResourceLockdownController
+        ResourceLockdownController.assert_resource_access_permitted("Archive Download")
         self._require_configured()
         resp = requests.get(
             f"{self.supabase_url}/storage/v1/object/{self.bucket}/{object_path.lstrip('/')}",
@@ -421,6 +423,7 @@ class SupabaseArchiveClient:
         )
         if not resp.ok:
             raise RuntimeError(f"Archive object download failed (HTTP {resp.status_code})")
+        ResourceLockdownController.record_egress_and_guard(len(resp.content), cached=False, operation_name="Archive Download")
         return resp.content
 
     def delete_compressed_object(self, object_path: str) -> None:
@@ -620,6 +623,8 @@ def prepare_and_archive_file(
     record_type: str = "recruiter",
 ) -> List[Dict[str, Any]]:
     """Validate every sheet, enforce deduplication and atomic quota reservations, compress to JSONL.gz, and archive."""
+    from .resource_lockdown import ResourceLockdownController
+    ResourceLockdownController.assert_resource_access_permitted("Archive Upload Preparation")
     safe_name = os.path.basename(filename or "upload.xlsx")
     normalized_stem = _normalize_stem(safe_name)
     file_size = len(raw_bytes or b"")

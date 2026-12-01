@@ -112,6 +112,75 @@ class ResourceLockdownController:
         if state.get("is_locked_down", False):
             raise RuntimeError(f"🛑 [RESOURCE LOCKDOWN ACTIVE] Cannot execute '{operation_name}'. System locked down: {state.get('lockdown_reason')}. 3-step user confirmation required to unblock.")
 
+    @classmethod
+    def check_supabase_70pct_guard(
+        cls,
+        db_bytes: int | None = None,
+        cached_egress_bytes: int | None = None,
+        egress_bytes: int | None = None,
+        storage_bytes: int | None = None,
+        operation_name: str = "Supabase Operation",
+    ) -> dict:
+        """Enforce the permanent 70% Free-Plan hard-stop for Database Size (0.5 GB) and Egress/Cached Egress (5 GB).
+
+        If ANY metric reaches or exceeds 70% of its limit, immediately triggers Emergency Resource Lockdown
+        and raises RuntimeError to halt all writes, builds, and egress.
+        """
+        from ..config import (
+            SUPABASE_DB_HARD_STOP_BYTES,
+            SUPABASE_EGRESS_HARD_STOP_BYTES,
+            SUPABASE_STORAGE_HARD_STOP_BYTES,
+        )
+
+        cls.assert_resource_access_permitted(operation_name)
+
+        checks = [
+            ("Database Size (0.5 GB cap)", db_bytes, SUPABASE_DB_HARD_STOP_BYTES),
+            ("Cached Egress (5 GB cap)", cached_egress_bytes, SUPABASE_EGRESS_HARD_STOP_BYTES),
+            ("Egress (5 GB cap)", egress_bytes, SUPABASE_EGRESS_HARD_STOP_BYTES),
+            ("Storage Size (1 GB cap)", storage_bytes, SUPABASE_STORAGE_HARD_STOP_BYTES),
+        ]
+        breaches = []
+        for label, actual, limit_70 in checks:
+            if actual is not None and int(actual) >= int(limit_70):
+                pct = round((int(actual) / (int(limit_70) / 0.70)) * 100, 1)
+                breaches.append(f"{label}: {actual} bytes ({pct}% >= 70% hard stop of {limit_70} bytes)")
+
+        if breaches:
+            reason = "70% Supabase Hard-Stop Triggered — " + "; ".join(breaches)
+            cls.trigger_lockdown(reason=reason)
+            raise RuntimeError(f"🛑 [{operation_name} HALTED] {reason}")
+
+        return {
+            "ok": True,
+            "db_hard_stop_bytes": SUPABASE_DB_HARD_STOP_BYTES,
+            "egress_hard_stop_bytes": SUPABASE_EGRESS_HARD_STOP_BYTES,
+            "storage_hard_stop_bytes": SUPABASE_STORAGE_HARD_STOP_BYTES,
+        }
+
+    @classmethod
+    def record_egress_and_guard(cls, delta_bytes: int, cached: bool = False, operation_name: str = "Supabase Egress") -> dict:
+        """Track monthly egress/cached-egress bytes persistently and freeze at 70% (3.5 GiB)."""
+        month_key = datetime.now().strftime("%Y-%m")
+        state = cls._load_state()
+        tracker = state.get("monthly_egress_tracker") or {}
+        if tracker.get("month") != month_key:
+            tracker = {"month": month_key, "egress_bytes": 0, "cached_egress_bytes": 0}
+
+        if cached:
+            tracker["cached_egress_bytes"] = int(tracker.get("cached_egress_bytes", 0)) + max(0, int(delta_bytes))
+        else:
+            tracker["egress_bytes"] = int(tracker.get("egress_bytes", 0)) + max(0, int(delta_bytes))
+
+        state["monthly_egress_tracker"] = tracker
+        cls._save_state(state)
+
+        return cls.check_supabase_70pct_guard(
+            cached_egress_bytes=tracker["cached_egress_bytes"],
+            egress_bytes=tracker["egress_bytes"],
+            operation_name=operation_name,
+        )
+
 if __name__ == '__main__':
     st = ResourceLockdownController.get_status()
     print("=== EMERGENCY RESOURCE LOCKDOWN CONTROLLER STATUS ===")

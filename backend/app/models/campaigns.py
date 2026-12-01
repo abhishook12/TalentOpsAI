@@ -2,6 +2,9 @@ import json
 from enum import Enum
 
 from sqlalchemy import (
+    DDL,
+    event,
+    text,
     Boolean,
     Column,
     ForeignKey,
@@ -18,6 +21,7 @@ from ..database import Base, engine
 
 
 class CampaignStatus(str, Enum):
+    queued = "queued"
     draft = "draft"
     active = "active"
     paused = "paused"
@@ -67,6 +71,31 @@ class Campaign(Base):
     templates = relationship("EmailTemplate", back_populates="campaign", cascade="all, delete-orphan")
     sequence_steps = relationship("SequenceStep", back_populates="campaign", cascade="all, delete-orphan")
     campaign_recruiters = relationship("CampaignRecruiter", back_populates="campaign", cascade="all, delete-orphan")
+
+
+class CampaignLaunch(Base):
+    """Receipt and durable preparation work, committed together with the campaign."""
+    __tablename__ = "campaign_launches"
+    user_id = Column(Integer, ForeignKey("users.id", ondelete="CASCADE"), primary_key=True)
+    launch_key = Column(String(36), primary_key=True)
+    campaign_id = Column(Integer, ForeignKey("campaigns.campaign_id", ondelete="CASCADE"), nullable=False, index=True)
+    fingerprint = Column(String(64), nullable=False)
+    payload = Column(Text, nullable=True)
+    state = Column(String(20), nullable=False, index=True)
+
+
+# Receipts contain the message and recipient list until preparation finishes.
+event.listen(CampaignLaunch.__table__, "after_create", DDL(
+    "ALTER TABLE campaign_launches ENABLE ROW LEVEL SECURITY"
+).execute_if(dialect="postgresql"))
+
+
+def ensure_launch_schema(engine):
+    """Install the additive launch table before this worker accepts traffic."""
+    with engine.begin() as connection:
+        if connection.dialect.name == "postgresql":
+            connection.execute(text("SELECT pg_advisory_xact_lock(1381420102)"))
+        CampaignLaunch.__table__.create(connection, checkfirst=True)
 
 
 class EmailTemplate(Base):
@@ -279,6 +308,7 @@ def ensure_campaign_tables():
         tables=[
             EmailSignature.__table__,
             Campaign.__table__,
+            CampaignLaunch.__table__,
             EmailTemplate.__table__,
             SequenceStep.__table__,
             CampaignRecruiter.__table__,

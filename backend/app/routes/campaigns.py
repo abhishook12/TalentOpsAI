@@ -1,5 +1,8 @@
 import json
 import re
+import hashlib
+from uuid import UUID, uuid4
+from sqlalchemy.exc import IntegrityError
 import time
 import logging
 from datetime import datetime, timedelta, timezone
@@ -23,6 +26,7 @@ from ..services.auth_service import get_current_user_from_request
 from ..models.auth_models import User
 from ..models.campaigns import (
     Campaign,
+    CampaignLaunch,
     CampaignRecruiter,
     CampaignRecruiterStatus,
     CampaignStatus,
@@ -53,6 +57,7 @@ class RecipientItem(BaseModel):
     status: Optional[str] = "valid"
 
 class LaunchCampaignRequest(BaseModel):
+    launch_key: Optional[UUID] = None
     campaign_id: Optional[int] = None
     name: Optional[str] = "New Campaign"
     from_email: str
@@ -79,21 +84,25 @@ from ..services.corporate_intel_enricher import (
 )
 
 
-async def _launch_campaign_background(
-    campaign_id: int,
-    user_id: int,
-    request: LaunchCampaignRequest
-):
-    """Background processor for instant campaign launch: upserts templates, enrolls recipients, and triggers engine."""
-    from ..services.send_engine import start_campaign, schedule_campaign_prime_time
+def _prepare_launch(user_id: int, key: str):
+    from ..services.send_engine import schedule_campaign_prime_time
     from ..services.campaign_preflight import run_preflight_check
-    import json
-    
+
     with SessionLocal() as db:
-        campaign = db.query(Campaign).filter(Campaign.campaign_id == campaign_id).first()
-        if not campaign:
-            return
-            
+        receipt = db.query(CampaignLaunch).filter_by(user_id=user_id, launch_key=key)
+        # Claim and prepare in one transaction. A crash rolls the claim back.
+        if receipt.filter_by(state="queued").update({"state": "preparing"}, synchronize_session=False) != 1:
+            return None
+        job = receipt.one()
+        campaign_id = job.campaign_id
+        campaign = db.query(Campaign).filter_by(campaign_id=campaign_id).with_for_update().one()
+        if campaign.status != "queued":
+            job.state, job.payload = "cancelled", None
+            db.commit()
+            return None
+        request = LaunchCampaignRequest.model_validate_json(job.payload)
+        companies_to_enrich = set()
+
         # Guarantee campaign name reflects dominant company if left as default
         if not campaign.name or campaign.name.strip() in ["New Campaign", "Draft", ""]:
             auto_comp = detect_dominant_company_from_recipients(request.recipients, db)
@@ -123,19 +132,9 @@ async def _launch_campaign_background(
                     SequenceStep.step_order == 1
                 ).first()
                 if not first_step:
-                    try:
-                        first_step = SequenceStep(campaign_id=campaign_id, step_order=1, template_id=t.template_id)
-                        db.add(first_step)
-                        db.flush()
-                    except Exception:
-                        db.rollback()
-                        first_step = db.query(SequenceStep).filter(
-                            SequenceStep.campaign_id == campaign_id,
-                            SequenceStep.step_order == 1
-                        ).first()
-                        if first_step:
-                            first_step.template_id = t.template_id
-                            db.flush()
+                    first_step = SequenceStep(campaign_id=campaign_id, step_order=1, template_id=t.template_id)
+                    db.add(first_step)
+                    db.flush()
                 else:
                     first_step.template_id = t.template_id
             else:
@@ -262,13 +261,6 @@ async def _launch_campaign_background(
                 for r in new_recs:
                     rec_by_email[r.email.lower()] = r
 
-            # Autonomously scrape & enrich company sites in background
-            for cid in companies_to_enrich:
-                try:
-                    scrape_and_enrich_company_site(db, cid)
-                except Exception as scrape_err:
-                    logger.debug("Background site scraping skipped for %s: %s", cid, scrape_err)
-
             enroll_candidates = [
                 r for e, r in rec_by_email.items()
                 if e not in blocked_existing_emails and getattr(r, "merged_into_id", None) is None
@@ -331,14 +323,55 @@ async def _launch_campaign_background(
                 if cr.recruiter and cr.recruiter.email and cr.recruiter.email.lower() in excluded_emails:
                     cr.status = CampaignRecruiterStatus.cancelled.value
 
-        # 5. Apply smart timezone prime time if enabled
+        job.state, job.payload = "prepared", None
+        campaign.status = "active"
         if request.smart_timezone:
             schedule_campaign_prime_time(campaign_id, db)
-
         db.commit()
+        return campaign_id, companies_to_enrich
 
-    # 6. Kick off send_engine processor
-    await start_campaign(campaign_id)
+
+def _enrich_launch_companies(company_ids):
+    for company_id in company_ids:
+        with SessionLocal() as db:
+            try:
+                scrape_and_enrich_company_site(db, company_id)
+            except Exception:
+                logger.warning("Campaign company enrichment failed for %s", company_id)
+
+
+async def _dispatch_launch(user_id, key):
+    from ..services.send_engine import start_campaign
+    try:
+        prepared = await asyncio.to_thread(_prepare_launch, user_id, key)
+    except Exception:
+        logger.exception("Campaign preparation failed")
+        with SessionLocal() as db:
+            job = db.query(CampaignLaunch).filter_by(user_id=user_id, launch_key=key, state="queued").with_for_update().first()
+            if job:
+                job.state, job.payload = "failed", None
+                db.query(Campaign).filter_by(campaign_id=job.campaign_id, status="queued").update({"status": "failed"})
+                db.commit()
+        return
+    if prepared:
+        campaign_id, company_ids = prepared
+        await start_campaign(campaign_id)
+        await asyncio.to_thread(_enrich_launch_companies, company_ids)
+
+
+async def recover_queued_launches():
+    with SessionLocal() as db:
+        keys = db.query(CampaignLaunch.user_id, CampaignLaunch.launch_key).filter_by(state="queued").all()
+    for user_id, key in keys:
+        await _dispatch_launch(user_id, key)
+
+
+def _launch_receipt(job, fingerprint):
+    if job.fingerprint != fingerprint:
+        raise HTTPException(status_code=409, detail="This launch key belongs to a different campaign request.")
+    if job.state in ("failed", "cancelled"):
+        raise HTTPException(status_code=409, detail=f"Campaign preparation {job.state}. Review the campaign before launching again.")
+    return {"status": "queued" if job.state == "queued" else "already_running", "campaign_id": job.campaign_id}
 
 
 @router.post("/launch")
@@ -350,13 +383,16 @@ async def api_launch_campaign(
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user_from_request)
 ):
-    """
-    Ultra-low-latency, zero-friction campaign dispatch endpoint (Outlook/Gmail speed).
-    Performs fast synchronous validation and sets campaign state in <50ms,
-    then executes heavy enrollment, formatting, and engine kickoff in the background.
-    """
+    """Acknowledge only after both the campaign and its preparation job commit."""
     from ..services.send_engine import _check_account_health
-    
+    user_id = current_user.id
+    key = str(payload.launch_key or uuid4())
+    serialized = payload.model_dump_json(exclude={"launch_key"})
+    fingerprint = hashlib.sha256(serialized.encode()).hexdigest()
+    job = db.get(CampaignLaunch, (user_id, key))
+    if job:
+        return _launch_receipt(job, fingerprint)
+
     if not payload.from_email:
         raise HTTPException(status_code=400, detail="Your sending account needs attention. No sender selected.")
         
@@ -380,60 +416,41 @@ async def api_launch_campaign(
         ).with_for_update().first()
         if not campaign:
             raise HTTPException(status_code=404, detail="Campaign not found")
-        if campaign.status == "active":
+        if campaign.status in ("active", "queued"):
             return {"status": "already_running", "campaign_id": campaign_id, "message": "Campaign is already running"}
             
-        # Intelligent automatic company naming if default or empty
-        chosen_name = payload.name
-        if not chosen_name or chosen_name.strip() in ["New Campaign", "Draft", ""]:
-            auto_name = detect_dominant_company_from_recipients(payload.recipients, db)
-            if auto_name:
-                chosen_name = auto_name
-            elif campaign.name and campaign.name not in ["New Campaign", "Draft", ""]:
-                chosen_name = campaign.name
-            else:
-                chosen_name = "New Campaign"
-
-        campaign.name = chosen_name
+        campaign.name = payload.name if payload.name and payload.name != "New Campaign" else campaign.name
         campaign.from_email = payload.from_email
         campaign.sender_account_id = payload.sender_account_id
         campaign.signature_id = payload.signature_id
-        campaign.status = "active"
+        campaign.status = "queued"
     else:
-        chosen_name = payload.name
-        if not chosen_name or chosen_name.strip() in ["New Campaign", "Draft", ""]:
-            auto_name = detect_dominant_company_from_recipients(payload.recipients, db)
-            chosen_name = auto_name or "New Campaign"
-
         campaign = Campaign(
             user_id=current_user.id,
-            name=chosen_name,
+            name=payload.name or "New Campaign",
             from_email=payload.from_email,
             sender_account_id=payload.sender_account_id,
             signature_id=payload.signature_id,
-            status="active"
+            status="queued"
         )
         db.add(campaign)
         db.flush()
         campaign_id = campaign.campaign_id
 
-    db.commit()
+    db.add(CampaignLaunch(user_id=user_id, launch_key=key, campaign_id=campaign_id,
+                          payload=serialized, fingerprint=fingerprint, state="queued"))
+    try:
+        db.commit()
+    except IntegrityError:
+        db.rollback()
+        winner = db.get(CampaignLaunch, (user_id, key))
+        if not winner:
+            raise
+        return _launch_receipt(winner, fingerprint)
     invalidate_campaigns_cache()
-
-    # Delegate heavy tasks to background
-    background_tasks.add_task(
-        _launch_campaign_background,
-        campaign_id=campaign_id,
-        user_id=current_user.id,
-        request=payload
-    )
-
-    return {
-        "status": "launched",
-        "campaign_id": campaign_id,
-        "recipient_count": len(valid_recs),
-        "message": "Campaign launched instantly!"
-    }
+    background_tasks.add_task(_dispatch_launch, user_id, key)
+    return {"status": "queued", "campaign_id": campaign_id, "recipient_count": len(valid_recs),
+            "message": "Campaign queued."}
 
 
 class BulkSendRequest(BaseModel):
@@ -661,7 +678,7 @@ async def api_start_campaign(
     if not campaign:
         raise HTTPException(status_code=404, detail="Campaign not found")
         
-    if campaign.status in ["active"]:
+    if campaign.status in ("queued", "active"):
         return {"status": "started", "campaign_id": campaign_id, "message": "Campaign is already running"}
 
     cr_records = db.query(CampaignRecruiter).options(joinedload(CampaignRecruiter.recruiter)).filter(
@@ -695,7 +712,7 @@ async def api_start_campaign(
         raise HTTPException(status_code=400, detail="Your sending account needs attention. Reconnect the account and try again.")
         
     locked_campaign = db.query(Campaign).with_for_update().filter(Campaign.campaign_id == campaign_id).first()
-    if not locked_campaign or locked_campaign.status == "active":
+    if not locked_campaign or locked_campaign.status in ("active", "queued"):
         db.rollback()
         return {"status": "started", "campaign_id": campaign_id, "message": "Campaign is already running"}
         

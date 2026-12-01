@@ -14,12 +14,14 @@ import { useSessionState } from '../hooks/useSessionState';
 import { detectDominantCompany } from '../utils/domain';
 
 import BridgeStatus from '../components/BridgeStatus';
-import SignatureManager from '../components/SignatureManager';
-import DragDropRecipientBuilder from '../components/campaigns/DragDropRecipientBuilder';
+const SignatureManager = React.lazy(() => import('../components/SignatureManager'));
+const DragDropRecipientBuilder = React.lazy(() => import('../components/campaigns/DragDropRecipientBuilder'));
 import CampaignProgress from '../components/CampaignProgress';
 import CampaignLogs from '../components/CampaignLogs';
 
-const RichTextComposer = React.lazy(() => import('../components/RichTextComposer'));
+const loadEditor = () => import('../components/RichTextComposer');
+const warmEditor = () => { loadEditor().catch(() => undefined); };
+const RichTextComposer = React.lazy(loadEditor);
 const TemplateLibraryModal = React.lazy(() => import('../components/campaigns/TemplateLibraryModal'));
 const ConnectionWizard = React.lazy(() => import('../components/ConnectionWizard'));
 const PreflightSafetyModal = React.lazy(() => import('../components/campaigns/PreflightSafetyModal'));
@@ -79,6 +81,16 @@ class CampaignErrorBoundary extends React.Component {
     // During auto-retry (hasError but retryCount < 2), render children again so recovery happens invisibly
     return this.props.children;
   }
+}
+
+async function submitLaunch(payload) {
+  const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(JSON.stringify(payload)));
+  const fingerprint = Array.from(new Uint8Array(digest), byte => byte.toString(16).padStart(2, '0')).join('');
+  const saved = sessionStorage.getItem('campaignLaunchKey') || '';
+  const [previous, key] = saved.split(':');
+  const launchKey = previous === fingerprint && key ? key : crypto.randomUUID();
+  sessionStorage.setItem('campaignLaunchKey', `${fingerprint}:${launchKey}`);
+  return api.post('/campaigns/launch', { ...payload, launch_key: launchKey });
 }
 
 const CampaignRow = memo(function CampaignRow({
@@ -281,24 +293,8 @@ export default function Campaigns() {
   // ready when the component cold-mounts directly into workspace view.
   const [view, setView] = useSessionState('camp_view', 'list');
   const [workspaceMode, setWorkspaceMode] = useSessionState('camp_wsMode', 'compose'); // 'compose' | 'sending'
-  // Track if lazy workspace chunks are preloaded (prevents ErrorBoundary catching first-render suspension)
-  const [workspaceReady, setWorkspaceReady] = React.useState(false);
-
-  // Preload all lazy chunks immediately and reset view to list if it was workspace on cold mount
+  // Reset a stale workspace route to the campaign list on a cold page load.
   React.useEffect(() => {
-    // Kick off lazy chunk preloading so they're cached before user clicks "New Campaign"
-    Promise.all([
-      import('../components/RichTextComposer'),
-      import('../components/campaigns/TemplateLibraryModal'),
-      import('../components/ConnectionWizard'),
-      import('../components/campaigns/PreflightSafetyModal'),
-      import('../components/campaigns/SequenceGeneratorModal'),
-      import('../components/campaigns/DomainHealthModal'),
-    ]).then(() => {
-      setWorkspaceReady(true);
-    }).catch(() => {
-      setWorkspaceReady(true); // Still mark ready; Suspense fallback will handle any remaining issues
-    });
     // If sessionStorage has workspace view from a previous session, reset to list
     // so we never cold-start into workspace without proper initialization
     const currentView = sessionStorage.getItem('camp_view');
@@ -781,6 +777,7 @@ export default function Campaigns() {
   // ─────────────────────────────────────────────────────────────────────────────
   const startNewCampaign = useCallback((initialTemplate = null) => {
     const doStart = () => {
+      sessionStorage.removeItem('campaignLaunchKey');
       setActiveCampaignId(null);
       setIsUserEditedName(false);
       setCampaignName(initialTemplate?.name || 'New Campaign');
@@ -805,26 +802,8 @@ export default function Campaigns() {
       setView('workspace');
     };
 
-    if (workspaceReady) {
-      doStart();
-    } else {
-      // Chunks still loading — preload then open (rare: user clicked within ms of mount)
-      Promise.all([
-        import('../components/RichTextComposer'),
-        import('../components/campaigns/TemplateLibraryModal'),
-        import('../components/ConnectionWizard'),
-        import('../components/campaigns/PreflightSafetyModal'),
-        import('../components/campaigns/SequenceGeneratorModal'),
-        import('../components/campaigns/DomainHealthModal'),
-      ]).then(() => {
-        setWorkspaceReady(true);
-        doStart();
-      }).catch(() => {
-        setWorkspaceReady(true);
-        doStart();
-      });
-    }
-  }, [workspaceReady, setActiveCampaignId, setView, setWorkspaceMode, DEFAULT_INITIAL_CC]);
+    doStart();
+  }, [setActiveCampaignId, setView, setWorkspaceMode, DEFAULT_INITIAL_CC]);
 
   const loadCampaign = useCallback(async (id) => {
     try {
@@ -998,7 +977,7 @@ export default function Campaigns() {
       }
 
       // Single ultra-fast fire-and-forget launch call (<100ms)
-      const res = await api.post('/campaigns/launch', {
+      const res = await submitLaunch({
         campaign_id: activeCampaignId || null,
         name: campaignName || 'New Campaign',
         from_email: fromEmail,
@@ -1022,11 +1001,12 @@ export default function Campaigns() {
       const launchedCid = res.data.campaign_id;
       if (launchedCid) {
         setActiveCampaignId(launchedCid);
+        sessionStorage.removeItem('campaignLaunchKey');
       }
       
       // Instantly transition to the live sending workspace screen!
       setWorkspaceMode('sending');
-      toast.success('Campaign dispatched instantly!');
+      toast.success('Campaign queued.');
     } catch (e) {
       const errDetail = e.response?.data?.detail || 'Failed to launch campaign';
       if (errDetail.includes('attention')) {
@@ -1050,7 +1030,7 @@ export default function Campaigns() {
         !r.email.includes('@noemail') &&
         !r.email.includes('@unknown')
       );
-      const res = await api.post('/campaigns/launch', {
+      const res = await submitLaunch({
         campaign_id: activeCampaignId || null,
         name: campaignName || 'New Campaign',
         from_email: fromEmail,
@@ -1074,11 +1054,12 @@ export default function Campaigns() {
       const launchedCid = res.data.campaign_id;
       if (launchedCid) {
         setActiveCampaignId(launchedCid);
+        sessionStorage.removeItem('campaignLaunchKey');
       }
 
       setShowSafetyModal(false);
       setWorkspaceMode('sending');
-      toast.success('Campaign launched with deliverability protection!');
+      toast.success('Campaign queued.');
     } catch (e) {
       const errDetail = e.response?.data?.detail || 'Failed to launch campaign';
       if (errDetail.includes('attention')) {
@@ -1201,7 +1182,7 @@ export default function Campaigns() {
             <button onClick={() => setShowTemplateLibrary(true)} className="sylva-btn sylva-btn--glass sylva-btn--sm">
               <Clock size={14} /> Templates
             </button>
-            <button onClick={startNewCampaign} className="flex items-center gap-2 px-4 py-2 text-sm font-bold rounded-lg bg-[var(--text-primary)] text-[var(--main-bg)] hover:opacity-90 transition-opacity">
+            <button onFocus={warmEditor} onPointerEnter={warmEditor} onClick={startNewCampaign} className="flex items-center gap-2 px-4 py-2 text-sm font-bold rounded-lg bg-[var(--text-primary)] text-[var(--main-bg)] hover:opacity-90 transition-opacity">
               <Plus size={16} /> New Campaign
             </button>
           </div>
@@ -1417,7 +1398,7 @@ export default function Campaigns() {
             <div className="flex flex-col items-center justify-center py-16 gap-3">
               <Activity size={32} className="text-[var(--text-muted)] opacity-30" />
               <p className="text-[var(--text-muted)] text-sm">No campaigns found.</p>
-              <button onClick={startNewCampaign} className="text-sm font-medium text-[var(--text-primary)] hover:underline">Create your first campaign</button>
+              <button onFocus={warmEditor} onPointerEnter={warmEditor} onClick={startNewCampaign} className="text-sm font-medium text-[var(--text-primary)] hover:underline">Create your first campaign</button>
             </div>
           ) : (
             <div className="overflow-x-auto">
@@ -1993,7 +1974,9 @@ export default function Campaigns() {
                 {/* SIGNATURE */}
                 <div>
                   <label style={{ fontSize: 11, fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.06em', color: 'var(--text-muted)', display: 'block', marginBottom: 6 }}>Signature</label>
-                  <SignatureManager selectedSignatureId={signatureId} onSelectSignature={setSignatureId} />
+                  <React.Suspense fallback={null}>
+                    <SignatureManager selectedSignatureId={signatureId} onSelectSignature={setSignatureId} />
+                  </React.Suspense>
                 </div>
               </div>
 
@@ -2090,6 +2073,7 @@ export default function Campaigns() {
 
               {/* DragDropRecipientBuilder */}
               <div style={{ flex: 1, overflow: 'hidden', minHeight: 0 }}>
+                <React.Suspense fallback={<span style={{ padding: 16, color: 'var(--text-muted)' }}>Loading recipients…</span>}>
                 <DragDropRecipientBuilder
                   recipients={validatedRecipients.recipients}
                   onChange={(newRecipients) => {
@@ -2117,6 +2101,7 @@ export default function Campaigns() {
                     }
                   }}
                 />
+                </React.Suspense>
               </div>
             </div>
           </>

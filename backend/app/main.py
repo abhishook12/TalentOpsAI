@@ -641,6 +641,8 @@ async def discovery_batch_processor_loop():
 
 @app.on_event("startup")
 async def startup_event():
+    from .models.campaigns import ensure_launch_schema
+    await asyncio.to_thread(ensure_launch_schema, engine)
     # ── Asyncio Proactor Connection Reset Filter (Silences WinError 10054 noise from browser/client disconnects) ──
     try:
         loop = asyncio.get_running_loop()
@@ -729,6 +731,8 @@ async def startup_event():
 
         try:
             await restart_active_campaigns()
+            from .routes.campaigns import recover_queued_launches
+            await recover_queued_launches()
         except Exception as e:
             logger.warning(f"Restart active campaigns note: {e}")
 

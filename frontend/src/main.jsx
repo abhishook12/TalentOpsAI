@@ -49,6 +49,14 @@ if (VITE_SENTRY_DSN) {
   })
 }
 
+// Do not hold up first paint while Google Fonts is still downloading.
+const workspaceFonts = document.getElementById('workspace-fonts')
+if (workspaceFonts) {
+  const enableFonts = () => { workspaceFonts.media = 'all' }
+  if (workspaceFonts.sheet) enableFonts()
+  else workspaceFonts.addEventListener('load', enableFonts, { once: true })
+}
+
 const queryClient = new QueryClient({
   defaultOptions: {
     queries: {

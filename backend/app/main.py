@@ -642,7 +642,13 @@ async def discovery_batch_processor_loop():
 @app.on_event("startup")
 async def startup_event():
     from .models.campaigns import ensure_launch_schema
+    from .services.release_notification_service import (
+        ensure_release_notification_schema,
+        publish_release_notification,
+    )
     await asyncio.to_thread(ensure_launch_schema, engine)
+    await asyncio.to_thread(ensure_release_notification_schema, engine)
+    await asyncio.to_thread(publish_release_notification, _GIT_HASH)
     # ── Asyncio Proactor Connection Reset Filter (Silences WinError 10054 noise from browser/client disconnects) ──
     try:
         loop = asyncio.get_running_loop()

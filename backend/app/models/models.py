@@ -697,6 +697,15 @@ class Notification(Base):
     created_at = Column(DateTime, default=datetime.datetime.now(timezone.utc))
 
 
+class ReleaseAnnouncement(Base):
+    """One durable, global notification per successfully started backend version."""
+    __tablename__ = "release_announcements"
+
+    version = Column(String(64), primary_key=True)
+    notification_id = Column(Integer, ForeignKey("notifications.id", ondelete="CASCADE"), nullable=False, unique=True)
+    created_at = Column(DateTime, default=datetime.datetime.now(timezone.utc), nullable=False)
+
+
 class RecruiterDuplicateReview(Base):
     """Side-by-side manual review queue for medium-confidence candidate duplicate recruiters."""
     __tablename__ = "recruiter_duplicate_reviews"

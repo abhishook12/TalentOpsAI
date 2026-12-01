@@ -1,5 +1,7 @@
 # Analytics mirror recovery
 
+Supply `--schema-manifest C:\approved\catalog-schema.json` with the command below. The manifest is an independently operator-approved JSON mapping of every column name to its DuckDB type. Obtain the full mapping using DESCRIBE on a separately verified full catalog or last-known-good mirror. The damaged target must never establish the baseline. Column sets and types must match exactly, including precision. This conservative policy rejects missing columns, extra columns and type changes. Include all application fields as well as the required Analytics state/provenance fields.
+
 Execution on the primary Windows machine is pending. Obtain a separately verified full-catalog Parquet export from the authoritative catalog owner. Confirm its approved row count and schema. The smaller application database cannot establish completeness of the full catalog.
 
 From C:\TalentOpsAI\backend, with the backend virtual environment active, run in PowerShell after setting PYTHONPATH to the backend directory.

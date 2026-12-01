@@ -1,5 +1,6 @@
 """Recover from an operator-approved authoritative Parquet snapshot."""
 import argparse
+import json
 import os
 from pathlib import Path
 import shutil
@@ -10,7 +11,7 @@ from app.olap_sidecar import MemoryOLAPSidecar
 from app.services.parquet_writer import parquet_write_lock, validate_parquet_candidate, safe_replace_parquet
 
 
-def recover(source, target, expected_rows):
+def recover(source, target, expected_rows, schema_manifest):
     source, target = Path(source).resolve(), Path(target).resolve()
     if source == target:
         raise ValueError('Authoritative source must be separate from the target')
@@ -21,6 +22,16 @@ def recover(source, target, expected_rows):
         os.close(descriptor)
         try:
             shutil.copyfile(source, candidate)
+            with open(schema_manifest, encoding='utf-8') as manifest:
+                expected_schema = json.load(manifest)
+            required = {'recruiter_id', 'email', 'phone', 'company_id', 'state', 'state_source', 'needs_review'}
+            if not isinstance(expected_schema, dict) or not required.issubset(expected_schema):
+                raise ValueError('Approved schema must include identity and Analytics columns')
+            with duckdb.connect() as con:
+                actual_schema = {row[0]: row[1] for row in con.execute(
+                    'DESCRIBE SELECT * FROM read_parquet(?)', [candidate]).fetchall()}
+            if actual_schema != expected_schema:
+                raise ValueError('Candidate columns or types differ from the approved full schema')
             if validate_parquet_candidate(candidate) != expected_rows:
                 raise ValueError('Candidate row count differs from approved catalog count')
             with duckdb.connect() as con:
@@ -43,5 +54,6 @@ if __name__ == '__main__':
     parser.add_argument('--source', required=True)
     parser.add_argument('--target', required=True)
     parser.add_argument('--expected-rows', required=True, type=int)
+    parser.add_argument('--schema-manifest', required=True)
     args = parser.parse_args()
-    recover(args.source, args.target, args.expected_rows)
+    recover(args.source, args.target, args.expected_rows, args.schema_manifest)

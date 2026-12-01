@@ -1,4 +1,5 @@
 import DataQualityStatus from '../components/DataQualityStatus';
+import { dashboardQualityAlert } from './dashboardQualityAlert';
 import {
   Globe,
   Users,
@@ -269,8 +270,15 @@ export default function Dashboard() {
     },
   ];
 
+  const sourceAlert = dashboardQualityAlert(dataQuality);
   const alertItems = [
-    dataQuality?.needs_review_count > 0
+    sourceAlert ? {
+      title: sourceAlert,
+      meta: 'Data quality',
+      description: dataQuality?.degraded_reason || '',
+      tone: 'warning',
+      icon: AlertTriangle,
+    } : dataQuality?.needs_review_count > 0
       ? {
           title: `${formatCount(dataQuality.needs_review_count)} recruiters need review`,
           meta: 'Data quality',

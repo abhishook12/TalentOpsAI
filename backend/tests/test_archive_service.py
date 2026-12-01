@@ -1,0 +1,246 @@
+import gzip
+import io
+import json
+from typing import Any, Dict, List, Optional
+
+import openpyxl
+import pytest
+from fastapi import FastAPI
+from fastapi.testclient import TestClient
+from sqlalchemy import create_engine
+from sqlalchemy.orm import sessionmaker
+
+from app.database import Base
+from app.models.auth_models import User
+from app.models.staging_models import DiscoveryStaging
+from app.routes.archive import get_archive_client, router as archive_router
+from app.services.archive_service import (
+    ArchiveQuotaError,
+    SupabaseArchiveClient,
+    inspect_archive_bytes,
+    normalize_manifest_to_staging,
+    prepare_and_archive_file,
+)
+from app.services.auth_service import get_current_user_from_request
+
+test_app = FastAPI()
+test_app.include_router(archive_router, prefix="/api")
+
+
+class FakeArchiveClient(SupabaseArchiveClient):
+    """In-memory fake SupabaseArchiveClient for deterministic unit testing."""
+
+    def __init__(self, max_object_bytes: int = 1024 * 1024, max_bucket_bytes: int = 5 * 1024 * 1024, fail_upload: bool = False):
+        super().__init__(
+            supabase_url="https://archive-test.supabase.co",
+            service_role_key="test-service-role-key-not-real",
+            bucket="talentops-archive",
+            max_object_bytes=max_object_bytes,
+            max_bucket_bytes=max_bucket_bytes,
+            signed_url_ttl=120,
+        )
+        self.manifests: List[Dict[str, Any]] = []
+        self.storage: Dict[str, bytes] = {}
+        self.audit_events: List[Dict[str, Any]] = []
+        self.fail_upload = fail_upload
+        self._next_id = 1
+
+    def list_manifests(self, status_filter: Optional[str] = None, limit: int = 100) -> List[Dict[str, Any]]:
+        rows = list(reversed(self.manifests))
+        if status_filter:
+            rows = [r for r in rows if r.get("ingestion_status") == status_filter]
+        return rows[:limit]
+
+    def get_manifest(self, manifest_id: int) -> Optional[Dict[str, Any]]:
+        for m in self.manifests:
+            if m["id"] == manifest_id:
+                return dict(m)
+        return None
+
+    def create_manifest(self, payload: Dict[str, Any]) -> Dict[str, Any]:
+        row = dict(payload)
+        row["id"] = self._next_id
+        self._next_id += 1
+        self.manifests.append(row)
+        return dict(row)
+
+    def update_manifest(self, manifest_id: int, patch: Dict[str, Any]) -> Dict[str, Any]:
+        for m in self.manifests:
+            if m["id"] == manifest_id:
+                m.update(patch)
+                return dict(m)
+        raise AssertionError(f"Manifest {manifest_id} not found")
+
+    def upload_compressed_object(self, object_path: str, payload_bytes: bytes) -> None:
+        if len(payload_bytes) > self.max_object_bytes:
+            raise ArchiveQuotaError("Object exceeds max size limit")
+        if self.get_bucket_usage_bytes() + len(payload_bytes) > self.max_bucket_bytes:
+            raise ArchiveQuotaError("Bucket quota limit reached")
+        if self.fail_upload:
+            raise RuntimeError("Simulated storage outage")
+        self.storage[object_path] = payload_bytes
+
+    def download_compressed_object(self, object_path: str) -> bytes:
+        return self.storage[object_path]
+
+    def create_signed_download_url(self, object_path: str, expires_in: Optional[int] = None) -> str:
+        ttl = expires_in or self.signed_url_ttl
+        return f"{self.supabase_url}/storage/v1/object/sign/{self.bucket}/{object_path}?token=signed&expiresIn={ttl}"
+
+    def record_audit_event(self, manifest_id: Optional[int], event_type: str, actor: str, detail: Optional[Dict[str, Any]] = None) -> None:
+        self.audit_events.append({"manifest_id": manifest_id, "event_type": event_type, "actor": actor, "detail": detail or {}})
+
+
+def _build_xlsx(sheets: Dict[str, List[List[Any]]]) -> bytes:
+    wb = openpyxl.Workbook()
+    first = True
+    for name, rows in sheets.items():
+        ws = wb.active if first else wb.create_sheet(title=name)
+        ws.title = name
+        first = False
+        for r in rows:
+            ws.append(r)
+    buf = io.BytesIO()
+    wb.save(buf)
+    return buf.getvalue()
+
+
+def test_rejects_empty_and_malformed_files():
+    client = FakeArchiveClient()
+    res_empty = prepare_and_archive_file(client, "empty.xlsx", "Desktop/empty.xlsx", b"", "admin@talentops.ai")
+    assert res_empty[0]["ingestion_status"] == "rejected"
+    assert "empty" in res_empty[0]["rejection_reason"].lower()
+
+    res_bad = prepare_and_archive_file(client, "corrupt.xlsx", "Desktop/corrupt.xlsx", b"not-a-zip-xlsx", "admin@talentops.ai")
+    assert res_bad[0]["ingestion_status"] == "rejected"
+    assert "malformed" in res_bad[0]["rejection_reason"].lower()
+
+
+def test_reads_every_sheet_and_rejects_over_10_populated_columns():
+    wide_headers = [f"col_{i}" for i in range(11)]
+    wide_row = [f"v_{i}" for i in range(11)]
+    good_headers = ["name", "email", "company", "title"]
+    good_row = ["Alice", "alice@acme.com", "Acme", "Recruiter"]
+
+    raw = _build_xlsx({
+        "WideSheet": [wide_headers, wide_row],
+        "ValidSheet": [good_headers, good_row],
+    })
+    client = FakeArchiveClient()
+    manifests = prepare_and_archive_file(client, "multi.xlsx", "Desktop/multi.xlsx", raw, "admin@talentops.ai")
+    assert len(manifests) == 2
+
+    wide_m, valid_m = manifests[0], manifests[1]
+    assert wide_m["sheet_name"] == "WideSheet"
+    assert wide_m["ingestion_status"] == "rejected"
+    assert "11 populated columns" in wide_m["rejection_reason"]
+
+    assert valid_m["sheet_name"] == "ValidSheet"
+    assert valid_m["ingestion_status"] == "archived"
+    assert valid_m["total_rows"] == 1
+    assert valid_m["total_columns"] == 4
+    assert valid_m["is_visible_in_site"] is False
+
+
+def test_blocks_duplicate_sha256_and_original_clean_versions():
+    raw = _build_xlsx({"Leads": [["name", "email"], ["Bob", "bob@acme.com"]]})
+    raw_clean = _build_xlsx({"Leads": [["name", "email"], ["Bob", "bob@acme.com"], ["Cara", "cara@acme.com"]]})
+    client = FakeArchiveClient()
+
+    first = prepare_and_archive_file(client, "leads_original.xlsx", "Desktop/leads_original.xlsx", raw, "admin@talentops.ai")
+    assert first[0]["ingestion_status"] == "archived"
+
+    dup_hash = prepare_and_archive_file(client, "another_name.xlsx", "Desktop/another_name.xlsx", raw, "admin@talentops.ai")
+    assert dup_hash[0]["ingestion_status"] == "rejected"
+    assert dup_hash[0]["duplicate_of_manifest_id"] == first[0]["id"]
+
+    dup_clean = prepare_and_archive_file(client, "leads_clean.xlsx", "Desktop/leads_clean.xlsx", raw_clean, "admin@talentops.ai")
+    assert dup_clean[0]["ingestion_status"] == "rejected"
+    assert dup_clean[0]["duplicate_of_manifest_id"] == first[0]["id"]
+
+
+def test_blocks_synthetic_emails_and_compresses_to_jsonl_gz():
+    raw = _build_xlsx({
+        "Sheet1": [
+            ["name", "email", "company"],
+            ["Fake One", "x@unknown.com", "UnknownCo"],
+            ["Fake Two", "y@noemail.talentops", "NoEmailCo"],
+            ["Real Person", "real@company.com", "RealCo"],
+        ]
+    })
+    _, _, sheets = inspect_archive_bytes("contacts.xlsx", raw)
+    assert len(sheets) == 1
+    s = sheets[0]
+    assert s.accepted is True
+    assert s.blocked_synthetic_emails == 2
+    lines = [json.loads(l) for l in gzip.decompress(s.compressed_bytes).decode("utf-8").splitlines()]
+    assert lines[0]["email"] is None
+    assert lines[1]["email"] is None
+    assert lines[2]["email"] == "real@company.com"
+
+
+def test_quota_and_upload_failure_never_mark_archived():
+    raw = _build_xlsx({"Sheet1": [["name", "email"], ["Alice", "alice@acme.com"]]})
+
+    quota_client = FakeArchiveClient(max_bucket_bytes=10)
+    res_q = prepare_and_archive_file(quota_client, "q.xlsx", "Desktop/q.xlsx", raw, "admin@talentops.ai")
+    assert res_q[0]["ingestion_status"] == "failed"
+    assert "quota" in res_q[0]["rejection_reason"].lower()
+
+    err_client = FakeArchiveClient(fail_upload=True)
+    res_e = prepare_and_archive_file(err_client, "e.xlsx", "Desktop/e.xlsx", raw, "admin@talentops.ai")
+    assert res_e[0]["ingestion_status"] == "failed"
+    assert res_e[0]["storage_object_path"] is None
+
+
+def test_normalize_manifest_to_staging_and_signed_url():
+    engine = create_engine("sqlite:///:memory:")
+    Base.metadata.create_all(bind=engine)
+    SessionLocal = sessionmaker(bind=engine)
+
+    raw = _build_xlsx({
+        "Recruiters": [
+            ["name", "email", "company", "title"],
+            ["Jane Doe", "jane@acme.com", "Acme Corp", "Tech Recruiter"],
+            ["Blocked Synthetic", "nobody@unknown.com", "FakeCo", "Recruiter"],
+        ]
+    })
+    client = FakeArchiveClient()
+    manifests = prepare_and_archive_file(client, "recruiters.xlsx", "Desktop/recruiters.xlsx", raw, "admin@talentops.ai")
+    mid = manifests[0]["id"]
+
+    with SessionLocal() as db:
+        updated = normalize_manifest_to_staging(client, mid, db, owner_user_id=1, actor="admin@talentops.ai")
+        assert updated["ingestion_status"] == "visible_in_site"
+        assert updated["is_visible_in_site"] is True
+        assert updated["staged_record_count"] == 2
+        rows = db.query(DiscoveryStaging).all()
+        assert len(rows) == 2
+        assert rows[0].raw_email == "jane@acme.com"
+        assert rows[1].raw_email is None  # synthetic email blocked
+
+
+def test_archive_api_endpoints_and_role_guard():
+    client = FakeArchiveClient()
+    raw = _build_xlsx({"Sheet1": [["name", "email"], ["Alice", "alice@acme.com"]]})
+    manifests = prepare_and_archive_file(client, "api_test.xlsx", "Desktop/api_test.xlsx", raw, "admin@talentops.ai")
+    mid = manifests[0]["id"]
+
+    admin_user = User(id=1, email="admin@talentops.ai", role="admin")
+    test_app.dependency_overrides[get_archive_client] = lambda: client
+    test_app.dependency_overrides[get_current_user_from_request] = lambda: admin_user
+
+    try:
+        tc = TestClient(test_app)
+        resp_list = tc.get("/api/archive/manifests")
+        assert resp_list.status_code == 200
+        assert len(resp_list.json()["items"]) == 1
+
+        resp_sign = tc.post(f"/api/archive/manifests/{mid}/signed-url")
+        assert resp_sign.status_code == 200
+        data = resp_sign.json()
+        assert data["expires_in_seconds"] == 120
+        assert data["retrieval_count"] == 1
+        assert "signed" in data["signed_url"]
+    finally:
+        test_app.dependency_overrides.clear()

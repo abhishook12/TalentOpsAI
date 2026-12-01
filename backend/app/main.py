@@ -478,6 +478,9 @@ app.include_router(teams_daily.router)
 app.include_router(teams_daily.router, prefix="/api")
 from .routes import campaign_priority_intelligence
 app.include_router(campaign_priority_intelligence.router)
+from .routes import archive
+app.include_router(archive.router, tags=["TalentOps Archive"])
+app.include_router(archive.router, prefix="/api", tags=["TalentOps Archive"])
 
 
 

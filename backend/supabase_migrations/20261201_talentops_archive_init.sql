@@ -150,7 +150,7 @@ AS $$
         m.normalized_source_stem,
         m.ingestion_status
     FROM public.archive_import_manifests m
-    WHERE m.ingestion_status IN ('archived', 'normalized', 'visible_in_site')
+    WHERE m.ingestion_status IN ('archived', 'normalized', 'visible_in_site', 'orphan_cleanup_required')
       AND COALESCE(lower(trim(m.sheet_name)), '') = COALESCE(lower(trim(p_sheet_name)), '')
       AND (
           m.sha256_hash = p_sha256_hash
@@ -195,7 +195,7 @@ SET search_path = public
 AS $$
     SELECT COALESCE(SUM(archive_bytes), 0)::BIGINT
     FROM public.archive_import_manifests
-    WHERE ingestion_status IN ('archived', 'normalized', 'visible_in_site');
+    WHERE ingestion_status IN ('archived', 'normalized', 'visible_in_site', 'orphan_cleanup_required');
 $$;
 
 REVOKE ALL ON FUNCTION public.get_talentops_archive_usage_bytes() FROM PUBLIC, anon, authenticated;
@@ -249,7 +249,7 @@ BEGIN
 
     SELECT COALESCE(SUM(archive_bytes), 0)::BIGINT INTO v_committed
     FROM public.archive_import_manifests
-    WHERE ingestion_status IN ('archived', 'normalized', 'visible_in_site');
+    WHERE ingestion_status IN ('archived', 'normalized', 'visible_in_site', 'orphan_cleanup_required');
 
     SELECT COALESCE(SUM(reserved_bytes), 0)::BIGINT INTO v_active_reserved
     FROM public.archive_quota_reservations
@@ -301,7 +301,7 @@ BEGIN
 
     SELECT COALESCE(SUM(archive_bytes), 0)::BIGINT + p_archive_bytes INTO v_usage_after
     FROM public.archive_import_manifests
-    WHERE ingestion_status IN ('archived', 'normalized', 'visible_in_site')
+    WHERE ingestion_status IN ('archived', 'normalized', 'visible_in_site', 'orphan_cleanup_required')
       AND id <> p_manifest_id;
 
     UPDATE public.archive_import_manifests

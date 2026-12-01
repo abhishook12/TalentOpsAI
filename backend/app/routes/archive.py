@@ -23,9 +23,11 @@ from ..services.archive_service import (
     ArchiveConfigurationError,
     RawUploadTooLargeError,
     SupabaseArchiveClient,
+    list_orphan_manifests,
     normalize_manifest_to_staging,
     prepare_and_archive_file,
     read_upload_with_limit,
+    reconcile_orphan_manifest,
 )
 from ..services.auth_service import get_current_user_from_request
 
@@ -214,3 +216,45 @@ def normalize_archive_manifest(
         raise HTTPException(status_code=400, detail=str(exc))
     except Exception as exc:
         raise HTTPException(status_code=500, detail=f"Normalization failed: {exc}")
+
+
+@router.get("/archive/orphans")
+def list_archive_orphans(
+    limit: int = Query(default=200, ge=1, le=500),
+    current_user: User = Depends(get_current_user_from_request),
+    client: SupabaseArchiveClient = Depends(get_archive_client),
+):
+    """List archive manifests in orphan_cleanup_required state (admin/manager only)."""
+    _require_archive_role(current_user, write=True)
+    if not client.is_configured():
+        return {"configured": False, "items": []}
+    try:
+        items = list_orphan_manifests(client, limit=limit)
+        return {"configured": True, "items": items, "count": len(items)}
+    except Exception as exc:
+        raise HTTPException(status_code=502, detail=f"Failed to list orphan manifests: {exc}")
+
+
+@router.post("/archive/orphans/{manifest_id}/reconcile")
+def reconcile_archive_orphan(
+    manifest_id: int,
+    terminal_status: str = Query(default="failed"),
+    current_user: User = Depends(get_current_user_from_request),
+    client: SupabaseArchiveClient = Depends(get_archive_client),
+):
+    """Retry deletion of a stranded archive object and release quota once removed."""
+    _require_archive_role(current_user, write=True)
+    actor = current_user.email or f"user:{current_user.id}"
+    try:
+        return reconcile_orphan_manifest(
+            client=client,
+            manifest_id=manifest_id,
+            actor=actor,
+            terminal_status=terminal_status,
+        )
+    except ArchiveConfigurationError as exc:
+        raise HTTPException(status_code=503, detail=str(exc))
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc))
+    except Exception as exc:
+        raise HTTPException(status_code=500, detail=f"Orphan reconciliation failed: {exc}")

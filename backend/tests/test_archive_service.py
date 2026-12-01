@@ -18,13 +18,16 @@ from app.models.auth_models import User
 from app.models.staging_models import DiscoveryStaging
 from app.routes.archive import get_archive_client, router as archive_router
 from app.services.archive_service import (
+    CAPACITY_CONSUMING_STATUSES,
     ArchiveQuotaError,
     DuplicateManifestError,
     SupabaseArchiveClient,
     _normalize_stem,
     inspect_archive_bytes,
+    list_orphan_manifests,
     normalize_manifest_to_staging,
     prepare_and_archive_file,
+    reconcile_orphan_manifest,
 )
 from app.services.auth_service import get_current_user_from_request
 
@@ -72,7 +75,7 @@ class FakeArchiveClient(SupabaseArchiveClient):
         while True:
             batch = self.list_manifests(limit=page_size, offset=offset)
             for m in batch:
-                if m.get("ingestion_status") in ("archived", "normalized", "visible_in_site"):
+                if m.get("ingestion_status") in CAPACITY_CONSUMING_STATUSES:
                     total += int(m.get("archive_bytes") or 0)
             if len(batch) < page_size:
                 break
@@ -96,7 +99,7 @@ class FakeArchiveClient(SupabaseArchiveClient):
         while True:
             batch = self.list_manifests(limit=page_size, offset=offset)
             for m in batch:
-                if m.get("ingestion_status") not in ("archived", "normalized", "visible_in_site"):
+                if m.get("ingestion_status") not in CAPACITY_CONSUMING_STATUSES:
                     continue
                 m_sheet = (m.get("sheet_name") or "").strip().lower()
                 if m_sheet != target_sheet:
@@ -153,7 +156,7 @@ class FakeArchiveClient(SupabaseArchiveClient):
             committed = sum(
                 int(m.get("archive_bytes") or 0)
                 for m in self.manifests
-                if m.get("ingestion_status") in ("archived", "normalized", "visible_in_site")
+                if m.get("ingestion_status") in CAPACITY_CONSUMING_STATUSES
             )
             active_reserved = sum(int(r["reserved_bytes"]) for r in self.reservations if r["status"] == "active")
             if committed + active_reserved + candidate_bytes > self.max_bucket_bytes:
@@ -635,12 +638,80 @@ def test_post_upload_cleanup_failure_marks_orphan_cleanup_required():
     client.fail_commit = True
     client.fail_delete = True
     raw = _build_xlsx({"Sheet1": [["name", "email"], ["Alice", "alice@acme.com"]]})
+    _, _, sheets = inspect_archive_bytes("orphan.xlsx", raw)
+    expected_bytes = len(sheets[0].compressed_bytes)
 
     res = prepare_and_archive_file(client, "orphan.xlsx", "Desktop/orphan.xlsx", raw, "admin@talentops.ai")
     m = res[0]
     assert m["ingestion_status"] == "orphan_cleanup_required"
+    assert m["archive_bytes"] == expected_bytes
     assert m["storage_object_path"] is not None
     assert m["storage_object_path"] in client.storage
+    assert client.get_bucket_usage_bytes() == expected_bytes
     assert all(r["status"] == "released" for r in client.reservations)
     assert any(e["event_type"] == "orphan_cleanup_failed" for e in client.audit_events)
     assert not any(e["event_type"] == "orphan_cleaned" for e in client.audit_events)
+
+
+def test_orphan_counts_toward_quota_blocks_retry_and_reconciles():
+    raw1 = _build_xlsx({"Sheet1": [["name", "email"], ["Alice", "alice@acme.com"]]})
+    raw2 = _build_xlsx({"Sheet1": [["name", "email"], ["Bob", "bob@acme.com"]]})
+    _, _, s1 = inspect_archive_bytes("orphan_original.xlsx", raw1)
+    orphan_size = len(s1[0].compressed_bytes)
+
+    # Bucket only has room for 1 archive; first fails commit & cleanup -> becomes orphan consuming quota
+    client = FakeArchiveClient(max_bucket_bytes=orphan_size + 5)
+    client.fail_commit = True
+    client.fail_delete = True
+    orphan_m = prepare_and_archive_file(client, "orphan_original.xlsx", "Desktop/orphan_original.xlsx", raw1, "admin@talentops.ai")[0]
+    assert orphan_m["ingestion_status"] == "orphan_cleanup_required"
+    assert client.get_bucket_usage_bytes() == orphan_size
+
+    # 1. Identical retry (and clean variant) is blocked while orphan remains
+    client.fail_commit = False
+    retry_m = prepare_and_archive_file(client, "orphan_clean.xlsx", "Desktop/orphan_clean.xlsx", raw1, "admin@talentops.ai")[0]
+    assert retry_m["ingestion_status"] == "rejected"
+    assert retry_m["duplicate_of_manifest_id"] == orphan_m["id"]
+    assert "orphan" in retry_m["rejection_reason"].lower()
+
+    # 2. A different file is also blocked because orphan consumes the quota
+    other_m = prepare_and_archive_file(client, "other.xlsx", "Desktop/other.xlsx", raw2, "admin@talentops.ai")[0]
+    assert other_m["ingestion_status"] == "failed"
+    assert "quota" in other_m["rejection_reason"].lower()
+
+    # 3. Orphan cannot be normalized or signed-download retrieved
+    engine = create_engine("sqlite:///:memory:")
+    Base.metadata.create_all(bind=engine)
+    SessionLocal = sessionmaker(bind=engine)
+    with SessionLocal() as db:
+        with pytest.raises(ValueError, match="cannot be normalized"):
+            normalize_manifest_to_staging(client, orphan_m["id"], db, owner_user_id=1, actor="admin@talentops.ai")
+
+    admin_user = User(id=1, email="admin@talentops.ai", role="admin")
+    test_app.dependency_overrides[get_archive_client] = lambda: client
+    test_app.dependency_overrides[get_current_user_from_request] = lambda: admin_user
+    try:
+        tc = TestClient(test_app)
+        assert tc.post(f"/api/archive/manifests/{orphan_m['id']}/signed-url").status_code == 400
+        assert len(tc.get("/api/archive/orphans").json()["items"]) == 1
+
+        # Failed reconciliation preserves bytes and status
+        still_orphan = tc.post(f"/api/archive/orphans/{orphan_m['id']}/reconcile").json()
+        assert still_orphan["ingestion_status"] == "orphan_cleanup_required"
+        assert still_orphan["archive_bytes"] == orphan_size
+
+        # Successful reconciliation deletes object, frees quota, and clears storage path
+        client.fail_delete = False
+        reconciled = tc.post(f"/api/archive/orphans/{orphan_m['id']}/reconcile").json()
+        assert reconciled["ingestion_status"] == "failed"
+        assert reconciled["archive_bytes"] == 0
+        assert reconciled["storage_object_path"] is None
+        assert client.get_bucket_usage_bytes() == 0
+        assert len(client.storage) == 0
+        assert any(e["event_type"] == "orphan_cleaned" for e in client.audit_events)
+    finally:
+        test_app.dependency_overrides.clear()
+
+    # After reconciliation frees quota and clears orphan, new upload succeeds
+    ok_m = prepare_and_archive_file(client, "other.xlsx", "Desktop/other.xlsx", raw2, "admin@talentops.ai")[0]
+    assert ok_m["ingestion_status"] == "archived"

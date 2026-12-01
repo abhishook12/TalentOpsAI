@@ -44,6 +44,9 @@ BLOCKED_SYNTHETIC_EMAIL_DOMAINS = frozenset(
     {"unknown.com", "noemail.talentops", "noemail.com"}
 )
 ARCHIVE_READ_ROLES = frozenset({"admin", "superadmin", "manager", "recruiter"})
+CAPACITY_CONSUMING_STATUSES = frozenset(
+    {"archived", "normalized", "visible_in_site", "orphan_cleanup_required"}
+)
 
 
 def _utcnow_iso() -> str:
@@ -202,7 +205,7 @@ class SupabaseArchiveClient:
         while True:
             batch = self.list_manifests(limit=page_size, offset=offset)
             for m in batch:
-                if m.get("ingestion_status") in ("archived", "normalized", "visible_in_site"):
+                if m.get("ingestion_status") in CAPACITY_CONSUMING_STATUSES:
                     total += int(m.get("archive_bytes") or 0)
             if len(batch) < page_size:
                 break
@@ -274,7 +277,7 @@ class SupabaseArchiveClient:
         while True:
             batch = self.list_manifests(limit=page_size, offset=offset)
             for m in batch:
-                if m.get("ingestion_status") not in ("archived", "normalized", "visible_in_site"):
+                if m.get("ingestion_status") not in CAPACITY_CONSUMING_STATUSES:
                     continue
                 m_sheet = (m.get("sheet_name") or "").strip().lower()
                 if m_sheet != target_sheet:
@@ -652,10 +655,16 @@ def prepare_and_archive_file(
     for sheet in sheet_results:
         dup = client.find_duplicate_manifest(sha256_hash, sheet.sheet_name, safe_name)
         if dup:
-            reason = (
-                f"Duplicate source file/sheet detected (matches manifest #{dup.get('id')}: "
-                f"{dup.get('source_filename')} / {dup.get('sheet_name')})."
-            )
+            if dup.get("ingestion_status") == "orphan_cleanup_required":
+                reason = (
+                    f"Retry blocked: unresolved orphan cleanup required for manifest #{dup.get('id')} "
+                    f"({dup.get('source_filename')} / {dup.get('sheet_name')}). Reconcile the orphan first."
+                )
+            else:
+                reason = (
+                    f"Duplicate source file/sheet detected (matches manifest #{dup.get('id')}: "
+                    f"{dup.get('source_filename')} / {dup.get('sheet_name')})."
+                )
             manifest = client.create_manifest(
                 {
                     "source_filename": safe_name,
@@ -789,7 +798,7 @@ def prepare_and_archive_file(
                         "ingestion_status": "orphan_cleanup_required",
                         "rejection_reason": orphan_reason,
                         "storage_object_path": object_path,
-                        "archive_bytes": 0,
+                        "archive_bytes": len(sheet.compressed_bytes),
                     },
                 )
 
@@ -921,3 +930,55 @@ def normalize_manifest_to_staging(
         {"staged_record_count": staged_count, "skipped_synthetic_emails": skipped_synthetic},
     )
     return updated
+
+
+def list_orphan_manifests(client: SupabaseArchiveClient, limit: int = 200) -> List[Dict[str, Any]]:
+    """List archive manifests stuck in orphan_cleanup_required state."""
+    return client.list_manifests(status_filter="orphan_cleanup_required", limit=limit)
+
+
+def reconcile_orphan_manifest(
+    client: SupabaseArchiveClient,
+    manifest_id: int,
+    actor: str,
+    terminal_status: str = "failed",
+) -> Dict[str, Any]:
+    """Retry deleting a stranded archive object and free quota only once deletion succeeds."""
+    if terminal_status not in ("failed", "rejected"):
+        raise ValueError("terminal_status must be 'failed' or 'rejected'")
+    manifest = client.get_manifest(manifest_id)
+    if not manifest:
+        raise ValueError(f"Manifest #{manifest_id} not found.")
+    if manifest.get("ingestion_status") != "orphan_cleanup_required":
+        raise ValueError(
+            f"Manifest #{manifest_id} is in status '{manifest.get('ingestion_status')}', not 'orphan_cleanup_required'."
+        )
+    object_path = manifest.get("storage_object_path")
+    if not object_path:
+        raise ValueError(f"Manifest #{manifest_id} has no storage_object_path to reconcile.")
+
+    try:
+        client.delete_compressed_object(object_path)
+    except Exception as exc:
+        client.record_audit_event(
+            manifest_id,
+            "orphan_cleanup_failed",
+            actor,
+            {"object_path": object_path, "cleanup_error": str(exc)},
+        )
+        return manifest
+
+    client.record_audit_event(
+        manifest_id,
+        "orphan_cleaned",
+        actor,
+        {"object_path": object_path, "reconciled": True},
+    )
+    return client.update_manifest(
+        manifest_id,
+        {
+            "ingestion_status": terminal_status,
+            "storage_object_path": None,
+            "archive_bytes": 0,
+        },
+    )

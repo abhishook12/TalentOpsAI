@@ -4,7 +4,7 @@ import pytest
 from scripts import recover_analytics_mirror as recovery
 
 
-@pytest.mark.parametrize('failure', [None, 'corrupt', 'schema', 'replace', 'count'])
+@pytest.mark.parametrize('failure', [None, 'corrupt', 'schema', 'missing', 'replace', 'count'])
 def test_recovery(tmp_path, monkeypatch, failure):
     source = tmp_path / 'source.parquet'
     target = tmp_path / 'target.parquet'
@@ -17,6 +17,8 @@ def test_recovery(tmp_path, monkeypatch, failure):
         source.write_bytes(b'invalid footer')
     if failure == 'schema':
         schema['state_source'] = 'INTEGER'
+    if failure == 'missing':
+        schema['application_required_column'] = 'VARCHAR'
     manifest.write_text(json.dumps(schema))
     if failure == 'replace':
         monkeypatch.setattr(recovery, 'safe_replace_parquet', lambda *args: False)

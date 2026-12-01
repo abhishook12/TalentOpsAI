@@ -1,6 +1,5 @@
 from app.olap_sidecar import MemoryOLAPSidecar
 from sqlalchemy import create_engine
-from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.models.staging_models import DiscoveryStaging
@@ -45,6 +44,18 @@ def test_state_provenance_classes_are_disjoint():
     assert metrics["known_state_count"] + metrics["unknown_state_count"] == metrics["total_recruiters"]
 
 
+def test_unavailable_has_no_invented_metrics(monkeypatch):
+    sidecar = MemoryOLAPSidecar()
+    def fail():
+        raise RuntimeError('Source unavailable')
+    monkeypatch.setattr(sidecar, '_from_parquet', fail)
+    monkeypatch.setattr(sidecar, '_from_postgres', fail)
+    result = sidecar.refresh(1, force=True)
+    assert result['data_source'] == 'unavailable'
+    assert result['metrics'] == {}
+    assert 'total_recruiters' not in result
+
+
 def test_duplicate_collision_does_not_poison_the_next_batch_record(monkeypatch):
     engine = create_engine("sqlite://")
     DiscoveryStaging.__table__.create(engine)
@@ -61,7 +72,8 @@ def test_duplicate_collision_does_not_poison_the_next_batch_record(monkeypatch):
         def process(staged, _db):
             calls.append(staged.discovery_id)
             if staged.discovery_id == "one":
-                raise IntegrityError(None, None, Exception("duplicate email"))
+                _db.add(DiscoveryStaging(batch_id="batch", discovery_id="one", device_id="device", owner_user_id=1))
+                _db.flush()
             return {"status": "ENRICHED"}
 
         monkeypatch.setattr(funnel, "process_staging_record", process)

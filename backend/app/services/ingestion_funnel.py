@@ -1167,8 +1167,8 @@ class UniversalIngestionFunnel:
                 # A concurrent or legacy duplicate must not poison the whole
                 # batch transaction. Roll back first, then record an idempotent
                 # duplicate outcome in a fresh transaction.
-                logger.info("Duplicate collision for staged record #%s; treating as idempotent", staged.id)
                 db.rollback()
+                logger.info("Duplicate collision for staged record #%s; treating as idempotent", staged.id)
                 try:
                     failed_staged = db.query(DiscoveryStaging).filter(DiscoveryStaging.id == staged.id).first()
                     if failed_staged:
@@ -1182,8 +1182,8 @@ class UniversalIngestionFunnel:
                     db.rollback()
                 continue
             except Exception as e:
-                logger.error("Error processing record #%s through Funnel: %s", staged.id, e)
                 db.rollback()
+                logger.error("Error processing record #%s through Funnel: %s", staged.id, e)
                 try:
                     failed_staged = db.query(DiscoveryStaging).filter(DiscoveryStaging.id == staged.id).first()
                     if failed_staged:

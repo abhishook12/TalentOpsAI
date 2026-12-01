@@ -6,6 +6,7 @@ import shutil
 import urllib.request
 import urllib.error
 import gc
+from contextlib import contextmanager
 import duckdb
 import pandas as pd
 from typing import List, Dict, Any
@@ -16,6 +17,49 @@ except ImportError:
     from ..services.recruiter_store import PARQUET_FILE, recruiter_store, safe_duckdb_connect
 
 logger = logging.getLogger("parquet_writer")
+
+
+@contextmanager
+def parquet_write_lock(target_path: str, timeout: float = 30.0):
+    """Serialize writers across processes so a complete Parquet file is swapped once."""
+    lock_path = f"{target_path}.write.lock"
+    deadline = time.monotonic() + timeout
+    descriptor = None
+    while descriptor is None:
+        try:
+            descriptor = os.open(lock_path, os.O_CREAT | os.O_EXCL | os.O_WRONLY)
+        except FileExistsError:
+            if time.monotonic() >= deadline:
+                raise TimeoutError("Timed out waiting for the Parquet write lock")
+            time.sleep(0.1)
+    try:
+        os.write(descriptor, str(os.getpid()).encode())
+        yield
+    finally:
+        os.close(descriptor)
+        try:
+            os.unlink(lock_path)
+        except FileNotFoundError:
+            pass
+
+
+def validate_parquet_candidate(path: str, expected_columns=None) -> int:
+    """Verify footer readability, schema continuity, and a count before replacement."""
+    con = safe_duckdb_connect(threads=1)
+    try:
+        quoted = path.replace(os.sep, "/").replace("'", "''")
+        schema = con.execute(f"DESCRIBE SELECT * FROM read_parquet('{quoted}')").fetchall()
+        columns = [row[0] for row in schema]
+        if not columns or "recruiter_id" not in columns:
+            raise ValueError("Candidate Parquet is missing the recruiter_id schema column")
+        if expected_columns and columns != list(expected_columns):
+            raise ValueError("Candidate Parquet schema differs from the active mirror")
+        row_count = con.execute(f"SELECT COUNT(*) FROM read_parquet('{quoted}')").fetchone()[0]
+        if row_count is None:
+            raise ValueError("Candidate Parquet count could not be read")
+        return int(row_count)
+    finally:
+        con.close()
 
 
 def safe_replace_parquet(temp_path: str, target_path: str, max_retries: int = 5, retry_delay: float = 0.5) -> bool:
@@ -67,6 +111,19 @@ class ParquetWriter:
         """Get the current maximum recruiter_id."""
         if not os.path.exists(PARQUET_FILE):
             return 0
+
+    def _replace_validated(self, temp_path: str, expected_columns) -> None:
+        row_count = validate_parquet_candidate(temp_path, expected_columns)
+        if os.path.exists(PARQUET_FILE):
+            # Preserve only a mirror that passes the same integrity checks.
+            try:
+                validate_parquet_candidate(PARQUET_FILE, expected_columns)
+                shutil.copy2(PARQUET_FILE, f"{PARQUET_FILE}.last-known-good")
+            except Exception as exc:
+                logger.warning("Active Parquet was not eligible for last-known-good backup: %s", exc)
+        if not safe_replace_parquet(temp_path, PARQUET_FILE):
+            raise RuntimeError("Could not atomically replace the Parquet mirror")
+        logger.info("Validated and replaced Parquet mirror with %s rows", row_count)
         try:
             res = con.execute(f"SELECT MAX(recruiter_id) FROM read_parquet('{PARQUET_FILE.replace(os.sep, '/')}')").fetchone()
             return int(res[0]) if res and res[0] is not None else 0
@@ -103,7 +160,7 @@ class ParquetWriter:
         if not records:
             return 0
 
-        with self._lock:
+        with self._lock, parquet_write_lock(PARQUET_FILE):
             start_time = time.time()
             con = safe_duckdb_connect(threads=1)
             
@@ -137,8 +194,7 @@ class ParquetWriter:
                         ) TO '{tmp_file.replace(os.sep, '/')}' (FORMAT PARQUET)
                     """)
                     
-                # Atomic swap with Windows mmap collision resilience
-                safe_replace_parquet(tmp_file, PARQUET_FILE)
+                self._replace_validated(tmp_file, list(schema_cols) if schema_cols else None)
                 logger.info(f"Appended {len(records)} records to Parquet in {time.time() - start_time:.2f}s")
                 
                 # Reload the read replica
@@ -165,7 +221,7 @@ class ParquetWriter:
         if not valid_updates:
             return 0
 
-        with self._lock:
+        with self._lock, parquet_write_lock(PARQUET_FILE):
             if not os.path.exists(PARQUET_FILE):
                 return 0
 
@@ -209,8 +265,7 @@ class ParquetWriter:
                 """)
                 con.close()
                 
-                # Atomic swap with Windows mmap collision resilience
-                safe_replace_parquet(tmp_file, PARQUET_FILE)
+                self._replace_validated(tmp_file, base_cols)
                 logger.info(f"Updated {len(valid_updates)} records in Parquet via DuckDB in {time.time() - start_time:.2f}s")
                 
                 # Reload the read replica

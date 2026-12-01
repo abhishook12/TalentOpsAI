@@ -42,6 +42,7 @@ import logging
 from datetime import datetime, timezone
 from typing import Dict, Any, List, Optional, Tuple
 from sqlalchemy.orm import Session
+from sqlalchemy.exc import IntegrityError
 
 from sqlalchemy import func as sqlfunc
 
@@ -1162,6 +1163,24 @@ class UniversalIngestionFunnel:
                         results["contacts_captured"] += 1
                     elif e_type == ENTITY_MARKET_SIGNAL:
                         results["signals_captured"] += 1
+            except IntegrityError as e:
+                # A concurrent or legacy duplicate must not poison the whole
+                # batch transaction. Roll back first, then record an idempotent
+                # duplicate outcome in a fresh transaction.
+                logger.info("Duplicate collision for staged record #%s; treating as idempotent", staged.id)
+                db.rollback()
+                try:
+                    failed_staged = db.query(DiscoveryStaging).filter(DiscoveryStaging.id == staged.id).first()
+                    if failed_staged:
+                        failed_staged.processing_status = 'committed'
+                        failed_staged.decision = 'DUPLICATE'
+                        failed_staged.decision_reason = 'Existing recruiter already owns the unique contact identifier.'
+                        failed_staged.processed_at = datetime.now(timezone.utc)
+                        db.commit()
+                        results["enriched_existing"] += 1
+                except Exception:
+                    db.rollback()
+                continue
             except Exception as e:
                 logger.error("Error processing record #%s through Funnel: %s", staged.id, e)
                 db.rollback()

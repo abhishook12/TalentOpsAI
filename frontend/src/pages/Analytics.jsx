@@ -216,7 +216,8 @@ export default function Analytics() {
 
   const visits = analyticsData?.visits;
   const stateData = useMemo(() => analyticsData?.stateData || [], [analyticsData?.stateData]);
-  const dq = analyticsData?.dq;
+  const dataQuality = analyticsData?.dq;
+  const dq = dataQuality?.metrics || {};
 
   const dailyData = useMemo(
     () => (visits?.daily || []).map((r) => ({ day: formatDay(r.day), visits: r.visits })),
@@ -315,15 +316,25 @@ export default function Analytics() {
       {/* State Extraction Intelligence */}
       <SylvaCard
         title="State Extraction Intelligence"
-        subtitle="Geographic grounding coverage across recruiter profiles."
+        subtitle={`Geographic grounding across one ${dataQuality?.data_source || 'unavailable'} population.`}
         stagger
       >
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: 10, marginBottom: 14 }}>
           <SylvaMetricCard label="Known State" numericValue={dq?.known_state_count || 0} tone="lime" icon={MapPin} />
           <SylvaMetricCard label="Explicit State" numericValue={dq?.explicit_state_count || 0} tone="sky" icon={Target} />
           <SylvaMetricCard label="Inferred State" numericValue={dq?.inferred_state_count || 0} tone="sand" icon={Wand2} />
+          <SylvaMetricCard label="Unprovenanced State" numericValue={dq?.unprovenanced_state_count || 0} tone="neutral" icon={Info} />
           <SylvaMetricCard label="Unknown State" numericValue={dq?.unknown_state_count || 0} tone="coral" icon={AlertTriangle} />
         </div>
+        {(!dataQuality?.source_healthy || dataQuality?.is_stale) && (
+          <div
+            role="status"
+            style={{ marginBottom: 14, padding: '10px 14px', borderRadius: 14, background: 'rgba(239, 120, 91, 0.12)', border: '1px solid rgba(239, 120, 91, 0.4)', color: 'var(--text)', fontSize: 12.5 }}
+          >
+            <strong>Data quality is degraded{dataQuality?.is_stale ? ' or stale' : ''}.</strong>{' '}
+            {dataQuality?.degraded_reason || 'Metrics are temporarily unavailable.'}
+          </div>
+        )}
         <div
           style={{
             display: 'flex',
@@ -339,7 +350,7 @@ export default function Analytics() {
         >
           <Info size={15} style={{ color: 'var(--brand)', flexShrink: 0 }} />
           <span>
-            <strong style={{ color: 'var(--text)' }}>Unknown State Records:</strong> Records lacking parsable state, city, or employer HQ metadata until enriched.
+            <strong style={{ color: 'var(--text)' }}>State definitions:</strong> Explicit states come from direct fields. Inferred states are derived. Unprovenanced states are legacy values without a recorded source. Unknown states have no parsable value.
           </span>
         </div>
       </SylvaCard>

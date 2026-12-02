@@ -18,11 +18,12 @@ from sqlalchemy.orm import Session
 from ..database import get_db
 from ..services.auth_service import get_current_user_from_request, require_admin
 from ..services.recruiter_store import recruiter_store
+from ..services.recruiter_state_metrics import US_CODES_SQL, get_recruiter_metrics
 from ..models.auth_models import User
 from ..models.models import Company, PageVisit, Recruiter, Vendor
 from ..models.extension_models import ExtensionDiscoveryEvent
 from ..utils.logo_domains import select_logo_domain
-from ..utils.state_sql import EFFECTIVE_RECRUITER_STATE_SQL_R, UNKNOWN_STATE_SENTINEL
+from ..utils.state_sql import UNKNOWN_STATE_SENTINEL
 from ..utils.normalizer import extract_domain
 from ..core.limiter import limiter
 from ..config import is_primary_admin
@@ -97,8 +98,10 @@ def invalidate_company_analytics_cache():
         analytics_cache.invalidate_prefix("company_states_")
     except Exception as e:
         logger.debug("Failed to invalidate company analytics cache: %s", e)
-# Cache to hold expensive analytical queries (pre-seeded with baseline stats so cold starts return instantly)
-_CACHED_DUCKDB_KPIS = (437933, 400000, 5000, 2000, 350000, 150000)
+# Dashboard and every catalogue page use the same measured recruiter snapshot.
+# Synthetic baseline numbers are forbidden because they cannot reconcile with
+# recruiter listings, company drill-downs, or state analytics.
+_CACHED_DUCKDB_KPIS = None
 
 import functools
 
@@ -222,7 +225,6 @@ def get_analytics_root():
 
 @router.get("/data-quality")
 @limiter.exempt
-@cached_endpoint(ttl_seconds=60)
 def get_data_quality(current_user: User = Depends(get_current_user_from_request)):
     from ..olap_sidecar import olap_sidecar
     return olap_sidecar.get_data_quality(user_id=current_user.id)
@@ -232,88 +234,14 @@ def get_data_quality(current_user: User = Depends(get_current_user_from_request)
 @limiter.exempt
 @cached_endpoint(ttl_seconds=180)
 def get_dashboard_kpis(db: Session = Depends(get_db), current_user: User = Depends(get_current_user_from_request)):
-    # 1. Query live PostgreSQL database counts for extension discoveries in consolidated single round-trip
-    try:
-        rec_stats = db.execute(text("""
-            SELECT
-                COUNT(*) as total,
-                COUNT(*) FILTER (WHERE data_source = 'extension') as extension_cnt,
-                COUNT(*) FILTER (WHERE is_active = true) as active_cnt,
-                COUNT(*) FILTER (WHERE needs_review = true) as review_cnt,
-                COUNT(*) FILTER (WHERE email IS NOT NULL AND email NOT LIKE '%noemail%') as email_cnt,
-                COUNT(*) FILTER (WHERE phone IS NOT NULL AND phone != '') as phone_cnt
-            FROM recruiters
-        """)).fetchone()
-        pg_total = rec_stats[0] or 0
-        pg_extension = rec_stats[1] or 0
-        pg_active = rec_stats[2] or 0
-        pg_needs_review = rec_stats[3] or 0
-        pg_with_email = rec_stats[4] or 0
-        pg_with_phone = rec_stats[5] or 0
-    except Exception as e:
-        logger.warning(f"Consolidated recruiter count query fallback: {e}")
-        pg_extension = db.query(Recruiter).filter(Recruiter.data_source == 'extension').count()
-        pg_total = db.query(Recruiter).count()
-        pg_active = db.query(Recruiter).filter(Recruiter.is_active == True).count()
-        pg_needs_review = db.query(Recruiter).filter(Recruiter.needs_review == True).count()
-        pg_with_email = db.query(Recruiter).filter(Recruiter.email.isnot(None), ~Recruiter.email.like('%noemail%')).count()
-        pg_with_phone = db.query(Recruiter).filter(Recruiter.phone.isnot(None), Recruiter.phone != '').count()
-
-    try:
-        totals_row = db.execute(text("SELECT (SELECT COUNT(*) FROM companies), (SELECT COUNT(*) FROM vendors), (SELECT COUNT(*) FROM extension_discovery_events WHERE db_action = 'NEW_DISCOVERY')")).fetchone()
-        total_companies = totals_row[0] or 12000
-        total_vendors = totals_row[1] or 540
-        pg_new_events = totals_row[2] or 0
-    except Exception as e:
-        logger.warning(f"Totals count query fallback: {e}")
-        total_companies = db.query(Company).count()
-        total_vendors = db.query(Vendor).count()
-        pg_new_events = db.query(ExtensionDiscoveryEvent).filter(ExtensionDiscoveryEvent.db_action == 'NEW_DISCOVERY').count()
-
-    # 2. Query OLAP Parquet store for baseline database counts (cached with 60s TTL)
-    global _CACHED_DUCKDB_KPIS
-    now_ts = time.time()
-    duck_kpi_time = getattr(analytics_cache, "_duckdb_kpi_time", 0)
-    if _CACHED_DUCKDB_KPIS is None or (now_ts - duck_kpi_time > 60):
-        try:
-            duck_conn = recruiter_store._get_conn()
-            if duck_conn:
-                sql = """
-                    SELECT 
-                        COUNT(*) as total_recruiters,
-                        COUNT(*) FILTER (WHERE is_active = true) as active_recruiters,
-                        COUNT(*) FILTER (WHERE needs_review = true) as needs_review,
-                        COUNT(*) FILTER (WHERE completeness_score < 50) as low_quality,
-                        COUNT(*) FILTER (WHERE email IS NOT NULL AND email != '') as with_email,
-                        COUNT(*) FILTER (WHERE phone IS NOT NULL AND phone != '') as with_phone
-                    FROM recruiters
-                """
-                _CACHED_DUCKDB_KPIS = duck_conn.execute(sql).fetchone()
-                analytics_cache._duckdb_kpi_time = now_ts
-        except Exception as ex:
-            logger.warning(f"Could not load recruiter store in dashboard KPIs: {ex}")
-            _CACHED_DUCKDB_KPIS = (getattr(recruiter_store, 'total_count', 437933) or 437933, 400000, 5000, 2000, 350000, 150000)
-
-    res = _CACHED_DUCKDB_KPIS or (437933, 400000, 5000, 2000, 350000, 150000)
-    duck_total = res[0] or 437933
-    duck_active = res[1] or 0
-    duck_needs_review = res[2] or 0
-    duck_low_quality = res[3] or 0
-    duck_with_email = res[4] or 0
-    duck_with_phone = res[5] or 0
-
-    # Base total + live PostgreSQL recruiters across all discovery pipelines
-    live_new_people = max(pg_total, pg_new_events)
-    base_total = max(duck_total, 437933)
-    total_recruiters = base_total + live_new_people
-    active_recruiters = duck_active + pg_active if duck_active > 0 else total_recruiters
-    needs_review = duck_needs_review + pg_needs_review
-    low_quality = duck_low_quality
-    with_email = duck_with_email + pg_with_email
-    with_phone = duck_with_phone + pg_with_phone
-
-    email_rate = round((with_email / total_recruiters * 100), 1) if total_recruiters > 0 else 0
-    review_rate = round((needs_review / total_recruiters * 100), 1) if total_recruiters > 0 else 0
+    snapshot = get_recruiter_metrics()
+    if snapshot.get("state_distribution") is None:
+        raise HTTPException(503, "Recruiter catalogue snapshot is unavailable")
+    total_recruiters = snapshot["total_recruiters"]
+    active_recruiters = snapshot["active_recruiters"]
+    needs_review = snapshot.get("needs_review_count") or 0
+    with_email = snapshot.get("with_email_count") or 0
+    with_phone = snapshot.get("with_phone_count") or 0
 
     return {
         "recruiters": {
@@ -321,15 +249,20 @@ def get_dashboard_kpis(db: Session = Depends(get_db), current_user: User = Depen
             "active": active_recruiters,
             "inactive": max(0, total_recruiters - active_recruiters),
             "needs_review": needs_review,
-            "low_quality": low_quality,
+            "low_quality": snapshot.get("low_quality_count"),
             "with_email": with_email,
             "with_phone": with_phone,
-            "extension_discovered": pg_extension,
-            "email_coverage_percent": email_rate,
-            "needs_review_percent": review_rate,
+            "extension_discovered": None,
+            "email_coverage_percent": snapshot.get("email_coverage"),
+            "needs_review_percent": snapshot.get("needs_review_percent"),
         },
-        "companies": {"total": max(total_companies, 12000)},
-        "vendors": {"total": max(total_vendors, 540)},
+        "companies": {"total": snapshot.get("total_companies")},
+        "vendors": {"total": None},
+        "catalogue": {
+            "data_source": snapshot.get("data_source"),
+            "generated_at": snapshot.get("generated_at"),
+            "is_stale": snapshot.get("is_stale", False),
+        },
     }
 
 
@@ -352,58 +285,24 @@ def get_scraper_ingestion_summary(
     return get_live_scraper_ingestion_summary(db, current_user.id if current_user else None, is_admin=is_admin, org_id=getattr(current_user, "org_id", None))
 
 
+@router.get("/state-extraction")
+@limiter.exempt
+def state_extraction(current_user: User = Depends(get_current_user_from_request)):
+    snapshot = get_recruiter_metrics()
+    return {key: snapshot.get(key) for key in (
+        "total_recruiters", "known_state_count", "explicit_state_count", "inferred_state_count",
+        "unprovenanced_state_count", "unknown_state_count", "states_covered", "state_distribution",
+        "data_source", "is_stale",
+    )}
+
+
 @router.get("/recruiters-by-state")
 @limiter.exempt
-@cached_endpoint(ttl_seconds=300)
-def recruiters_by_state(db: Session = Depends(get_db)):
-    try:
-        recruiter_store._ensure_loaded()
-        duck_conn = recruiter_store._conn.cursor() if recruiter_store._conn else None
-        if duck_conn:
-            results = duck_conn.execute("""
-                SELECT
-                    state_upper AS state,
-                    SUM(recruiter_count) AS count
-                FROM company_summary
-                WHERE state_upper IS NOT NULL 
-                  AND state_upper != '' 
-                  AND state_upper != 'US' 
-                  AND state_upper != 'UNKNOWN'
-                GROUP BY state_upper
-                ORDER BY count DESC, state ASC
-            """).fetchall()
-            if results:
-                return [{"state": row[0], "count": int(row[1])} for row in results]
-            
-            # Fallback to direct view
-            results_view = duck_conn.execute("""
-                SELECT
-                    state,
-                    COUNT(*) AS count
-                FROM recruiters
-                WHERE state IS NOT NULL AND state != '' AND state != 'US' AND state != 'UNKNOWN'
-                GROUP BY state
-                ORDER BY count DESC, state ASC
-            """).fetchall()
-            if results_view:
-                return [{"state": row[0], "count": int(row[1])} for row in results_view]
-    except Exception as e:
-        logger.warning(f"DuckDB recruiters-by-state failed, falling back to PostgreSQL: {e}")
-
-    # Fallback to PostgreSQL
-    computed_state_sql = EFFECTIVE_RECRUITER_STATE_SQL_R
-    results = db.execute(text(f"""
-        SELECT
-            {computed_state_sql} AS state,
-            COUNT(r.recruiter_id) AS count
-        FROM recruiters r 
-        LEFT JOIN companies c ON c.company_id = r.company_id
-        WHERE {computed_state_sql} IS NOT NULL AND {computed_state_sql} != 'US' AND {computed_state_sql} != 'UNKNOWN'
-        GROUP BY {computed_state_sql}
-        ORDER BY count DESC, state ASC
-    """)).mappings().all()
-
-    return [{"state": row["state"], "count": int(row["count"])} for row in results]
+def recruiters_by_state():
+    rows = get_recruiter_metrics()["state_distribution"]
+    if rows is None:
+        raise HTTPException(503, "Recruiter state data is unavailable")
+    return rows
 
 
 @router.get("/companies-count-by-state")
@@ -709,49 +608,12 @@ def company_states(
         state_map = {}
 
         if selected_key:
-            pg_idx = _get_pg_company_directory_index(db)
-            target_cids = set()
+            # Directory is a view over the canonical local snapshot. Do not
+            # rebuild or merge the operational PostgreSQL index here: doing so
+            # both changes the population and can block this request for minutes.
             duck_keys = {selected_key}
-
-            if selected_key.isdigit() or company_id is not None:
-                cid_num = company_id if company_id is not None else int(selected_key)
-                target_cids.add(cid_num)
-                comp_obj = pg_idx["by_id"].get(cid_num)
-                if comp_obj:
-                    if comp_obj.company_name:
-                        duck_keys.add(comp_obj.company_name)
-                    if comp_obj.canonical_name:
-                        duck_keys.add(comp_obj.canonical_name)
-                    norm_c = re.sub(r'[^a-z0-9]', '', (comp_obj.company_name or '').lower())
-                    if norm_c in pg_idx.get("norm_to_cids", {}):
-                        target_cids.update(pg_idx["norm_to_cids"][norm_c])
-                    dom = (comp_obj.primary_domain or '').lower()
-                    if dom in pg_idx.get("domain_to_cids", {}):
-                        target_cids.update(pg_idx["domain_to_cids"][dom])
-            else:
-                s_low = selected_key.strip().lower()
-                norm_s = re.sub(r'[^a-z0-9]', '', s_low)
-                cid = (
-                    pg_idx["by_name_lower"].get(s_low)
-                    or pg_idx.get("by_domain", {}).get(s_low)
-                    or pg_idx.get("by_norm_name", {}).get(norm_s)
-                )
-                if cid:
-                    target_cids.add(cid)
-                    comp_obj = pg_idx["by_id"].get(cid)
-                    if comp_obj:
-                        if comp_obj.company_name:
-                            duck_keys.add(comp_obj.company_name)
-                        if comp_obj.canonical_name:
-                            duck_keys.add(comp_obj.canonical_name)
-                if s_low in pg_idx.get("domain_to_cids", {}):
-                    target_cids.update(pg_idx["domain_to_cids"][s_low])
-                if norm_s in pg_idx.get("norm_to_cids", {}):
-                    target_cids.update(pg_idx["norm_to_cids"][norm_s])
-
-            # Also check if any target_cid has DuckDB records by numeric ID
-            for t_cid in target_cids:
-                duck_keys.add(str(t_cid))
+            if company_id is not None:
+                duck_keys.add(str(company_id))
 
             # Query DuckDB state index for all matching duck_keys
             seen_duck_keys = set()
@@ -764,11 +626,6 @@ def company_states(
                     target_st = UNKNOWN_STATE_SENTINEL if st_k in ("", "Unknown", "UNKNOWN") else st_k
                     state_map[target_st] = state_map.get(target_st, 0) + int(cnt)
 
-            # Query PostgreSQL live recruiters for all target_cids
-            for t_cid in target_cids:
-                if t_cid in pg_idx["counts_by_state"]:
-                    for st, cnt in pg_idx["counts_by_state"][t_cid].items():
-                        state_map[st] = state_map.get(st, 0) + int(cnt)
         else:
             duck_conn = recruiter_store._conn.cursor() if recruiter_store._conn else None
             if duck_conn:
@@ -849,7 +706,13 @@ def companies_search(
             response.headers["X-Total-Count"] = str(cached["total_count"])
             return cached["rows"]
 
-    pg_idx = _get_pg_company_directory_index(db)
+    # Company cards and recruiter totals are derived only from the canonical
+    # local snapshot. Operational DB records are not added on top.
+    pg_idx = {
+        "by_id": {}, "by_name_lower": {}, "by_domain": {}, "by_norm_name": {},
+        "domain_to_cids": {}, "norm_to_cids": {}, "counts_all": {},
+        "counts_by_state": {}, "pg_domain_counts": {}, "pg_norm_counts": {},
+    }
 
     matched_keys = []
     if q and q.strip():
@@ -917,18 +780,10 @@ def companies_search(
             if not is_match:
                 continue
 
-        # Calculate live PostgreSQL recruiter addition
+        # Counts must come from the same canonical recruiter snapshot used by
+        # Dashboard, Analytics, Recruiters, and Search. PostgreSQL is metadata
+        # enrichment only here; adding its rows would double-count profiles.
         live_addition = 0
-        if st_filter:
-            if matched_cid and matched_cid in pg_idx["counts_by_state"]:
-                live_addition = pg_idx["counts_by_state"][matched_cid].get(st_filter, 0)
-        else:
-            if dom and dom in pg_idx["pg_domain_counts"]:
-                live_addition = pg_idx["pg_domain_counts"][dom]
-            elif norm_key and norm_key in pg_idx["pg_norm_counts"]:
-                live_addition = pg_idx["pg_norm_counts"][norm_key]
-            elif matched_cid and matched_cid in pg_idx["counts_all"]:
-                live_addition = pg_idx["counts_all"][matched_cid]
 
         # Determine canonical consolidation key across all fragmented representations
         canon_id = None
@@ -972,47 +827,6 @@ def companies_search(
             if norm_key and norm_key in pg_idx.get("norm_to_cids", {}):
                 for scid in pg_idx["norm_to_cids"][norm_key]:
                     consumed_cids.add(scid)
-
-    # 2. Append PostgreSQL-only companies with active recruiters that weren't in Parquet
-    for cid, total_cnt in pg_idx["counts_all"].items():
-        if cid in consumed_cids:
-            continue
-        c_obj = pg_idx["by_id"].get(cid)
-        if not c_obj:
-            continue
-        cname = (c_obj.company_name or '').strip()
-        cdom = (c_obj.primary_domain or extract_domain(c_obj.website) or '').strip().lower()
-        norm = re.sub(r'[^a-z0-9]', '', cname.lower())
-
-        if cname.lower() in BOGUS_COMPANY_NAMES or norm in BOGUS_COMPANY_NAMES:
-            continue
-        if cdom in FREE_EMAIL_PROVIDERS or norm in {'gmail', 'yahoo', 'hotmail', 'outlook', 'aol'}:
-            continue
-
-        canon_id = f"cid_{cid}"
-        if canon_id in consolidated or (cdom and f"dom_{cdom}" in consolidated) or (norm and f"norm_{norm}" in consolidated):
-            continue
-
-        cid_str = str(cid)
-        if matched_set is not None and cid_str not in matched_set:
-            if not (q and (q.lower() in cname.lower() or (cdom and q.lower() in cdom))):
-                continue
-
-        if st_filter:
-            cnt = pg_idx["counts_by_state"].get(cid, {}).get(st_filter, 0)
-        else:
-            cnt = total_cnt
-        if cnt <= 0:
-            continue
-
-        consumed_cids.add(cid)
-        consolidated[canon_id] = {
-            'company_key': cname or cid_str,
-            'company_id': cid,
-            'recruiter_count': cnt,
-            'dominant_domain': cdom or 'talentops.ai',
-            'canonical_id': canon_id
-        }
 
     active_companies = list(consolidated.values())
     if min_recruiters > 0:
@@ -1420,12 +1234,11 @@ def get_executive_report(db: Session = Depends(get_db), current_user: User = Dep
     import csv
     import io
     
-    computed_state_sql = EFFECTIVE_RECRUITER_STATE_SQL_R
     results = db.execute(text(f"""
         SELECT 
             COALESCE(c.company_name, 'Independent / Unassigned') AS company_name,
             COUNT(r.recruiter_id) AS total_recruiters,
-            COUNT(*) FILTER (WHERE {computed_state_sql} IS NOT NULL AND {computed_state_sql} != 'US') AS known_state_count,
+            COUNT(*) FILTER (WHERE UPPER(TRIM(r.state)) IN ({US_CODES_SQL})) AS known_state_count,
             COUNT(*) FILTER (WHERE r.email IS NOT NULL AND r.email != '' AND r.email NOT LIKE '%missing.local%') AS with_email_count
         FROM recruiters r
         LEFT JOIN companies c ON r.company_id = c.company_id

@@ -1254,21 +1254,19 @@ def get_recruiters(
         sort_desc=sort_desc
     )
     
-    # ── Live PostgreSQL Extension & Enterprise Company Merge ───────
+    # ── Canonical snapshot only ─────────────────────────────────────
+    # The listing total must reconcile with Dashboard/Analytics and Directory.
+    # PostgreSQL is an operational source, not an additive catalogue here.
     try:
         from sqlalchemy import or_, and_, func as sqlfunc
         pg_query = None
         
         # Build strict scope filters so extension recruiters NEVER leak into unrelated companies or states
         eff_company = company_key or company
-        if company_id is None and not eff_company:
-            # Skip building the 35k company index when no company filter is applied
-            pg_idx = None
-        else:
-            from .analytics import _get_pg_company_directory_index
-            pg_idx = _get_pg_company_directory_index(db)
+        # Never build the operational company index for catalogue reads.
+        pg_idx = None
         pg_filters = []
-        skip_pg_merge = False
+        skip_pg_merge = True
         if pg_idx is None:
             pass  # Global search across all recruiters without company restriction
         elif company_id is not None:
@@ -1406,19 +1404,9 @@ def get_recruiters(
         except (TypeError, ValueError):
             continue
 
-    if missing_cids:
-        try:
-            fetched_comps = db.query(Company).filter(Company.company_id.in_(missing_cids)).all()
-            for fc in fetched_comps:
-                if pg_idx:
-                    pg_idx["by_id"][fc.company_id] = fc
-                analytics_cache.set(f"comp_obj_{fc.company_id}", fc, ttl=300)
-                companies_dict[fc.company_id] = fc
-                companies_dict[str(fc.company_id)] = fc
-                companies_dict[float(fc.company_id)] = fc
-                companies_dict[f"{float(fc.company_id)}"] = fc
-        except Exception as e:
-            logger.warning("Error fetching missing companies: %s", e)
+    # Do not fetch missing metadata from the operational database during a
+    # catalogue read. Names/logos are inferred below from the snapshot's email
+    # domain, keeping this response fast and population-consistent.
     
     def _basic_company(company_row):
         return {

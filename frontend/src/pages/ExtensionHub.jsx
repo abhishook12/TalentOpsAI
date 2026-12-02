@@ -18,9 +18,10 @@ export default function ExtensionHub() {
     else setIsRefreshing(true);
 
     try {
-      const [codesRes, summaryRes, feedRes, harvestStatsRes] = await Promise.all([
+      const [codesRes, summaryRes, catalogRes, feedRes, harvestStatsRes] = await Promise.all([
         api.get('/recruiters/extension/codes').catch(() => ({ data: [] })),
         api.get('/recruiters/extension/live-summary').catch(() => ({ data: null })),
+        api.get('/analytics/dashboard').catch(() => ({ data: null })),
         api.get('/recruiters/extension/live-feed?limit=10').catch(() => ({ data: { feed: [] } })),
         api.get('/api/enrichment/web-harvest-stats').catch(() => ({ data: null })),
       ]);
@@ -32,7 +33,13 @@ export default function ExtensionHub() {
         ? rawCodes.codes
         : [];
       setCodes(parsedCodes);
-      if (summaryRes?.data && typeof summaryRes.data === 'object') setSummary(summaryRes.data);
+      const extensionSummary = summaryRes?.data && typeof summaryRes.data === 'object' ? summaryRes.data : {};
+      const catalog = catalogRes?.data;
+      setSummary({
+        ...extensionSummary,
+        total_recruiters: catalog?.recruiters?.total ?? null,
+        total_companies: catalog?.companies?.total ?? null,
+      });
       if (Array.isArray(feedRes?.data?.feed)) setLiveFeed(feedRes.data.feed);
       if (harvestStatsRes?.data?.web_harvest_engine) setHarvestStats(harvestStatsRes.data.web_harvest_engine);
     } catch (e) {
@@ -135,7 +142,7 @@ export default function ExtensionHub() {
             <Users size={16} color="var(--text-secondary)" />
           </div>
           <div style={{ fontSize: 22, fontWeight: 800, color: 'var(--text-primary)' }}>
-            {summary?.total_recruiters ? summary.total_recruiters.toLocaleString() : '87,419'}
+            {summary?.total_recruiters != null ? summary.total_recruiters.toLocaleString() : 'Unavailable'}
           </div>
           <span style={{ fontSize: 11, color: 'var(--good)', fontWeight: 600 }}>● Network verified</span>
         </div>
@@ -146,7 +153,7 @@ export default function ExtensionHub() {
             <Building size={16} color="var(--text-muted)" />
           </div>
           <div style={{ fontSize: 22, fontWeight: 800, color: 'var(--text-primary)' }}>
-            {summary?.total_companies ? summary.total_companies.toLocaleString() : '12,850'}
+            {summary?.total_companies != null ? summary.total_companies.toLocaleString() : 'Unavailable'}
           </div>
           <span style={{ fontSize: 11, color: 'var(--text-muted)', fontWeight: 600 }}>Direct corporate domains</span>
         </div>
@@ -157,7 +164,7 @@ export default function ExtensionHub() {
             <Wifi size={16} color="var(--good)" />
           </div>
           <div style={{ fontSize: 22, fontWeight: 800, color: 'var(--text-primary)' }}>
-            {summary?.active_scouts ? summary.active_scouts : '16'} Connected
+            {summary?.active_scouts != null ? summary.active_scouts : 0} Connected
           </div>
           <span style={{ fontSize: 11, color: 'var(--text-muted)' }}>Real-time telemetry</span>
         </div>
@@ -205,7 +212,7 @@ export default function ExtensionHub() {
             background: 'var(--float)', border: '1px solid var(--card-border)', borderRadius: 10, padding: '8px 12px', marginTop: 6
           }}>
             <span style={{ fontFamily: 'var(--mono)', fontSize: 15, fontWeight: 700, color: 'var(--text-primary)', letterSpacing: 1 }}>
-              {activeCode || 'Generate a one-time code'}
+              {activeCode}
             </span>
             <button
               onClick={() => {

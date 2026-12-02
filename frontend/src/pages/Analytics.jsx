@@ -27,7 +27,7 @@ import {
   Wand2,
   Eye,
   HeartPulse,
-  Info,
+
   Loader2,
   Layers,
   Search,
@@ -45,7 +45,7 @@ import {
 
 const STATE_FULL_NAMES = {
   AL: 'Alabama', AK: 'Alaska', AZ: 'Arizona', AR: 'Arkansas', CA: 'California', CO: 'Colorado', CT: 'Connecticut',
-  DE: 'Delaware', FL: 'Florida', GA: 'Georgia', HI: 'Hawaii', ID: 'Idaho', IL: 'Illinois', IN: 'Indiana', IA: 'Iowa',
+  DC: 'District of Columbia', DE: 'Delaware', FL: 'Florida', GA: 'Georgia', HI: 'Hawaii', ID: 'Idaho', IL: 'Illinois', IN: 'Indiana', IA: 'Iowa',
   KS: 'Kansas', KY: 'Kentucky', LA: 'Louisiana', ME: 'Maine', MD: 'Maryland', MA: 'Massachusetts', MI: 'Michigan',
   MN: 'Minnesota', MS: 'Mississippi', MO: 'Missouri', MT: 'Montana', NE: 'Nebraska', NV: 'Nevada', NH: 'New Hampshire',
   NJ: 'New Jersey', NM: 'New Mexico', NY: 'New York', NC: 'North Carolina', ND: 'North Dakota', OH: 'Ohio', OK: 'Oklahoma',
@@ -189,35 +189,24 @@ export default function Analytics() {
     fetchFunnel();
   }, []);
 
+  const { data: visits } = useQuery({
+    queryKey: ['analytics-visit-stats'],
+    queryFn: async () => (await api.get('/analytics/visit-stats')).data,
+  });
   const {
-    data: analyticsData,
+    data: dq,
     isLoading: loading,
     isError: isAnalyticsError,
     refetch: refetchAnalytics,
   } = useQuery({
-    queryKey: ['analytics-dashboard'],
-    queryFn: async () => {
-      const [v, s, dq] = await Promise.all([
-        api.get('/analytics/visit-stats'),
-        api.get('/analytics/recruiters-by-state'),
-        api.get('/analytics/data-quality'),
-      ]);
-
-      const raw = Array.isArray(s.data) ? s.data : [];
-      const stateData = raw
-        .map((r) => ({ state: r.state, recruiters: Number(r.count) || 0 }))
-        .filter((r) => r.state && r.recruiters > 0)
-        .sort((a, b) => b.recruiters - a.recruiters)
-        .slice(0, 10);
-
-      return { visits: v.data, stateData, dq: dq.data };
-    },
+    queryKey: ['analytics-state-extraction'],
+    queryFn: async () => (await api.get('/analytics/state-extraction')).data,
   });
 
-  const visits = analyticsData?.visits;
-  const stateData = useMemo(() => analyticsData?.stateData || [], [analyticsData?.stateData]);
-  const dataQuality = analyticsData?.dq;
-  const dq = dataQuality?.metrics || {};
+  const hasStateSnapshot = Array.isArray(dq?.state_distribution);
+  const stateData = useMemo(() => (dq?.state_distribution || [])
+    .filter(({ state, count }) => Object.hasOwn(STATE_FULL_NAMES, state) && count > 0)
+    .map(({ state, count }) => ({ state, recruiters: count })), [dq]);
 
   const dailyData = useMemo(
     () => (visits?.daily || []).map((r) => ({ day: formatDay(r.day), visits: r.visits })),
@@ -244,15 +233,14 @@ export default function Analytics() {
     dailyData.length === 0 &&
     weeklyData.length === 0 &&
     topPages.length === 0 &&
-    (dq?.known_state_count || 0) === 0 &&
-    (dq?.explicit_state_count || 0) === 0 &&
-    (dq?.inferred_state_count || 0) === 0;
+    dq?.total_recruiters === 0;
 
-  const hasStateSelection = selectedStates.length > 0;
-  const visibleStateData = useMemo(
-    () => (hasStateSelection ? stateData.filter((entry) => selectedStates.includes(entry.state)) : stateData),
-    [hasStateSelection, stateData, selectedStates]
+  const selectedStateData = useMemo(
+    () => stateData.filter((entry) => selectedStates.includes(entry.state)),
+    [stateData, selectedStates]
   );
+  const hasStateSelection = selectedStateData.length > 0;
+  const visibleStateData = hasStateSelection ? selectedStateData : stateData;
   const stateChartMax = useMemo(
     () => visibleStateData.reduce((max, entry) => Math.max(max, entry.recruiters), 0),
     [visibleStateData]
@@ -296,7 +284,7 @@ export default function Analytics() {
         title="Analytics & Reports"
         highlight="Reports"
         highlightTone="sky"
-        subtitle="Real-time platform traffic, US state resolution intelligence, taxonomy coverage, and sourcing funnel conversions."
+        subtitle=""
       />
 
       {/* Traffic Metrics Row */}
@@ -316,43 +304,22 @@ export default function Analytics() {
       {/* State Extraction Intelligence */}
       <SylvaCard
         title="State Extraction Intelligence"
-        subtitle={`Geographic grounding across one ${dataQuality?.data_source || 'unavailable'} population.`}
+        actions={dq?.is_stale && <SylvaBadge tone="sand">Last available snapshot</SylvaBadge>}
         stagger
       >
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: 10, marginBottom: 14 }}>
-          <SylvaMetricCard label="Known State" numericValue={dq?.known_state_count || 0} tone="lime" icon={MapPin} />
-          <SylvaMetricCard label="Explicit State" numericValue={dq?.explicit_state_count || 0} tone="sky" icon={Target} />
-          <SylvaMetricCard label="Inferred State" numericValue={dq?.inferred_state_count || 0} tone="sand" icon={Wand2} />
-          <SylvaMetricCard label="Unprovenanced State" numericValue={dq?.unprovenanced_state_count || 0} tone="neutral" icon={Info} />
-          <SylvaMetricCard label="Unknown State" numericValue={dq?.unknown_state_count || 0} tone="coral" icon={AlertTriangle} />
-        </div>
-        {(!dataQuality?.source_healthy || dataQuality?.is_stale) && (
-          <div
-            role="status"
-            style={{ marginBottom: 14, padding: '10px 14px', borderRadius: 14, background: 'rgba(239, 120, 91, 0.12)', border: '1px solid rgba(239, 120, 91, 0.4)', color: 'var(--text)', fontSize: 12.5 }}
-          >
-            <strong>Data quality is degraded{dataQuality?.is_stale ? ' or stale' : ''}.</strong>{' '}
-            {dataQuality?.degraded_reason || 'Metrics are temporarily unavailable.'}
+        {hasStateSnapshot ? (
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(160px, 1fr))', gap: 10 }}>
+            <SylvaMetricCard label="Known US State" numericValue={dq.known_state_count} tone="lime" icon={MapPin} />
+            <SylvaMetricCard label="Explicit US State" numericValue={dq.explicit_state_count} tone="sky" icon={Target} />
+            <SylvaMetricCard label="Inferred US State" numericValue={dq.inferred_state_count} tone="sand" icon={Wand2} />
+            {dq.unprovenanced_state_count > 0 && (
+              <SylvaMetricCard label="US State · Source Unclassified" numericValue={dq.unprovenanced_state_count} tone="neutral" />
+            )}
+            <SylvaMetricCard label="Unknown / Non-US State" numericValue={dq.unknown_state_count} tone="coral" icon={AlertTriangle} />
           </div>
+        ) : (
+          <div role="status">Recruiter state data is unavailable.</div>
         )}
-        <div
-          style={{
-            display: 'flex',
-            alignItems: 'center',
-            gap: 8,
-            fontSize: 12.5,
-            color: 'var(--muted)',
-            padding: '10px 14px',
-            background: 'var(--well)',
-            borderRadius: 14,
-            border: '1px solid var(--line)',
-          }}
-        >
-          <Info size={15} style={{ color: 'var(--brand)', flexShrink: 0 }} />
-          <span>
-            <strong style={{ color: 'var(--text)' }}>State definitions:</strong> Explicit states come from direct fields. Inferred states are derived. Unprovenanced states are legacy values without a recorded source. Unknown states have no parsable value.
-          </span>
-        </div>
       </SylvaCard>
 
       {isEmptyAnalytics ? (
@@ -366,7 +333,9 @@ export default function Analytics() {
           {/* Interactive State Bar Chart */}
           <SylvaCard
             title="State-wise Recruiters Distribution"
-            subtitle={hasStateSelection ? `${visibleStateData.length} states compared` : 'Click state chips or bars to filter comparisons'}
+            subtitle={hasStateSelection
+              ? `${visibleStateData.reduce((sum, row) => sum + row.recruiters, 0).toLocaleString()} of ${dq.known_state_count.toLocaleString()} mapped recruiters`
+              : undefined}
             actions={
               hasStateSelection && (
                 <SylvaButton size="sm" variant="ghost" onClick={clearStateSelection}>
@@ -378,7 +347,7 @@ export default function Analytics() {
           >
             {stateData.length === 0 ? (
               <div style={{ padding: 32, textAlign: 'center', color: 'var(--faint)', fontSize: 13 }}>
-                No state distribution data available yet.
+                {hasStateSnapshot ? 'No profiles have a mapped US state.' : 'State distribution unavailable.'}
               </div>
             ) : (
               <div>
@@ -413,37 +382,41 @@ export default function Analytics() {
                     );
                   })}
                 </div>
-                <ChartBox height={280}>
-                  <BarChart data={visibleStateData} margin={{ top: 24, right: 16, left: 6, bottom: 4 }} barCategoryGap="18%">
-                    <CartesianGrid strokeDasharray="3 3" stroke={palette.grid} vertical={false} />
-                    <XAxis dataKey="state" tick={tickStyle} axisLine={false} tickLine={false} interval={0} />
-                    <YAxis
-                      tick={tickStyle}
-                      axisLine={false}
-                      tickLine={false}
-                      width={44}
-                      allowDecimals={false}
-                      domain={[0, Math.max(5, Math.ceil(stateChartMax * 1.12))]}
-                    />
-                    <Tooltip content={<StateTooltip />} cursor={{ fill: 'var(--well)' }} />
-                    <Bar dataKey="recruiters" radius={[8, 8, 4, 4]} maxBarSize={28} onClick={(d) => toggleStateSelection(d?.state)}>
-                      <LabelList dataKey="recruiters" position="top" {...barLabelStyle} />
-                      {visibleStateData.map((entry) => {
-                        const idx = stateData.findIndex((item) => item.state === entry.state);
-                        const color = seriesColors[(idx === -1 ? 0 : idx) % seriesColors.length];
-                        return (
-                          <Cell
-                            key={entry.state}
-                            fill={color}
-                            stroke={selectedStates.includes(entry.state) ? palette.text : 'transparent'}
-                            strokeWidth={selectedStates.includes(entry.state) ? 1.5 : 0}
-                            style={{ cursor: 'pointer' }}
-                          />
-                        );
-                      })}
-                    </Bar>
-                  </BarChart>
-                </ChartBox>
+                <div style={{ overflowX: 'auto' }}>
+                  <div style={{ minWidth: visibleStateData.length * 52 }}>
+                    <ChartBox height={280}>
+                      <BarChart data={visibleStateData} margin={{ top: 24, right: 16, left: 6, bottom: 4 }} barCategoryGap="18%">
+                        <CartesianGrid strokeDasharray="3 3" stroke={palette.grid} vertical={false} />
+                        <XAxis dataKey="state" tick={tickStyle} axisLine={false} tickLine={false} interval={0} />
+                        <YAxis
+                          tick={tickStyle}
+                          axisLine={false}
+                          tickLine={false}
+                          width={44}
+                          allowDecimals={false}
+                          domain={[0, Math.max(5, Math.ceil(stateChartMax * 1.12))]}
+                        />
+                        <Tooltip content={<StateTooltip />} cursor={{ fill: 'var(--well)' }} />
+                        <Bar dataKey="recruiters" radius={[8, 8, 4, 4]} maxBarSize={28} onClick={(d) => toggleStateSelection(d?.state)}>
+                          <LabelList dataKey="recruiters" position="top" {...barLabelStyle} />
+                          {visibleStateData.map((entry) => {
+                            const idx = stateData.findIndex((item) => item.state === entry.state);
+                            const color = seriesColors[(idx === -1 ? 0 : idx) % seriesColors.length];
+                            return (
+                              <Cell
+                                key={entry.state}
+                                fill={color}
+                                stroke={selectedStates.includes(entry.state) ? palette.text : 'transparent'}
+                                strokeWidth={selectedStates.includes(entry.state) ? 1.5 : 0}
+                                style={{ cursor: 'pointer' }}
+                              />
+                            );
+                          })}
+                        </Bar>
+                      </BarChart>
+                    </ChartBox>
+                  </div>
+                </div>
               </div>
             )}
           </SylvaCard>

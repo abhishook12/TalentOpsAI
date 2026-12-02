@@ -7,6 +7,8 @@ The site sees ONE unified dataset regardless of storage backend.
 """
 import os
 import re
+import gzip
+import json
 import logging
 import threading
 import time
@@ -48,6 +50,40 @@ def _find_parquet_file() -> str:
     return os.path.join(PARQUET_DIR, "recruiters_full.parquet")
 
 PARQUET_FILE = _find_parquet_file()
+
+
+def _find_local_recruiter_archive_shard() -> Optional[str]:
+    """Return the newest local archive shard that actually contains recruiter rows.
+
+    Archive storage contains several entity types, so filenames alone are not a
+    safe discriminator. Inspecting one JSONL record keeps the fallback local,
+    deterministic, and prevents a company/staging shard from being exposed as
+    the recruiter dataset when the Parquet mirror is damaged.
+    """
+    archive_dir = Path(PARQUET_DIR) / "archive_shards"
+    if not archive_dir.exists():
+        return None
+
+    candidates = sorted(
+        archive_dir.glob("*.jsonl.gz"),
+        key=lambda path: path.stat().st_mtime,
+        reverse=True,
+    )
+    for candidate in candidates:
+        try:
+            with gzip.open(candidate, "rt", encoding="utf-8") as handle:
+                first_line = next((line for line in handle if line.strip()), "")
+            first_row = json.loads(first_line) if first_line else {}
+            if (
+                isinstance(first_row, dict)
+                and "recruiter_id" in first_row
+                and "recruiter_name" in first_row
+                and "company_id" in first_row
+            ):
+                return str(candidate.resolve())
+        except (OSError, EOFError, UnicodeDecodeError, json.JSONDecodeError):
+            continue
+    return None
 
 METRO_HUBS = {
     "SF_BAY_AREA": {
@@ -406,10 +442,34 @@ class RecruiterStore:
             parquet_path = f"'{primary_url}'"
 
         try:
+            source_relation = f"read_parquet({parquet_path})"
+            if os.path.exists(active_file):
+                try:
+                    # Validate the footer/schema before publishing the VIEW. A
+                    # truncated mirror can exist at the correct path and must
+                    # never degrade the store to an id-only table.
+                    temp_conn.execute(f"SELECT * FROM {source_relation} LIMIT 0")
+                except Exception as parquet_error:
+                    archive_shard = _find_local_recruiter_archive_shard()
+                    if not archive_shard:
+                        raise
+                    archive_sql_path = archive_shard.replace(os.sep, "/").replace("'", "''")
+                    source_relation = (
+                        "read_json_auto('"
+                        + archive_sql_path
+                        + "', compression='gzip', format='newline_delimited')"
+                    )
+                    temp_conn.execute(f"SELECT * FROM {source_relation} LIMIT 0")
+                    logger.warning(
+                        "Local Parquet mirror is unreadable (%s). Using validated local recruiter archive shard: %s",
+                        parquet_error,
+                        archive_shard,
+                    )
+
             # Use zero-copy VIEW to keep memory usage under 45MB and prevent Linux OOM exit 137
             temp_conn.execute(f"""
                 CREATE VIEW recruiters AS 
-                SELECT * FROM read_parquet({parquet_path})
+                SELECT * FROM {source_relation}
             """
             )
             
@@ -524,8 +584,14 @@ class RecruiterStore:
                         recruiter_count INTEGER,
                         dominant_domain VARCHAR
                     )
-                """
-            )
+                """)
+                fallback_conn.execute("""
+                    CREATE TABLE company_overall (
+                        company_key VARCHAR,
+                        recruiter_count INTEGER,
+                        dominant_domain VARCHAR
+                    )
+                """)
                 self._conn = fallback_conn
                 self._company_domains = {}
                 self._record_count = 0

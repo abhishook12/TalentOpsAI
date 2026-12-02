@@ -41,6 +41,7 @@ const STATES = [
 
 const PAGE_SIZE = 100
 const UNKNOWN_STATE = 'Unknown'
+const DIRECTORY_COMPANY_CACHE_KEY = 'dir_cached_default_companies_v2'
 
 function stateName(abbr) {
   if (!abbr || abbr === UNKNOWN_STATE) return 'No state mapped'
@@ -146,7 +147,7 @@ export default function Directory() {
     const cached = _dirCompaniesCache.get((companyQuery || '').trim().toLowerCase())
     if (cached) return cached
     try {
-      const raw = sessionStorage.getItem('dir_cached_default_companies')
+      const raw = sessionStorage.getItem(DIRECTORY_COMPANY_CACHE_KEY)
       if (raw && !companyQuery) return JSON.parse(raw)
     } catch {
       // ignore
@@ -154,6 +155,7 @@ export default function Directory() {
     return []
   })
   const [companiesLoading, setCompaniesLoading] = useState(false)
+  const [companiesReady, setCompaniesReady] = useState(false)
   const [selectedCompany, setSelectedCompany] = useSessionState('dir_selectedCompany', null)
 
   const [companyStates, setCompanyStates] = useState(() => {
@@ -220,6 +222,7 @@ export default function Directory() {
     if (cachedList) {
       setCompanies(cachedList)
       setCompaniesLoading(false)
+      setCompaniesReady(true)
       return
     }
 
@@ -241,7 +244,7 @@ export default function Directory() {
         _dirCompaniesCache.set(qKey, rows)
         if (!qKey && rows.length > 0) {
           try {
-            sessionStorage.setItem('dir_cached_default_companies', JSON.stringify(rows))
+            sessionStorage.setItem(DIRECTORY_COMPANY_CACHE_KEY, JSON.stringify(rows))
           } catch {
             // ignore
           }
@@ -252,7 +255,10 @@ export default function Directory() {
           setToast({ type: 'error', message: getErrorMessage(err, 'Failed to load companies') })
         }
       } finally {
-        if (alive) setCompaniesLoading(false)
+        if (alive) {
+          setCompaniesLoading(false)
+          setCompaniesReady(true)
+        }
       }
     })()
 
@@ -261,6 +267,33 @@ export default function Directory() {
       controller.abort()
     }
   }, [debouncedCompanyQuery, setToast])
+
+  // A selected company is persisted across visits. Validate it against the
+  // current canonical catalogue before starting state/recruiter drill-downs,
+  // otherwise removed legacy companies can leave both panes loading forever.
+  useEffect(() => {
+    if (!companiesReady || debouncedCompanyQuery.trim() || !selectedCompany) return
+    const current = companies.find((company) =>
+      String(company.company_key) === String(selectedCompany.company_key)
+      || (company.company_id != null && String(company.company_id) === String(selectedCompany.company_id))
+    )
+    if (!current) {
+      setSelectedCompany(null)
+      setSelectedState(null)
+      setCompanyStates([])
+      setRecruiters([])
+      setRecruitersTotal(0)
+      setStatesLoading(false)
+      setRecruitersLoading(false)
+      return
+    }
+    if (
+      current.recruiter_count !== selectedCompany.recruiter_count
+      || current.company_name !== selectedCompany.company_name
+    ) {
+      setSelectedCompany(current)
+    }
+  }, [companies, companiesReady, debouncedCompanyQuery, selectedCompany, setSelectedCompany, setSelectedState])
 
   const prevCompanyRef = useRef(selectedCompany?.company_key)
 
@@ -282,7 +315,7 @@ export default function Directory() {
     }
     prevCompanyRef.current = currentKey
 
-    if (!currentKey) return
+    if (!currentKey || !companiesReady) return
 
     const cachedSt = _dirStatesCache.get(currentKey)
     if (cachedSt) {
@@ -321,7 +354,7 @@ export default function Directory() {
       alive = false
       controller.abort()
     }
-  }, [selectedCompany, setCompanyStates, setDebouncedRecruiterQuery, setPage, setRecruiterQuery, setRecruiters, setRecruitersTotal, setSelectedRecruiters, setSelectedState, setStateQuery, setStatesLoading, setToast])
+  }, [selectedCompany, companiesReady, setCompanyStates, setDebouncedRecruiterQuery, setPage, setRecruiterQuery, setRecruiters, setRecruitersTotal, setSelectedRecruiters, setSelectedState, setStateQuery, setStatesLoading, setToast])
 
   const prevStateRef = useRef(selectedState)
 
@@ -346,7 +379,7 @@ export default function Directory() {
 
   useEffect(() => {
     const currentKey = selectedCompany?.company_key
-    if (!currentKey) {
+    if (!currentKey || !companiesReady) {
       setRecruitersLoadedKey(null)
       return
     }
@@ -405,7 +438,7 @@ export default function Directory() {
       alive = false
       controller.abort()
     }
-  }, [selectedCompany, selectedState, page, debouncedRecruiterQuery, setRecruiters, setRecruitersLoading, setRecruitersTotal, setToast])
+  }, [selectedCompany, selectedState, page, debouncedRecruiterQuery, companiesReady, setRecruiters, setRecruitersLoading, setRecruitersTotal, setToast])
 
   useEffect(() => {
     if (recruitersLoading) return
@@ -552,7 +585,6 @@ export default function Directory() {
         eyebrow="Directory • Organization Tree"
         title="Company Directory"
         highlight="Directory"
-        subtitle="Search a company, pick a state, then browse the recruiters in that location."
         actions={
           <>
             <SylvaButton type="button" variant="glass" size="sm" onClick={() => setSelectedRecruiters(new Map())} disabled={!selectedCount}>

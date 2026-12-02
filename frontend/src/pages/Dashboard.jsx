@@ -31,6 +31,7 @@ import {
 } from '../components/sylva';
 
 const REFRESH_INTERVAL = 60_000;
+const DASHBOARD_CACHE_PREFIX = 'dashboard_catalog_v2_';
 
 function formatCount(value) {
   return typeof value === 'number' ? value.toLocaleString() : '—';
@@ -58,7 +59,7 @@ function useCachedQuery(key, fetcher, options) {
     queryFn: async () => {
       const data = await fetcher();
       try {
-        localStorage.setItem(`dashboard_${key}`, JSON.stringify(data));
+        localStorage.setItem(`${DASHBOARD_CACHE_PREFIX}${key}`, JSON.stringify(data));
       } catch {
         // Ignore quota errors
       }
@@ -66,7 +67,7 @@ function useCachedQuery(key, fetcher, options) {
     },
     initialData: () => {
       try {
-        const cached = localStorage.getItem(`dashboard_${key}`);
+        const cached = localStorage.getItem(`${DASHBOARD_CACHE_PREFIX}${key}`);
         return cached ? JSON.parse(cached) : undefined;
       } catch {
         return undefined;
@@ -156,11 +157,11 @@ export default function Dashboard() {
     setRefreshError(null);
     try {
       try {
-        localStorage.removeItem('dashboard_dashboard-kpis');
-        localStorage.removeItem('dashboard_dashboard-data-quality');
-        localStorage.removeItem('dashboard_dashboard-ingestion-summary');
-        localStorage.removeItem('dashboard_dashboard-visits');
-        localStorage.removeItem('dashboard_dashboard-top-companies');
+        localStorage.removeItem(`${DASHBOARD_CACHE_PREFIX}dashboard-kpis`);
+        localStorage.removeItem(`${DASHBOARD_CACHE_PREFIX}dashboard-data-quality`);
+        localStorage.removeItem(`${DASHBOARD_CACHE_PREFIX}dashboard-ingestion-summary`);
+        localStorage.removeItem(`${DASHBOARD_CACHE_PREFIX}dashboard-visits`);
+        localStorage.removeItem(`${DASHBOARD_CACHE_PREFIX}dashboard-top-companies`);
       } catch {
         // Ignore storage issues
       }
@@ -194,7 +195,7 @@ export default function Dashboard() {
     const fieldsAdded = ingestionData?.metrics_today?.fields_added || 0;
     const needsReview = dataQuality?.needs_review_count || 0;
     const totalPeople = dashboardData?.recruiters?.total || dataQuality?.total_recruiters || 0;
-    const qualityScore = typeof dataQuality?.quality_score === 'number' ? dataQuality.quality_score : 88;
+    const qualityScore = typeof dataQuality?.quality_score === 'number' ? dataQuality.quality_score : 0;
 
     return [
       {
@@ -296,7 +297,6 @@ export default function Dashboard() {
         title={`${getGreeting()}, ${displayFirst}`}
         highlight={displayFirst}
         highlightTone="lime"
-        subtitle="Live recruiter database telemetry, ingestion velocity, and data integrity status."
         actions={
           <>
             <SylvaBadge tone="neutral">Updated {formatTime(lastUpdated)}</SylvaBadge>

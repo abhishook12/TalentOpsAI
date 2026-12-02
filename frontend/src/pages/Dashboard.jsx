@@ -1,66 +1,90 @@
-import { Globe } from 'lucide-react'
-import { useMemo, useState, useCallback, useRef } from 'react'
-import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { useNavigate } from '@tanstack/react-router'
-import { useAuth } from '../context/AuthContext'
-import api, { getErrorMessage } from '../services/api'
 import {
-  Badge,
-  EmptyState,
-  GhostButton,
-  MetricCard,
-  PrimaryButton,
-  ProgressBar,
-  SectionHeader,
-  ShellCard,
-  TimelineItem,
-} from '../components/CommandCenter'
-import USHeatmap from '../components/USHeatmap'
-import { CompanyIdentity } from '../components/CompanyIdentity'
-import { Skeleton, SkeletonRow } from '../components/ui/Skeleton'
-import AnimatedNumber from '../components/ui/AnimatedNumber'
+  Globe,
+  Users,
+  Sparkles,
+  AlertTriangle,
+  CheckCircle2,
+  RefreshCw,
+  Search,
+  Database,
+  Upload,
+  Building2,
+  BarChart3,
+  ArrowRight,
+} from 'lucide-react';
+import { useMemo, useState, useCallback, useRef } from 'react';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { useNavigate } from '@tanstack/react-router';
+import { useAuth } from '../context/AuthContext';
+import api, { getErrorMessage } from '../services/api';
+import { ProgressBar, TimelineItem } from '../components/CommandCenter';
+import USHeatmap from '../components/USHeatmap';
+import { CompanyIdentity } from '../components/CompanyIdentity';
+import { Skeleton, SkeletonRow } from '../components/ui/Skeleton';
+import { EmptyState } from '../components/ui/EmptyState';
+import {
+  SylvaBadge,
+  SylvaButton,
+  SylvaCard,
+  SylvaMetricCard,
+  SylvaPageHeader,
+} from '../components/sylva';
 
-const REFRESH_INTERVAL = 60_000 // 60 seconds
+const REFRESH_INTERVAL = 60_000;
+const DASHBOARD_CACHE_PREFIX = 'dashboard_catalog_v2_';
 
 function formatCount(value) {
-  return typeof value === 'number' ? value.toLocaleString() : '—'
+  return typeof value === 'number' ? value.toLocaleString() : '—';
 }
 
 function percentText(value) {
-  return typeof value === 'number' ? `${value}%` : '—'
+  return typeof value === 'number' ? `${value}%` : '—';
 }
 
 function formatTime(date) {
-  if (!date) return '—'
-  return date.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' })
+  if (!date) return '—';
+  return date.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+}
+
+function getGreeting() {
+  const hr = new Date().getHours();
+  if (hr < 12) return 'Good morning';
+  if (hr < 17) return 'Good afternoon';
+  return 'Good evening';
 }
 
 function useCachedQuery(key, fetcher, options) {
   return useQuery({
     queryKey: [key],
     queryFn: async () => {
-      const data = await fetcher()
-      try { localStorage.setItem(`dashboard_${key}`, JSON.stringify(data)) } catch { /* ignore */ }
-      return data
+      const data = await fetcher();
+      try {
+        localStorage.setItem(`${DASHBOARD_CACHE_PREFIX}${key}`, JSON.stringify(data));
+      } catch {
+        // Ignore quota errors
+      }
+      return data;
     },
     initialData: () => {
-      try { 
-        const cached = localStorage.getItem(`dashboard_${key}`)
-        return cached ? JSON.parse(cached) : undefined 
-      } catch { return undefined }
+      try {
+        const cached = localStorage.getItem(`${DASHBOARD_CACHE_PREFIX}${key}`);
+        return cached ? JSON.parse(cached) : undefined;
+      } catch {
+        return undefined;
+      }
     },
     initialDataUpdatedAt: 0,
-    ...options
-  })
+    ...options,
+  });
 }
 
 export default function Dashboard() {
-  const navigate = useNavigate()
-  const { isAdmin } = useAuth()
-  const queryClient = useQueryClient()
-  const [lastUpdated, setLastUpdated] = useState(() => new Date())
-  const [refreshError, setRefreshError] = useState(null)
-  const isManualRefreshing = useRef(false)
+  const navigate = useNavigate();
+  const { isAdmin, user } = useAuth();
+  const queryClient = useQueryClient();
+  const [lastUpdated, setLastUpdated] = useState(() => new Date());
+  const [refreshError, setRefreshError] = useState(null);
+  const isManualRefreshing = useRef(false);
 
   const sharedQueryOpts = {
     staleTime: 30_000,
@@ -69,62 +93,83 @@ export default function Dashboard() {
     refetchInterval: REFRESH_INTERVAL,
     keepPreviousData: true,
     retry: 1,
-  }
+  };
 
-  const { data: dashboardData, isLoading: dashLoading, error: kpisError, isFetching: dashFetching } = useCachedQuery(
+  const {
+    data: dashboardData,
+    error: kpisError,
+    isFetching: dashFetching,
+  } = useCachedQuery(
     'dashboard-kpis',
     async () => {
-      const res = (await api.get('/analytics/dashboard')).data
-      setLastUpdated(new Date())
-      setRefreshError(null)
-      return res
+      const res = (await api.get('/analytics/dashboard')).data;
+      setLastUpdated(new Date());
+      setRefreshError(null);
+      return res;
     },
-    sharedQueryOpts
-  )
+    { ...sharedQueryOpts, refetchInterval: 180_000 }
+  );
 
-  const { data: dataQuality, isLoading: dqLoading, error: dqError, isFetching: dqFetching } = useCachedQuery(
+  const {
+    data: dataQuality,
+    isLoading: dqLoading,
+    error: dqError,
+    isFetching: dqFetching,
+  } = useCachedQuery(
     'dashboard-data-quality',
     async () => (await api.get('/analytics/data-quality')).data,
     sharedQueryOpts
-  )
+  );
 
-  const { data: ingestionData, isLoading: ingestionLoading, isFetching: ingestionFetching } = useCachedQuery(
+  const { data: ingestionData, isFetching: ingestionFetching } = useCachedQuery(
     'dashboard-ingestion-summary',
     async () => (await api.get('/analytics/scraper-ingestion-summary')).data,
     sharedQueryOpts
-  )
+  );
 
-  const { data: visits, isLoading: visitsLoading, error: visitsError, isFetching: visitsFetching } = useCachedQuery(
+  const {
+    data: visits,
+    isLoading: visitsLoading,
+    isFetching: visitsFetching,
+  } = useCachedQuery(
     'dashboard-visits',
     async () => (await api.get('/analytics/visit-stats')).data,
     sharedQueryOpts
-  )
+  );
 
-  const { data: topCompanies, isLoading: companiesLoading, error: companiesError, isFetching: companiesFetching } = useCachedQuery(
+  const {
+    data: topCompanies,
+    isLoading: companiesLoading,
+    isFetching: companiesFetching,
+  } = useCachedQuery(
     'dashboard-top-companies',
-    async () => (await api.get('/analytics/companies-search', { params: { state: 'ALL', limit: 6, skip: 0, min_recruiters: 1 } })).data,
+    async () =>
+      (await api.get('/analytics/companies-search', { params: { state: 'ALL', limit: 6, skip: 0, min_recruiters: 1 } })).data,
     sharedQueryOpts
-  )
+  );
 
-  const isFetchingAny = dashFetching || dqFetching || visitsFetching || companiesFetching || ingestionFetching
+  const isFetchingAny =
+    dashFetching || dqFetching || visitsFetching || companiesFetching || ingestionFetching;
 
   const handleRefresh = useCallback(async () => {
-    if (isManualRefreshing.current || isFetchingAny) return
-    isManualRefreshing.current = true
-    setRefreshError(null)
+    if (isManualRefreshing.current || isFetchingAny) return;
+    isManualRefreshing.current = true;
+    setRefreshError(null);
     try {
       try {
-        localStorage.removeItem('dashboard_dashboard-kpis')
-        localStorage.removeItem('dashboard_dashboard-data-quality')
-        localStorage.removeItem('dashboard_dashboard-ingestion-summary')
-        localStorage.removeItem('dashboard_dashboard-visits')
-        localStorage.removeItem('dashboard_dashboard-top-companies')
-      } catch { /* ignore */ }
-
+        localStorage.removeItem(`${DASHBOARD_CACHE_PREFIX}dashboard-kpis`);
+        localStorage.removeItem(`${DASHBOARD_CACHE_PREFIX}dashboard-data-quality`);
+        localStorage.removeItem(`${DASHBOARD_CACHE_PREFIX}dashboard-ingestion-summary`);
+        localStorage.removeItem(`${DASHBOARD_CACHE_PREFIX}dashboard-visits`);
+        localStorage.removeItem(`${DASHBOARD_CACHE_PREFIX}dashboard-top-companies`);
+      } catch {
+        // Ignore storage issues
+      }
       try {
-        await api.post('/analytics/invalidate-company-cache')
-      } catch { /* ignore */ }
-
+        await api.post('/analytics/invalidate-company-cache');
+      } catch {
+        // Ignore cache invalidation warning
+      }
       await Promise.all([
         queryClient.refetchQueries({ queryKey: ['dashboard-kpis'] }),
         queryClient.refetchQueries({ queryKey: ['dashboard-data-quality'] }),
@@ -132,367 +177,480 @@ export default function Dashboard() {
         queryClient.refetchQueries({ queryKey: ['dashboard-visits'] }),
         queryClient.refetchQueries({ queryKey: ['dashboard-top-companies'] }),
         queryClient.refetchQueries({ queryKey: ['recruiters-by-state'] }),
-      ])
-      setLastUpdated(new Date())
+      ]);
+      setLastUpdated(new Date());
     } catch (err) {
-      setRefreshError(getErrorMessage(err, 'Refresh failed. Previous data preserved.'))
+      setRefreshError(getErrorMessage(err, 'Refresh failed. Previous data preserved.'));
     } finally {
-      isManualRefreshing.current = false
+      isManualRefreshing.current = false;
     }
-  }, [queryClient, isFetchingAny])
+  }, [queryClient, isFetchingAny]);
 
-  const topPages = Array.isArray(visits?.top_pages) ? visits.top_pages.slice(0, 5) : []
-
-  const totalPages = Number(visits?.total_visits || 0)
-  const today = Number(visits?.today || 0)
-  const yesterday = Number(visits?.yesterday || 0)
+  const topPages = Array.isArray(visits?.top_pages) ? visits.top_pages.slice(0, 5) : [];
+  const totalPages = Number(visits?.total_visits || 0);
 
   const metrics = useMemo(() => {
-    const newPeopleToday = ingestionData?.metrics_today?.new_people_created || 0
-    const enrichedToday = ingestionData?.metrics_today?.existing_people_enriched || 0
-    const needsReview = dataQuality?.needs_review_count || 0
-
-    let totalPeople = dashboardData?.recruiters?.total || dataQuality?.total_recruiters || 0
+    const newPeopleToday = ingestionData?.metrics_today?.new_people_created || 0;
+    const enrichedToday = ingestionData?.metrics_today?.existing_people_enriched || 0;
+    const fieldsAdded = ingestionData?.metrics_today?.fields_added || 0;
+    const needsReview = dataQuality?.needs_review_count || 0;
+    const totalPeople = dashboardData?.recruiters?.total || dataQuality?.total_recruiters || 0;
+    const qualityScore = typeof dataQuality?.quality_score === 'number' ? dataQuality.quality_score : 0;
 
     return [
       {
         label: 'Total Talent Profiles',
-        value: <AnimatedNumber value={totalPeople} />,
-        sublabel: newPeopleToday > 0 ? `+${newPeopleToday} added today` : 'Verified candidate records',
-        icon: 'ti-users',
-        tone: 'neutral',
+        numericValue: totalPeople,
+        delta: newPeopleToday > 0 ? `+${newPeopleToday} today` : 'Live catalog',
+        deltaTone: 'sky',
+        tone: 'sky',
+        icon: Users,
+        progress: Math.min(100, Math.round(qualityScore)),
+        subtitle: 'Verified recruiter & talent records indexed in real time',
         onClick: () => navigate({ to: '/recruiters' }),
       },
       {
         label: 'Added & Enriched Today',
-        value: `+${newPeopleToday + enrichedToday}`,
-        sublabel: `${ingestionData?.metrics_today?.fields_added || 0} fields updated today`,
-        icon: 'ti-sparkles',
-        tone: 'success',
+        numericValue: newPeopleToday + enrichedToday,
+        formatValue: (v) => `+${v.toLocaleString()}`,
+        delta: `${fieldsAdded.toLocaleString()} fields`,
+        deltaTone: 'lime',
+        tone: 'lime',
+        icon: Sparkles,
+        progress: Math.min(100, Math.max(18, newPeopleToday + enrichedToday)),
+        subtitle: 'Autonomous ingestion & deliverability verification output',
         onClick: () => navigate({ to: isAdmin ? '/admin/web-harvest' : '/directory' }),
       },
       {
         label: 'Records Needing Review',
-        value: <AnimatedNumber value={needsReview} />,
-        sublabel: needsReview === 0 ? 'Review queue clear' : `${needsReview} records flagged for verification`,
-        icon: 'ti-alert-triangle',
-        tone: needsReview > 0 ? 'warning' : 'neutral',
+        numericValue: needsReview,
+        delta: needsReview === 0 ? 'Queue clear' : 'Needs triage',
+        deltaTone: needsReview > 0 ? 'coral' : 'lime',
+        tone: needsReview > 0 ? 'coral' : 'neutral',
+        icon: needsReview > 0 ? AlertTriangle : CheckCircle2,
+        progress: totalPeople ? Math.min(100, Math.round((needsReview / Math.max(1, totalPeople)) * 100)) : 0,
+        subtitle: needsReview === 0 ? 'All captured records pass quality gates' : `${needsReview.toLocaleString()} flagged for review`,
         onClick: () => navigate({ to: '/review-queue' }),
       },
-    ]
-  }, [dataQuality, ingestionData, dashboardData, navigate, isAdmin])
+    ];
+  }, [dataQuality, ingestionData, dashboardData, navigate, isAdmin]);
 
   const dataHealth = [
-    { label: 'Overall Quality Score', value: dataQuality?.quality_score, tone: dataQuality?.quality_score > 70 ? 'success' : (dataQuality?.quality_score > 40 ? 'warning' : 'danger') },
-    { label: 'Missing emails', value: dataQuality?.total_recruiters ? Math.round(dataQuality.missing_email_count / dataQuality.total_recruiters * 100) : 0, tone: dataQuality?.missing_email_count > 5000 ? 'warning' : 'success' },
-    { label: 'Missing phones', value: dataQuality?.total_recruiters ? Math.round(dataQuality.missing_phone_count / dataQuality.total_recruiters * 100) : 0, tone: dataQuality?.missing_phone_count > 10000 ? 'warning' : 'success' },
-    { label: 'Duplicate risk', value: dataQuality?.total_recruiters ? Math.round(dataQuality.duplicate_risk_count / dataQuality.total_recruiters * 100) : 0, tone: dataQuality?.duplicate_risk_count > 1000 ? 'warning' : 'success' },
-    { label: 'Needs Review', value: dataQuality?.needs_review_percent, tone: dataQuality?.needs_review_percent > 10 ? 'warning' : 'success' },
-  ]
+    {
+      label: 'Overall Quality Score',
+      value: dataQuality?.quality_score,
+      tone: dataQuality?.quality_score > 70 ? 'success' : dataQuality?.quality_score > 40 ? 'warning' : 'danger',
+    },
+    {
+      label: 'Missing Emails',
+      value: dataQuality?.total_recruiters
+        ? Math.round((dataQuality.missing_email_count / dataQuality.total_recruiters) * 100)
+        : 0,
+      tone: dataQuality?.missing_email_count > 5000 ? 'warning' : 'success',
+    },
+    {
+      label: 'Missing Phones',
+      value: dataQuality?.total_recruiters
+        ? Math.round((dataQuality.missing_phone_count / dataQuality.total_recruiters) * 100)
+        : 0,
+      tone: dataQuality?.missing_phone_count > 10000 ? 'warning' : 'success',
+    },
+    {
+      label: 'Duplicate Risk',
+      value: dataQuality?.total_recruiters
+        ? Math.round((dataQuality.duplicate_risk_count / dataQuality.total_recruiters) * 100)
+        : 0,
+      tone: dataQuality?.duplicate_risk_count > 1000 ? 'warning' : 'success',
+    },
+    {
+      label: 'Needs Review',
+      value: dataQuality?.needs_review_percent,
+      tone: dataQuality?.needs_review_percent > 10 ? 'warning' : 'success',
+    },
+  ];
 
   const alertItems = [
     dataQuality?.needs_review_count > 0
-      ? { title: `${formatCount(dataQuality.needs_review_count)} recruiters need review`, meta: 'Data quality', description: 'Manual review queue is populated from real risky records.', tone: 'warning', icon: 'ti-alert-triangle' }
-      : { title: 'No recruiter review queue available', meta: 'Data quality', description: 'The backend did not report a review queue count.', tone: 'success', icon: 'ti-circle-check' },
-  ]
+      ? {
+          title: `${formatCount(dataQuality.needs_review_count)} recruiters need review`,
+          meta: 'Data quality',
+          description: 'Manual review queue is populated from flagged records requiring verification.',
+          tone: 'warning',
+          icon: AlertTriangle,
+        }
+      : {
+          title: 'All quality pipelines healthy',
+          meta: 'Data quality',
+          description: 'Zero unreviewed ingestion anomalies detected across live datasets.',
+          tone: 'success',
+          icon: CheckCircle2,
+        },
+  ];
 
-  const hasCoreData = Boolean(dashboardData || dataQuality || ingestionData)
-  const isFatalError = !hasCoreData && (kpisError || dqError)
+  const hasCoreData = Boolean(dashboardData || dataQuality || ingestionData);
+  const isFatalError = !hasCoreData && (kpisError || dqError);
+  const displayFirst = user?.first_name?.trim() || (isAdmin ? 'Admin' : 'there');
 
   return (
-    <div className="page-enter" style={{ display: 'flex', flexDirection: 'column', gap: 14, minHeight: 0 }}>
-      <SectionHeader
-        title="Operations"
-        subtitle="Talent database status, pipeline activity, and data health."
-        action={(
-          <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', justifyContent: 'flex-end', alignItems: 'center' }}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 11, color: 'var(--text-muted)', fontFamily: 'var(--mono)', marginRight: 4 }}>
-              {isFetchingAny && (
-                <span style={{
-                  display: 'inline-block', width: 12, height: 12, border: '2px solid var(--text-muted)',
-                  borderTopColor: 'var(--text-primary)', borderRadius: '50%',
-                  animation: 'spin 0.8s linear infinite',
-                }} />
-              )}
-              <span>Updated {formatTime(lastUpdated)}</span>
-            </div>
-            <GhostButton
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 18 }}>
+      <SylvaPageHeader
+        title={`${getGreeting()}, ${displayFirst}`}
+        highlight={displayFirst}
+        highlightTone="lime"
+        actions={
+          <>
+            <SylvaBadge tone="neutral">Updated {formatTime(lastUpdated)}</SylvaBadge>
+            <SylvaButton
+              variant="glass"
+              icon={RefreshCw}
+              loading={isFetchingAny}
               onClick={handleRefresh}
-              disabled={isFetchingAny}
-              title={isFetchingAny ? 'Refresh in progress…' : 'Refresh all dashboard data from the database'}
-              style={isFetchingAny ? { opacity: 0.6, cursor: 'not-allowed' } : {}}
+              title="Refresh all dashboard metrics from the database"
             >
-              <i className="ti ti-refresh" style={isFetchingAny ? { animation: 'spin 0.8s linear infinite', display: 'inline-block' } : {}} /> Refresh Data
-            </GhostButton>
-            <PrimaryButton onClick={() => navigate({ to: '/search' })}>
-              <i className="ti ti-search" /> Open Search
-            </PrimaryButton>
-          </div>
-        )}
+              Refresh Data
+            </SylvaButton>
+            <SylvaButton variant="primary" icon={Search} onClick={() => navigate({ to: '/search' })}>
+              Open Search
+            </SylvaButton>
+          </>
+        }
       />
 
-      <style>{`@keyframes spin { to { transform: rotate(360deg); } }`}</style>
-
-      {/* 🌐 Autonomous WebHarvest Discovery Banner (Admin-Only) */}
       {isAdmin && (
-        <div
+        <SylvaCard
+          stagger
+          onClick={() => navigate({ to: '/admin/web-harvest' })}
           style={{
-            background: 'var(--card-bg)',
-            border: '1px solid var(--card-border)',
-            borderRadius: 6,
             padding: '14px 20px',
             display: 'flex',
+            flexWrap: 'wrap',
             alignItems: 'center',
             justifyContent: 'space-between',
+            gap: 14,
             cursor: 'pointer',
-            transition: 'border-color 0.15s ease'
+            background: 'color-mix(in oklab, var(--lime) 14%, var(--glass))',
           }}
-          onClick={() => navigate({ to: '/admin/web-harvest' })}
         >
-          <div style={{ display: 'flex', alignItems: 'center', gap: 14 }}>
-            <Globe size={22} className="text-white/80" />
-            <div>
-              <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-                <span style={{ fontSize: 14, fontWeight: 600, color: 'var(--text-primary)' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 14, minWidth: 0 }}>
+            <div
+              style={{
+                width: 40,
+                height: 40,
+                borderRadius: 14,
+                background: 'var(--glass-2)',
+                border: '1px solid var(--rim)',
+                display: 'grid',
+                placeItems: 'center',
+                color: 'var(--brand)',
+                flexShrink: 0,
+              }}
+            >
+              <Globe size={20} />
+            </div>
+            <div style={{ minWidth: 0 }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+                <span style={{ fontSize: 14.5, fontWeight: 700, color: 'var(--text)' }}>
                   WebHarvest Autonomous Discovery Engine
                 </span>
-                <span style={{
-                  fontSize: 11.5, fontWeight: 500,
-                  background: 'rgba(228, 25, 55, 0.14)',
-                  color: '#e41937',
-                  padding: '2px 8px', borderRadius: 4,
-                  border: '1px solid rgba(228, 25, 55, 0.35)'
-                }}>
-                  ● 24/7 Background Engine Active
-                </span>
+                <SylvaBadge tone="lime" dot>
+                  24/7 Background Active
+                </SylvaBadge>
               </div>
-              <div style={{ fontSize: 13, color: 'var(--text-muted)', marginTop: 3 }}>
-                Server-side crawler discovering & harvesting verified talent intelligence directly into the master database.
+              <div style={{ fontSize: 13, color: 'var(--muted)', marginTop: 2 }}>
+                Server-side crawler discovering & enriching verified corporate contacts into the master catalog.
               </div>
             </div>
           </div>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 16 }}>
-            <div style={{ textAlign: 'right' }}>
-              <div style={{ fontSize: 11.5, color: 'var(--text-muted)', fontWeight: 500 }}>Engine Status</div>
-              <div style={{ fontSize: 13, fontWeight: 600, color: 'var(--text-primary)' }}>Autonomous Background Crawl</div>
-            </div>
-            <button style={{
-              background: 'var(--bg-elevated)',
-              border: '1px solid var(--card-border)',
-              color: 'var(--text-primary)',
-              borderRadius: 6,
-              padding: '6px 14px',
-              fontSize: 12.5,
-              fontWeight: 500,
-              cursor: 'pointer'
-            }}>
-              View Admin Harvesting Center →
-            </button>
-          </div>
-        </div>
+          <SylvaButton
+            size="sm"
+            variant="glass"
+            icon={ArrowRight}
+            onClick={(e) => {
+              e.stopPropagation();
+              navigate({ to: '/admin/web-harvest' });
+            }}
+          >
+            Harvesting Center
+          </SylvaButton>
+        </SylvaCard>
       )}
 
       {refreshError && !hasCoreData && (
-        <ShellCard style={{ padding: 14, borderColor: 'rgba(196,58,50,0.2)', background: 'rgba(196,58,50,0.05)' }}>
-          <div style={{ color: 'var(--danger)', fontSize: 13, fontWeight: 700 }}>{refreshError}</div>
-        </ShellCard>
+        <SylvaCard style={{ padding: 14, borderColor: 'color-mix(in oklab, var(--bad) 40%, transparent)' }}>
+          <div style={{ color: 'var(--bad)', fontSize: 13.5, fontWeight: 600 }}>{refreshError}</div>
+        </SylvaCard>
       )}
 
       {isFatalError && (
-        <ShellCard style={{ padding: 14, borderColor: 'rgba(196,58,50,0.2)', background: 'rgba(196,58,50,0.05)' }}>
-          <div style={{ color: 'var(--danger)', fontSize: 13, fontWeight: 700 }}>{getErrorMessage(kpisError || dqError, 'Failed to load dashboard data')}</div>
-        </ShellCard>
+        <SylvaCard style={{ padding: 14, borderColor: 'color-mix(in oklab, var(--bad) 40%, transparent)' }}>
+          <div style={{ color: 'var(--bad)', fontSize: 13.5, fontWeight: 600 }}>
+            {getErrorMessage(kpisError || dqError, 'Failed to load dashboard data')}
+          </div>
+        </SylvaCard>
       )}
 
       {dataQuality?.total_recruiters === 0 ? (
-        <div style={{
-          padding: 60,
-          borderRadius: 6,
-          border: '1px dashed var(--card-border)',
-          background: 'var(--panel-bg)',
-          color: 'var(--text-primary)',
-          textAlign: 'center',
-          marginTop: 20
-        }}>
-          <div style={{ width: 64, height: 64, borderRadius: 32, background: 'var(--text-primary)', display: 'inline-grid', placeItems: 'center', color: 'var(--main-bg)', marginBottom: 20 }}>
-            <i className="ti ti-database-import" style={{ fontSize: 32 }} />
+        <SylvaCard style={{ padding: 52, textAlign: 'center' }}>
+          <div
+            style={{
+              width: 60,
+              height: 60,
+              borderRadius: 20,
+              background: 'var(--accent)',
+              color: 'var(--on-accent)',
+              display: 'inline-grid',
+              placeItems: 'center',
+              marginBottom: 18,
+            }}
+          >
+            <Database size={28} />
           </div>
-          <h2 style={{ fontSize: 24, fontWeight: 800, color: 'var(--text-primary)', marginBottom: 12 }}>Welcome to TalentOps</h2>
-          <p style={{ fontSize: 16, color: 'var(--text-secondary)', maxWidth: 500, margin: '0 auto 32px' }}>
-            {isAdmin 
-              ? 'Your operational dashboard is completely isolated. To see insights, activity, and analytics, you need to import your first dataset of recruiters or companies.'
-              : 'Your operational dashboard is completely isolated. Awaiting an administrator to import the initial dataset before analytics and insights become available.'}
+          <h2 style={{ fontSize: 22, fontWeight: 700, color: 'var(--text)', marginBottom: 10 }}>
+            Welcome to TalentOps
+          </h2>
+          <p style={{ fontSize: 14.5, color: 'var(--muted)', maxWidth: 480, margin: '0 auto 24px' }}>
+            {isAdmin
+              ? 'Your operational workspace is ready. Import your initial recruiter or company dataset to unlock analytics and intelligence.'
+              : 'Your operational workspace is ready and awaiting initial administrator dataset ingestion.'}
           </p>
           {isAdmin && (
-            <PrimaryButton onClick={() => navigate({ to: '/admin' })} style={{ padding: '14px 28px', fontSize: 16 }}>
-              <i className="ti ti-upload" /> Import Data
-            </PrimaryButton>
+            <SylvaButton variant="primary" icon={Upload} onClick={() => navigate({ to: '/admin' })}>
+              Import Data
+            </SylvaButton>
           )}
-        </div>
+        </SylvaCard>
       ) : (
         <>
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gap: 12 }}>
-            {metrics.map((metric) => (
-              <div
-                key={metric.label}
-                onClick={metric.onClick}
-                style={{ cursor: metric.onClick ? 'pointer' : 'default', transition: 'transform 0.15s ease' }}
-                title={metric.onClick ? `View ${metric.label}` : undefined}
-              >
-                <MetricCard
-                  {...metric}
-                  value={dqLoading && !dataQuality ? <Skeleton width="60%" height="28px" /> : metric.value}
-                  sublabel={dqLoading && !dataQuality ? <Skeleton width="40%" height="14px" /> : metric.sublabel}
-                />
-              </div>
-            ))}
+          <div
+            style={{
+              display: 'grid',
+              gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))',
+              gap: 14,
+            }}
+          >
+            {metrics.map((metric) =>
+              dqLoading && !dataQuality ? (
+                <SylvaCard key={metric.label}>
+                  <Skeleton width="45%" height="14px" />
+                  <div style={{ marginTop: 12 }}>
+                    <Skeleton width="65%" height="30px" />
+                  </div>
+                </SylvaCard>
+              ) : (
+                <SylvaMetricCard key={metric.label} {...metric} />
+              )
+            )}
           </div>
 
-          <div style={{ marginTop: '4px', marginBottom: '4px' }}>
-            <USHeatmap />
-          </div>
+          <USHeatmap />
 
-      <div style={{ display: 'grid', gridTemplateColumns: '1.35fr 0.95fr', gap: 12, minHeight: 0 }}>
-        <ShellCard style={{ padding: 18, minHeight: 0 }}>
-          <SectionHeader
-            title="Data Integrity Health"
-            subtitle="Quality metrics, platform signals, and operational alerts from the live backend."
-            action={<Badge tone={dataQuality?.needs_review_count > 0 ? 'warning' : 'success'}>Overall: {dataQuality?.needs_review_count > 0 ? 'Attention' : 'Excellent'}</Badge>}
-          />
-
-          <div style={{ display: 'grid', gap: 16 }}>
-            {dataHealth.map((item) => (
-              <div key={item.label} style={{ display: 'grid', gap: 8 }}>
-                <div style={{ display: 'flex', justifyContent: 'space-between', gap: 10, alignItems: 'center' }}>
-                  <div style={{ fontSize: 12, fontWeight: 900, letterSpacing: '0.1em', textTransform: 'uppercase', color: 'var(--text-secondary)' }}>{item.label}</div>
-                  <div style={{ fontSize: 13, fontWeight: 900, color: 'var(--text-primary)' }}>{percentText(item.value)}</div>
-                </div>
-                <ProgressBar value={typeof item.value === 'number' ? Math.max(0, 100 - item.value) : 0} tone={item.tone} />
-              </div>
-            ))}
-          </div>
-        </ShellCard>
-
-        <ShellCard style={{ padding: 18, minHeight: 0 }}>
-          <SectionHeader
-            title="System Alerts"
-            subtitle="Active system alerts and data validation notifications."
-          />
-          <div style={{ display: 'grid', gap: 12 }}>
-            {alertItems.map((item) => (
-              <ShellCard key={item.title} style={{ padding: 14, boxShadow: 'none', background: 'var(--bg-surface)', color: 'var(--text-primary)' }}>
-                <TimelineItem title={item.title} meta={item.meta} description={item.description} tone={item.tone} icon={item.icon} />
-              </ShellCard>
-            ))}
-          </div>
-        </ShellCard>
-      </div>
-
-      <div style={{ display: 'grid', gridTemplateColumns: '1.2fr 0.8fr 0.9fr', gap: 12, minHeight: 0 }}>
-        <ShellCard style={{ padding: 18, minHeight: 0 }}>
-          <SectionHeader
-            title="Top Companies"
-            subtitle="Companies ranked by recruiter coverage."
-          />
-          {companiesLoading && !topCompanies ? (
-            <SkeletonRow rows={4} gap={10} height={52} />
-          ) : Array.isArray(topCompanies) && topCompanies.length > 0 ? (
-            <div style={{ display: 'grid', gap: 10 }}>
-              {topCompanies.map((company, index) => (
-                <button
-                  key={company.company_id || company.company_key || index}
-                  onClick={() => navigate({ to: '/companies' })}
-                  style={{
-                    display: 'flex',
-                    justifyContent: 'space-between',
-                    gap: 12,
-                    alignItems: 'center',
-                    padding: '12px 14px',
-                    borderRadius: 6,
-                    border: '1px solid var(--card-border)',
-                    background: 'var(--bg-surface)',
-                    color: 'var(--text-primary)',
-                    cursor: 'pointer',
-                    textAlign: 'left',
-                  }}
-                >
-                  <div style={{ display: 'flex', alignItems: 'center', gap: 16, flex: 1, minWidth: 0 }}>
-                    <div style={{ 
-                      width: 28, 
-                      height: 28, 
-                      borderRadius: 6, 
-                      border: '1px solid var(--card-border)',
-                      background: 'var(--bg-base)',
-                      display: 'flex', 
-                      alignItems: 'center', 
-                      justifyContent: 'center',
-                      fontSize: 12,
-                      fontWeight: 700,
-                      color: 'var(--text-secondary)',
-                      flexShrink: 0
-                    }}>
-                      {index + 1}
+          <div
+            style={{
+              display: 'grid',
+              gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 320px), 1fr))',
+              gap: 14,
+            }}
+          >
+            <SylvaCard
+              title="Data Integrity Health"
+              subtitle="Live quality metrics, completeness ratios, and risk signals."
+              actions={
+                <SylvaBadge tone={dataQuality?.needs_review_count > 0 ? 'sand' : 'lime'} dot>
+                  {dataQuality?.needs_review_count > 0 ? 'Attention' : 'Excellent'}
+                </SylvaBadge>
+              }
+              stagger
+            >
+              <div style={{ display: 'grid', gap: 14 }}>
+                {dataHealth.map((item) => (
+                  <div key={item.label} style={{ display: 'grid', gap: 6 }}>
+                    <div style={{ display: 'flex', justifyContent: 'space-between', gap: 10, alignItems: 'center' }}>
+                      <span className="sylva-eyebrow" style={{ padding: 0 }}>
+                        {item.label}
+                      </span>
+                      <span style={{ fontSize: 13.5, fontWeight: 700, color: 'var(--text)' }}>
+                        {percentText(item.value)}
+                      </span>
                     </div>
-                    <div style={{ flex: 1, minWidth: 0 }}>
-                      <CompanyIdentity 
-                        domain={company.logo_domain || company.website || company.email_pattern} 
-                        name={company.company_name} 
-                        subtitle={company.website || company.email_pattern || 'Domain unlisted'}
-                        interactive={false}
-                        style={{ padding: 0 }}
+                    <ProgressBar
+                      value={typeof item.value === 'number' ? Math.max(0, 100 - item.value) : 0}
+                      tone={item.tone}
+                    />
+                  </div>
+                ))}
+              </div>
+            </SylvaCard>
+
+            <SylvaCard
+              title="System Alerts"
+              subtitle="Active validation signals and operational notifications."
+              stagger
+            >
+              <div style={{ display: 'grid', gap: 12 }}>
+                {alertItems.map((item) => {
+                  const IconComp = item.icon;
+                  return (
+                    <div
+                      key={item.title}
+                      style={{
+                        padding: 16,
+                        borderRadius: 16,
+                        background: 'var(--well)',
+                        border: '1px solid var(--line)',
+                      }}
+                    >
+                      <TimelineItem
+                        title={item.title}
+                        meta={item.meta}
+                        description={item.description}
+                        tone={item.tone}
+                        icon={IconComp}
                       />
                     </div>
-                  </div>
-                  <Badge tone="neutral">{formatCount(company.recruiter_count)} recruiters</Badge>
-                </button>
-              ))}
-            </div>
-          ) : (
-            <EmptyState
-              icon="ti-building"
-              title="No company intelligence available"
-              description="The backend did not return ranked company data yet."
-              action={<GhostButton onClick={() => navigate({ to: '/companies' })}>Open companies</GhostButton>}
-            />
-          )}
-        </ShellCard>
+                  );
+                })}
+              </div>
+            </SylvaCard>
+          </div>
 
-        <ShellCard style={{ padding: 18, minHeight: 0 }}>
-          <SectionHeader
-            title="Top Pages"
-            subtitle="Page visitation distribution."
-            action={<Badge tone="neutral">{visitsLoading && !visits ? <Skeleton width="50px" height="12px" /> : `${formatCount(totalPages)} views`}</Badge>}
-          />
-          {visitsLoading && !visits ? (
-             <SkeletonRow rows={4} gap={10} height={40} />
-          ) : topPages.length ? (
-            <div style={{ display: 'grid', gap: 12 }}>
-              {topPages.map((page, index) => {
-                const highest = topPages[0]?.visits || 1
-                const percent = Math.round((Number(page.visits || 0) / highest) * 100)
-                return (
-                  <div key={`${page.page}-${index}`} style={{ display: 'grid', gap: 6 }}>
-                    <div style={{ display: 'flex', justifyContent: 'space-between', gap: 10, alignItems: 'center' }}>
-                      <div style={{ fontSize: 12.5, fontWeight: 800, color: 'var(--text-primary)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{page.page}</div>
-                      <div style={{ fontSize: 12, fontWeight: 900, color: 'var(--text-secondary)', fontFamily: 'var(--mono)' }}>{formatCount(page.visits)}</div>
-                    </div>
-                    <ProgressBar value={percent} tone="neutral" />
-                  </div>
-                )
-              })}
-            </div>
-          ) : (
-            <EmptyState
-              icon="ti-chart-bar"
-              title="No traffic data yet"
-              description="Browse the app to populate visit tracking."
-            />
-          )}
-        </ShellCard>
-      </div>
-      </>
+          <div
+            style={{
+              display: 'grid',
+              gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 320px), 1fr))',
+              gap: 14,
+            }}
+          >
+            <SylvaCard
+              title="Top Companies"
+              subtitle="Organizations ranked by recruiter coverage."
+              actions={
+                <SylvaButton size="sm" variant="ghost" onClick={() => navigate({ to: '/companies' })}>
+                  View all
+                </SylvaButton>
+              }
+              stagger
+            >
+              {companiesLoading && !topCompanies ? (
+                <SkeletonRow rows={4} gap={10} height={48} />
+              ) : Array.isArray(topCompanies) && topCompanies.length > 0 ? (
+                <div style={{ display: 'grid', gap: 8 }}>
+                  {topCompanies.map((company, index) => (
+                    <button
+                      key={company.company_id || company.company_key || index}
+                      type="button"
+                      onClick={() => navigate({ to: '/companies' })}
+                      style={{
+                        display: 'flex',
+                        justifyContent: 'space-between',
+                        gap: 12,
+                        alignItems: 'center',
+                        padding: '10px 12px',
+                        borderRadius: 14,
+                        border: '1px solid var(--line)',
+                        background: 'var(--well)',
+                        color: 'var(--text)',
+                        cursor: 'pointer',
+                        textAlign: 'left',
+                        transition: 'background 0.16s var(--ease)',
+                      }}
+                    >
+                      <div style={{ display: 'flex', alignItems: 'center', gap: 12, flex: 1, minWidth: 0 }}>
+                        <span
+                          style={{
+                            width: 26,
+                            height: 26,
+                            borderRadius: 9,
+                            background: index < 2 ? 'var(--accent)' : 'var(--glass-2)',
+                            color: index < 2 ? 'var(--on-accent)' : 'var(--muted)',
+                            display: 'grid',
+                            placeItems: 'center',
+                            fontSize: 12,
+                            fontWeight: 700,
+                            flexShrink: 0,
+                          }}
+                        >
+                          {index + 1}
+                        </span>
+                        <div style={{ flex: 1, minWidth: 0 }}>
+                          <CompanyIdentity
+                            domain={company.logo_domain || company.website || company.email_pattern}
+                            name={company.company_name}
+                            subtitle={company.website || company.email_pattern || 'Domain unlisted'}
+                            interactive={false}
+                            style={{ padding: 0 }}
+                          />
+                        </div>
+                      </div>
+                      <SylvaBadge tone="neutral">{formatCount(company.recruiter_count)} recruiters</SylvaBadge>
+                    </button>
+                  ))}
+                </div>
+              ) : (
+                <EmptyState
+                  icon={Building2}
+                  title="No company intelligence available"
+                  description="The backend has not returned ranked company data yet."
+                  action={
+                    <SylvaButton size="sm" onClick={() => navigate({ to: '/companies' })}>
+                      Open directory
+                    </SylvaButton>
+                  }
+                />
+              )}
+            </SylvaCard>
+
+            <SylvaCard
+              title="Top Pages"
+              subtitle="Workspace visitation distribution."
+              actions={
+                <SylvaBadge tone="neutral">
+                  {visitsLoading && !visits ? <Skeleton width="44px" height="12px" /> : `${formatCount(totalPages)} views`}
+                </SylvaBadge>
+              }
+              stagger
+            >
+              {visitsLoading && !visits ? (
+                <SkeletonRow rows={4} gap={10} height={38} />
+              ) : topPages.length ? (
+                <div style={{ display: 'grid', gap: 12 }}>
+                  {topPages.map((page, index) => {
+                    const highest = topPages[0]?.visits || 1;
+                    const percent = Math.round((Number(page.visits || 0) / highest) * 100);
+                    return (
+                      <div key={`${page.page}-${index}`} style={{ display: 'grid', gap: 6 }}>
+                        <div style={{ display: 'flex', justifyContent: 'space-between', gap: 10, alignItems: 'center' }}>
+                          <span
+                            style={{
+                              fontSize: 13,
+                              fontWeight: 600,
+                              color: 'var(--text)',
+                              overflow: 'hidden',
+                              textOverflow: 'ellipsis',
+                              whiteSpace: 'nowrap',
+                            }}
+                          >
+                            {page.page}
+                          </span>
+                          <span style={{ fontSize: 12.5, fontWeight: 700, color: 'var(--muted)', fontFamily: 'var(--mono)' }}>
+                            {formatCount(page.visits)}
+                          </span>
+                        </div>
+                        <ProgressBar value={percent} tone={index === 0 ? 'accent' : 'neutral'} />
+                      </div>
+                    );
+                  })}
+                </div>
+              ) : (
+                <EmptyState
+                  icon={BarChart3}
+                  title="No traffic data yet"
+                  description="Browse the workspace to populate visit telemetry."
+                />
+              )}
+            </SylvaCard>
+          </div>
+        </>
       )}
-
     </div>
-  )
+  );
 }

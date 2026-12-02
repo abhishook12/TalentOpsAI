@@ -9,6 +9,7 @@ from sqlalchemy import text, func
 from sqlalchemy.exc import ProgrammingError
 from typing import Optional
 from ..database import get_db
+from ..services.recruiter_state_metrics import US_CODES_SQL, get_recruiter_metrics
 from ..models.models import Recruiter, Company, Candidate, Submission, Vendor, PageVisit
 from ..models.models import UploadJob, ActionLog
 from datetime import datetime, timedelta, timezone
@@ -16,8 +17,12 @@ from collections import defaultdict
 from functools import wraps
 import time
 import threading
+import logging
+from ..config import IS_PRODUCTION
 from ..services.auth_service import require_admin
 from .admin_utils import get_status, start_worker, stop_worker, get_logs
+
+logger = logging.getLogger("talentops.routes.admin")
 
 router = APIRouter(dependencies=[Depends(require_admin)])
 
@@ -298,9 +303,7 @@ def admin_ops_kpis(db: Session = Depends(get_db)):
                     db.rollback()
             return None
 
-    total_states = safe_scalar(
-        "SELECT COUNT(DISTINCT state) FROM recruiters WHERE state IS NOT NULL AND state != ''"
-    )
+    total_states = get_recruiter_metrics().get("states_covered")
     
     db_size = safe_scalar("SELECT pg_size_pretty(pg_database_size(current_database()))")
     
@@ -709,56 +712,31 @@ def admin_activity_feed(limit: int = 50, db: Session = Depends(get_db)):
 
 
 @router.get("/state-coverage")
-@cached_route(ttl=60)
 def admin_state_coverage(limit: int = 20, db: Session = Depends(get_db)):
-    """
-    Coverage centers: recruiters per state + companies per state.
-    """
-    recruiters = db.execute(text("""
-        SELECT state, COUNT(*) AS recruiters
-        FROM recruiters
-        WHERE state IS NOT NULL AND state != ''
-        GROUP BY state
-        ORDER BY recruiters DESC
-        LIMIT :limit
-    """), {"limit": limit}).mappings().all()
-
-    companies = db.execute(text("""
-        SELECT COALESCE(c.state, r.state) AS state, COUNT(DISTINCT c.company_id) AS companies
-        FROM companies c
-        LEFT JOIN recruiters r ON r.company_id = c.company_id
-        WHERE COALESCE(c.state, r.state) IS NOT NULL AND COALESCE(c.state, r.state) != ''
-        GROUP BY COALESCE(c.state, r.state)
-    """)).mappings().all()
-    companies_map = {row["state"]: int(row["companies"]) for row in companies}
-
-    rows = []
-    for r in recruiters:
-        st = r["state"]
-        rows.append({
-            "state": st,
-            "recruiters": int(r["recruiters"]),
-            "companies": int(companies_map.get(st, 0)),
-        })
-
-    return {"states": rows}
+    distribution = get_recruiter_metrics()["state_distribution"]
+    if distribution is None:
+        raise HTTPException(503, "Recruiter state data is unavailable")
+    companies = db.execute(text(f"""
+        WITH locations AS (
+            SELECT c.company_id, UPPER(TRIM(COALESCE(NULLIF(TRIM(c.state), ''), r.state))) AS code
+            FROM companies c LEFT JOIN recruiters r ON r.company_id = c.company_id
+        )
+        SELECT code, COUNT(DISTINCT company_id) FROM locations
+        WHERE code IN ({US_CODES_SQL}) GROUP BY code
+    """)).all()
+    by_state = dict(companies)
+    return {"states": [{"state": row["state"], "recruiters": row["count"],
+                        "companies": by_state.get(row["state"], 0)}
+                       for row in distribution[:max(0, limit)]]}
 
 
 # ── 2. Top states by recruiter count ─────────────────────────────────────────
 @router.get("/top-states")
-@cached_route(ttl=60)
-def admin_top_states(limit: int = 15, db: Session = Depends(get_db)):
-    rows = db.execute(text("""
-        SELECT
-            state,
-            COUNT(*) AS count
-        FROM recruiters
-        WHERE state IS NOT NULL AND TRIM(state) <> ''
-        GROUP BY state
-        ORDER BY count DESC
-        LIMIT :limit
-    """), {"limit": limit}).mappings().all()
-    return [dict(r) for r in rows]
+def admin_top_states(limit: int = 15):
+    rows = get_recruiter_metrics()["state_distribution"]
+    if rows is None:
+        raise HTTPException(503, "Recruiter state data is unavailable")
+    return rows[:max(0, limit)]
 
 
 # ── 3. Recent imports ─────────────────────────────────────────────────────────
@@ -833,58 +811,22 @@ def admin_field_audit(db: Session = Depends(get_db)):
 
 # â”€â”€ 5b. Data quality snapshot â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 @router.get("/data-quality")
-@cached_route(ttl=60)
 def admin_data_quality(db: Session = Depends(get_db)):
-    from ..services.recruiter_store import recruiter_store as _store
-    _store._ensure_loaded()
-    
-    if _store._loaded and _store._conn is not None:
-        try:
-            q = """
-            SELECT 
-                COUNT(*) as total_recruiters,
-                COUNT(CASE WHEN state IS NOT NULL AND state != '' THEN 1 END) as known_states,
-                COUNT(CASE WHEN needs_review = true THEN 1 END) as needs_review,
-                COUNT(CASE WHEN email IS NOT NULL AND email != '' AND email NOT LIKE '%@missing.local%' THEN 1 END) as with_email,
-                COUNT(CASE WHEN phone IS NOT NULL AND phone != '' THEN 1 END) as with_phone
-            FROM recruiters
-            """
-            r = _store._conn.execute(q).fetchone()
-            total_recruiters = r[0] or 0
-            known_state_count = r[1] or 0
-            needs_review = r[2] or 0
-            with_email = r[3] or 0
-            with_phone = r[4] or 0
-            
-            c_row = _store._conn.execute("SELECT COUNT(*) FROM company_summary").fetchone()
-            total_companies = c_row[0] if c_row else db.query(Company).count()
-        except Exception:
-            total_recruiters = db.query(Recruiter).count()
-            total_companies = db.query(Company).count()
-            known_state_count = db.execute(text("SELECT COUNT(*) FROM recruiters WHERE state IS NOT NULL AND state != ''")).scalar() or 0
-            needs_review = db.execute(text("SELECT COUNT(*) FROM recruiters WHERE needs_review = true")).scalar() or 0
-            with_email = db.execute(text("SELECT COUNT(*) FROM recruiters WHERE email IS NOT NULL AND email != '' AND email NOT LIKE '%@missing.local%'")).scalar() or 0
-            with_phone = db.execute(text("SELECT COUNT(*) FROM recruiters WHERE phone IS NOT NULL AND phone != ''")).scalar() or 0
-    else:
-        total_recruiters = db.query(Recruiter).count()
-        total_companies = db.query(Company).count()
-        known_state_count = db.execute(text("SELECT COUNT(*) FROM recruiters WHERE state IS NOT NULL AND state != ''")).scalar() or 0
-        needs_review = db.execute(text("SELECT COUNT(*) FROM recruiters WHERE needs_review = true")).scalar() or 0
-        with_email = db.execute(text("SELECT COUNT(*) FROM recruiters WHERE email IS NOT NULL AND email != '' AND email NOT LIKE '%@missing.local%'")).scalar() or 0
-        with_phone = db.execute(text("SELECT COUNT(*) FROM recruiters WHERE phone IS NOT NULL AND phone != ''")).scalar() or 0
-
-    unknown_state_count = total_recruiters - known_state_count
-    quality_score = round(((with_email / total_recruiters * 100) if total_recruiters else 0) * 0.4 + ((with_phone / total_recruiters * 100) if total_recruiters else 0) * 0.2 + ((known_state_count / total_recruiters * 100) if total_recruiters else 0) * 0.4, 1)
-
+    snapshot = get_recruiter_metrics()
+    if snapshot["state_distribution"] is None:
+        raise HTTPException(503, "Recruiter state data is unavailable")
+    total = snapshot["total_recruiters"]
+    emails = snapshot["contact_email_count"]
+    missing_phones = snapshot["missing_phone_count"]
+    phones = total - missing_phones if missing_phones is not None else None
+    known = snapshot["known_state_count"]
+    score = None
+    if emails is not None and phones is not None:
+        score = round(100 * (.4 * emails + .2 * phones + .4 * known) / total, 1) if total else 0
     return {
-        "total_recruiters": total_recruiters,
-        "total_companies": total_companies,
-        "known_state_count": known_state_count,
-        "unknown_state_count": unknown_state_count,
-        "needs_review_count": needs_review,
-        "email_coverage": round((with_email / total_recruiters * 100), 1) if total_recruiters else 0,
-        "phone_coverage": round((with_phone / total_recruiters * 100), 1) if total_recruiters else 0,
-        "quality_score": quality_score,
+        **snapshot,
+        "email_coverage": round(100 * emails / total, 1) if total and emails is not None else snapshot["email_coverage"],
+        "quality_score": score,
     }
 
 
@@ -933,10 +875,18 @@ from pydantic import BaseModel, Field, ConfigDict
 class SqlQuery(BaseModel):
     sql: str
 
-BLOCKED = ["drop ", "delete ", "update ", "insert ", "alter ", "create ", "truncate ", "grant ", "revoke "]
+BLOCKED = [
+    "drop ", "delete ", "update ", "insert ", "alter ", "create ", "truncate ",
+    "grant ", "revoke ", "execute ", "exec ", "call ", "vacuum ", "copy ",
+    "reindex ", "set ", "do ", "pg_read_file", "pg_write_file", "pg_sleep",
+]
 
 @router.post("/sql")
 def admin_sql(body: SqlQuery, db: Session = Depends(get_db)):
+    if IS_PRODUCTION:
+        raise HTTPException(403, "Direct SQL console is disabled in production environments.")
+    if ";" in body.sql:
+        raise HTTPException(400, "Stacked queries and semicolons are forbidden.")
     sql_lower = body.sql.strip().lower()
     if not sql_lower.startswith("select"):
         raise HTTPException(400, "Only SELECT statements are allowed.")
@@ -947,6 +897,11 @@ def admin_sql(body: SqlQuery, db: Session = Depends(get_db)):
         raise HTTPException(400, "Query too long (max 2000 chars).")
     try:
         t0 = time.time()
+        # Enforce database transaction-level read only mode
+        try:
+            db.execute(text("SET TRANSACTION READ ONLY"))
+        except Exception:
+            pass
         result = db.execute(text(body.sql))
         rows = result.mappings().fetchmany(1000)
         elapsed = round((time.time() - t0) * 1000, 1)
@@ -958,7 +913,8 @@ def admin_sql(body: SqlQuery, db: Session = Depends(get_db)):
             "query_ms": elapsed,
         }
     except Exception as e:
-        raise HTTPException(400, str(e))
+        logger.warning("Admin SQL query error: %s", e)
+        raise HTTPException(400, "SQL execution failed: invalid query syntax or unpermitted operation.")
 
 
 # ── 10. System info ───────────────────────────────────────────────────────────

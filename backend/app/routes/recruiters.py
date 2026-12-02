@@ -2,7 +2,8 @@ import json
 import re
 import logging
 from ..services.sync_layer import sync_manager
-from fastapi import APIRouter, Depends, HTTPException, Query, Response
+from fastapi import APIRouter, Depends, HTTPException, Query, Response, Request
+from ..core.limiter import limiter
 from sqlalchemy.orm import Session, joinedload, contains_eager, selectinload
 from sqlalchemy import text
 from pydantic import BaseModel
@@ -11,6 +12,7 @@ from ..database import get_db
 from ..services.auth_service import get_current_user_from_request
 from ..models.auth_models import User
 from ..services.auth_service import require_role
+from ..config import is_primary_admin
 from ..models.models import Recruiter, Company
 
 logger = logging.getLogger("talentops")
@@ -38,9 +40,11 @@ class RecruiterCreate(BaseModel):
     email4: Optional[str] = None
     phone4: Optional[str] = None
     linkedin: Optional[str] = None
+    title: Optional[str] = None
     specialization: Optional[str] = None
     notes: Optional[str] = None
     company_id: Optional[int] = None
+    company_name: Optional[str] = None
     location: Optional[str] = None
     is_active: Optional[bool] = True
     needs_review: Optional[bool] = False
@@ -57,9 +61,11 @@ class RecruiterUpdate(BaseModel):
     email4: Optional[str] = None
     phone4: Optional[str] = None
     linkedin: Optional[str] = None
+    title: Optional[str] = None
     specialization: Optional[str] = None
     notes: Optional[str] = None
     company_id: Optional[int] = None
+    company_name: Optional[str] = None
     location: Optional[str] = None
     is_active: Optional[bool] = None
 
@@ -331,22 +337,37 @@ def _collect_all_contacts(record):
     )
     return all_emails, all_phones
 
-def serialize_recruiter(r):
-    all_emails, all_phones = _collect_all_contacts(r)
-    all_emails = [e for e in all_emails if e and not e.endswith("@noemail.talentops") and not e.endswith("@unknown.com")]
-    email_val = r.email if not (r.email and (r.email.endswith("@noemail.talentops") or r.email.endswith("@unknown.com"))) else (all_emails[0] if all_emails else None)
+_DELIVERABLE_EMAIL_STATUSES = {
+    "verified", "valid", "smtp_verified", "mx_verified",
+    "deliverable", "catchall_verified", "pattern_verified",
+    "likely_deliverable", "likely_valid", "pattern_inferred",
+}
 
-    comp_obj = r.__dict__.get("company") if hasattr(r, "__dict__") else None
-    if comp_obj is None and hasattr(r, "company"):
-        try:
-            comp_obj = r.company
-        except Exception:
-            pass
-    c_name = (comp_obj.company_name if comp_obj and getattr(comp_obj, "company_name", None) else None) or getattr(r, "company_name", None)
+
+def _derive_is_deliverable(email: Optional[str], status_val: Optional[str], stored_flag: Any = None) -> bool:
+    if not email or "@" not in str(email):
+        return False
+    low_status = str(status_val or "").strip().lower()
+    if low_status in ("invalid", "suspicious", "domain_mismatch", "bounced", "undeliverable", "rejected", "missing", "unverified", "unknown", "syntax_valid", "risky_catchall"):
+        return False
+    if low_status in _DELIVERABLE_EMAIL_STATUSES:
+        return True
+    return bool(stored_flag) if stored_flag is not None and low_status else False
+
+
+def _canonical_company_payload(comp_obj, raw_company_id=None, raw_company_name=None, email_val=None, fallback_loc=None, fallback_state=None):
+    c_name = None
+    if comp_obj and getattr(comp_obj, "canonical_name", None):
+        c_name = comp_obj.canonical_name
+    elif comp_obj and getattr(comp_obj, "company_name", None):
+        c_name = comp_obj.company_name
+    elif raw_company_name and str(raw_company_name) not in ("Unknown Company", "None", "null"):
+        c_name = str(raw_company_name)
+
     c_dom = getattr(comp_obj, "primary_domain", None) if comp_obj else None
-    if not c_dom and r.email and '@' in str(r.email):
-        d_part = str(r.email).split('@')[-1].strip().lower()
-        if d_part not in ('gmail.com', 'yahoo.com', 'hotmail.com', 'outlook.com', 'aol.com', 'icloud.com', 'comcast.net', 'sbcglobal.net'):
+    if not c_dom and email_val and "@" in str(email_val):
+        d_part = str(email_val).split("@")[-1].strip().lower()
+        if d_part not in ("gmail.com", "yahoo.com", "hotmail.com", "outlook.com", "aol.com", "icloud.com", "comcast.net", "sbcglobal.net", "missing.local"):
             c_dom = d_part
     if c_dom:
         c_dom = re.sub(r"[^\w.-]+", "", str(c_dom).lower().split(";")[0].split(",")[0].split("(")[0].strip())
@@ -357,26 +378,157 @@ def serialize_recruiter(r):
     c_logo = getattr(comp_obj, "logo_url", None) if comp_obj else None
     if c_logo:
         c_logo = re.sub(r"['\"]", "", str(c_logo).strip())
-        if not c_logo.startswith('http') or "'" in c_logo or '"' in c_logo:
+        if not c_logo.startswith("http") or "'" in c_logo or '"' in c_logo:
             c_logo = None
     if not c_logo and c_dom:
         c_logo = f"https://www.google.com/s2/favicons?domain={c_dom}&sz=128"
 
+    cid = getattr(comp_obj, "company_id", None) if comp_obj else raw_company_id
     company_payload = {
-        "company_id": r.company_id,
+        "company_id": cid,
         "company_name": c_name or "Company",
-        "canonical_name": getattr(comp_obj, "canonical_name", None) or c_name or "Company",
+        "canonical_name": c_name or "Company",
         "primary_domain": c_dom,
         "logo_url": c_logo,
-        "website": getattr(comp_obj, "website", None) or (f"https://www.{c_dom}" if c_dom else None),
-        "location": getattr(comp_obj, "location", None) or r.location,
-        "state": getattr(comp_obj, "state", None) or r.state,
-    } if (c_name or c_dom or r.company_id) else None
+        "website": (getattr(comp_obj, "website", None) if comp_obj else None) or (f"https://www.{c_dom}" if c_dom else None),
+        "email_pattern": getattr(comp_obj, "email_pattern", None) if comp_obj else None,
+        "location": (getattr(comp_obj, "location", None) if comp_obj else None) or fallback_loc,
+        "state": (getattr(comp_obj, "state", None) if comp_obj else None) or fallback_state,
+    } if (c_name or c_dom or cid is not None) else None
+    return c_name, c_dom, c_logo, company_payload
+
+
+def normalize_recruiter_dict(row: dict, comp_obj=None) -> dict:
+    """Single source of truth serializer for dict-backed (Parquet/hybrid) recruiter records."""
+    all_emails, all_phones = _collect_all_contacts(row)
+    all_emails = [e for e in all_emails if e and not e.endswith("@noemail.talentops") and not e.endswith("@unknown.com") and not e.endswith("@missing.local")]
+    raw_em = row.get("email")
+    email_val = raw_em if not (raw_em and (str(raw_em).endswith("@noemail.talentops") or str(raw_em).endswith("@unknown.com") or str(raw_em).endswith("@missing.local"))) else (all_emails[0] if all_emails else None)
+
+    c_name, c_dom, c_logo, company_payload = _canonical_company_payload(
+        comp_obj,
+        raw_company_id=row.get("canonical_company_id") or row.get("company_id"),
+        raw_company_name=row.get("company_name") or row.get("company_name_raw"),
+        email_val=email_val,
+        fallback_loc=row.get("location"),
+        fallback_state=row.get("state"),
+    )
+
+    email_status = row.get("email_status") or ("missing" if not email_val else "unverified")
+    is_deliv = _derive_is_deliverable(email_val, email_status, row.get("is_deliverable"))
+    canon_title = row.get("title") or row.get("specialization")
+    comp_score = row.get("completeness_score")
+    if comp_score is None:
+        try:
+            from ..services.person_dedup_service import compute_completeness_score
+            comp_score = compute_completeness_score(row)
+        except Exception:
+            comp_score = 0
+
+    meta = _parse_json_blob(row.get("metadata_json")) or {}
+    return {
+        "recruiter_id": row.get("recruiter_id"),
+        "recruiter_name": row.get("recruiter_name"),
+        "email": email_val,
+        "phone": row.get("phone"),
+        "email2": row.get("email2"),
+        "phone2": row.get("phone2"),
+        "email3": row.get("email3"),
+        "phone3": row.get("phone3"),
+        "email4": row.get("email4"),
+        "phone4": row.get("phone4"),
+        "alternate_emails": row.get("alternate_emails"),
+        "alternate_phones": row.get("alternate_phones"),
+        "all_emails": row.get("all_emails") or all_emails,
+        "all_phones": row.get("all_phones") or all_phones,
+        "linkedin": row.get("linkedin"),
+        "title": canon_title,
+        "specialization": row.get("specialization") or canon_title,
+        "title_source": row.get("title_source") or row.get("data_source"),
+        "notes": row.get("notes"),
+        "company_id": (comp_obj.company_id if comp_obj else None) or row.get("canonical_company_id") or row.get("company_id"),
+        "company_name": c_name,
+        "company_name_raw": row.get("company_name_raw") or row.get("company_name"),
+        "company_domain": c_dom,
+        "logo_url": c_logo,
+        "company": company_payload,
+        "location": row.get("location") or (comp_obj.location if comp_obj else None),
+        "state": row.get("state") or (comp_obj.state if comp_obj else None),
+        "normalized_city": row.get("normalized_city"),
+        "quality_score": row.get("quality_score") or 0,
+        "completeness_score": comp_score,
+        "needs_review": bool(row.get("needs_review", False)),
+        "review_reason": row.get("review_reason"),
+        "location_confidence": row.get("location_confidence"),
+        "state_source": row.get("state_source"),
+        "state_confidence": row.get("state_confidence"),
+        "state_reason": row.get("state_reason"),
+        "email_status": email_status,
+        "email_confidence": row.get("email_confidence") or 0,
+        "email_generated": bool(row.get("email_generated", False)),
+        "email_domain": row.get("email_domain") or (str(email_val).split("@")[-1].lower() if email_val and "@" in str(email_val) else None),
+        "is_deliverable": is_deliv,
+        "suggested_email": row.get("suggested_email"),
+        "email_validation_reason": row.get("email_validation_reason"),
+        "name_inferred": bool(row.get("name_inferred", False)),
+        "merged_from": row.get("merged_from"),
+        "merged_into_id": row.get("merged_into_id"),
+        "raw_email_value": row.get("raw_email_value"),
+        "repair_reason": row.get("repair_reason"),
+        "last_scan_at": str(row.get("last_scan_at")) if row.get("last_scan_at") else None,
+        "is_active": row.get("is_active", True),
+        "data_source": row.get("data_source"),
+        "source_job_id": row.get("source_job_id"),
+        "created_at": str(row.get("created_at")) if row.get("created_at") else None,
+        "updated_at": str(row.get("updated_at")) if row.get("updated_at") else None,
+        "skills": row.get("skills") if row.get("skills") is not None else (meta.get("skills", []) if isinstance(meta, dict) else []),
+        "experience_history": row.get("experience_history") if row.get("experience_history") is not None else (meta.get("experience_history", []) if isinstance(meta, dict) else []),
+        "education": row.get("education") if row.get("education") is not None else (meta.get("education") if isinstance(meta, dict) else None),
+        "about_summary": row.get("about_summary") if row.get("about_summary") is not None else (meta.get("about_summary") if isinstance(meta, dict) else None),
+        "is_open_to_work": bool(row.get("is_open_to_work") or (meta.get("is_open_to_work") if isinstance(meta, dict) else False)),
+        "is_hiring": bool(row.get("is_hiring") or (meta.get("is_hiring") if isinstance(meta, dict) else False)),
+        "pronouns": row.get("pronouns") or (meta.get("pronouns") if isinstance(meta, dict) else None),
+        "structured_emails": row.get("structured_emails") or [],
+        "structured_phones": row.get("structured_phones") or [],
+        "structured_locations": row.get("structured_locations") or [],
+    }
+
+
+def serialize_recruiter(r):
+    all_emails, all_phones = _collect_all_contacts(r)
+    all_emails = [e for e in all_emails if e and not e.endswith("@noemail.talentops") and not e.endswith("@unknown.com") and not e.endswith("@missing.local")]
+    email_val = r.email if not (r.email and (r.email.endswith("@noemail.talentops") or r.email.endswith("@unknown.com") or r.email.endswith("@missing.local"))) else (all_emails[0] if all_emails else None)
+
+    comp_obj = r.__dict__.get("company") if hasattr(r, "__dict__") else None
+    if comp_obj is None and hasattr(r, "company"):
+        try:
+            comp_obj = r.company
+        except Exception:
+            pass
+    c_name, c_dom, c_logo, company_payload = _canonical_company_payload(
+        comp_obj,
+        raw_company_id=r.company_id,
+        raw_company_name=getattr(r, "company_name_raw", None) or getattr(r, "company_name", None),
+        email_val=email_val,
+        fallback_loc=r.location,
+        fallback_state=r.state,
+    )
 
     # Safe relationship resolution without triggering expensive N+1 lazy WAN queries
     se_list = (r.__dict__.get("structured_emails") or []) if hasattr(r, "__dict__") else getattr(r, "structured_emails", [])
     sp_list = (r.__dict__.get("structured_phones") or []) if hasattr(r, "__dict__") else getattr(r, "structured_phones", [])
     sl_list = (r.__dict__.get("structured_locations") or []) if hasattr(r, "__dict__") else getattr(r, "structured_locations", [])
+
+    email_status = getattr(r, "email_status", None) or ("missing" if not email_val else "unverified")
+    is_deliv = _derive_is_deliverable(email_val, email_status, getattr(r, "is_deliverable", None))
+    canon_title = getattr(r, "title", None) or r.specialization
+    comp_score = getattr(r, "completeness_score", None)
+    if comp_score is None:
+        try:
+            from ..services.person_dedup_service import compute_completeness_score
+            comp_score = compute_completeness_score(r)
+        except Exception:
+            comp_score = 0
 
     return {
         "recruiter_id": r.recruiter_id,
@@ -394,7 +546,7 @@ def serialize_recruiter(r):
         "all_emails": all_emails,
         "all_phones": all_phones,
         "linkedin": r.linkedin,
-        "title": getattr(r, "title", None) or r.specialization,
+        "title": canon_title,
         "specialization": r.specialization or getattr(r, "title", None),
         "notes": r.notes,
         "metadata_json": r.__dict__.get("metadata_json") if hasattr(r, "__dict__") else r.get("metadata_json"),
@@ -407,16 +559,16 @@ def serialize_recruiter(r):
         "location": r.location if r.location else (comp_obj.location if comp_obj else None),
         "state": r.state,
         "normalized_city": getattr(r, "normalized_city", None),
-        "quality_score": getattr(r, "quality_score", 95) or 95,
-        "completeness_score": getattr(r, "completeness_score", 90) or 90,
+        "quality_score": getattr(r, "quality_score", 0) or 0,
+        "completeness_score": comp_score,
         "needs_review": getattr(r, "needs_review", False),
         "review_reason": getattr(r, "review_reason", None),
         "location_confidence": getattr(r, "location_confidence", "high"),
         "state_source": getattr(r, "state_source", None),
         "state_confidence": getattr(r, "state_confidence", None),
         "state_reason": getattr(r, "state_reason", None),
-        "email_status": getattr(r, "email_status", "unknown"),
-        "email_confidence": getattr(r, "email_confidence", 0),
+        "email_status": email_status,
+        "email_confidence": getattr(r, "email_confidence", 0) or 0,
         "email_generated": getattr(r, "email_generated", False),
         "raw_email_value": getattr(r, "raw_email_value", None),
         "repair_reason": getattr(r, "repair_reason", None),
@@ -447,6 +599,18 @@ def serialize_recruiter(r):
             "id": l.id, "city": l.city, "state": l.state, "location_type": l.location_type,
             "is_fallback": l.is_fallback, "source": l.source
         } for l in sl_list if hasattr(l, "city")],
+
+        # ── Canonical / enriched fields (single source of truth) ──────────────
+        "title_source": getattr(r, "title_source", None) or getattr(r, "data_source", None),
+        "name_inferred": bool(getattr(r, "name_inferred", False)),
+        "company_name_raw": getattr(r, "company_name_raw", None),
+        "email_domain": getattr(r, "email_domain", None) or (str(email_val).split("@")[-1].lower() if email_val and "@" in str(email_val) else None),
+        "is_deliverable": is_deliv,
+        "suggested_email": getattr(r, "suggested_email", None),
+        "email_validation_reason": getattr(r, "email_validation_reason", None),
+        "merged_from": getattr(r, "merged_from", None),
+        "merged_into_id": getattr(r, "merged_into_id", None),
+        "updated_at": str(r.updated_at) if getattr(r, "updated_at", None) else None,
     }
 
 
@@ -511,86 +675,314 @@ def apply_recruiter_update(r, update_data: dict, db: Session):
         if existing:
             raise HTTPException(status_code=400, detail="Email already exists")
 
+        # Re-validate on email change
+        try:
+            from ..services.email_validation_service import validate_recruiter_email as _vr_upd
+            _comp = db.query(Company).filter(Company.company_id == r.company_id).first() if r.company_id else None
+            _vrep = _vr_upd(
+                update_data["email"],
+                person_name=r.recruiter_name,
+                company_domain=_comp.primary_domain if _comp else None,
+                check_mx=False,
+            )
+            update_data.setdefault("email_status", _vrep.email_status)
+            update_data.setdefault("email_confidence", _vrep.email_confidence)
+            update_data.setdefault("is_deliverable", _vrep.is_deliverable)
+            update_data["email_validation_reason"] = _vrep.reason
+            update_data["suggested_email"] = _vrep.suggested_email
+            update_data["email_domain"] = update_data["email"].split("@")[-1] if "@" in update_data["email"] else None
+        except Exception:
+            pass
+
+    # Re-resolve company when company name changes
+    if "company_name" in update_data:
+        raw_cname = update_data.pop("company_name", None)
+        if raw_cname and not update_data.get("company_id"):
+            try:
+                from ..services.company_canonical_service import resolve_or_create_company as _rc
+                _comp_new, _ = _rc(db, raw_company_name=raw_cname, email=update_data.get("email") or r.email)
+                if _comp_new:
+                    update_data["company_id"] = _comp_new.company_id
+                    update_data.setdefault("company_name_raw", raw_cname)
+            except Exception:
+                pass
+        elif raw_cname:
+            update_data.setdefault("company_name_raw", raw_cname)
+
     for phone_field in ("phone", "phone2", "phone3", "phone4"):
         if phone_field in update_data:
             update_data[phone_field] = format_us_phone(update_data[phone_field]) if update_data[phone_field] else None
 
     for key, value in update_data.items():
-        setattr(r, key, value)
+        if hasattr(r, key):
+            setattr(r, key, value)
 
     if any(field in update_data for field in ("location", "company_id", "notes", "metadata_json", "raw_data", "review_reason")):
         _update_state_metadata(r, db)
-    
+
+    try:
+        from ..services.person_dedup_service import compute_completeness_score as _ccs_u
+        r.completeness_score = _ccs_u(r)
+    except Exception:
+        pass
+
     return r
 
 from ..services.recruiter_store import recruiter_store
 
 # --- Smart Ranked Search ---
 @router.get("/search")
+@limiter.limit("60/minute")
 def search_recruiters(
+    request: Request,
+    response: Response,
     q: str = Query(..., min_length=1, description="Search query"),
     company: Optional[str] = Query(None, description="Filter by company"),
     location: Optional[str] = Query(None, description="Filter by location"),
     specialization: Optional[str] = Query(None, description="Filter by specialization"),
     seniority_level: Optional[str] = Query(None, description="Filter by seniority level"),
+    offset: int = Query(0, ge=0, description="Pagination offset"),
     limit: int = Query(50, ge=1, le=200),
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user_from_request)
 ):
+    from sqlalchemy import or_, func as sqlfunc
+    from ..models.data_quality_models import CompanyAlias
+    from ..utils.company_identity import (
+        clean_domain_value,
+        company_key,
+        company_similarity,
+        company_stem,
+        is_free_or_placeholder_domain,
+        person_name_similarity,
+        search_match_detailed,
+    )
+
+    q_str = (q if isinstance(q, str) else str(q)).strip()
     comp_str = company if isinstance(company, str) and company.strip() else None
     loc_str = location if isinstance(location, str) and location.strip() else None
     spec_str = specialization if isinstance(specialization, str) and specialization.strip() else None
     sen_str = seniority_level if isinstance(seniority_level, str) and seniority_level.strip() else None
     lim_int = limit if isinstance(limit, int) else 50
+    off_int = offset if isinstance(offset, int) and offset >= 0 else 0
+    fetch_window = max(off_int + lim_int + 200, 500)
 
     data_version = recruiter_store.data_version
-    cache_key = f"rec_search_{data_version}_{q}_{comp_str or ''}_{loc_str or ''}_{spec_str or ''}_{sen_str or ''}_{lim_int}"
-    cached = analytics_cache.get(cache_key)
-    if cached is not None:
-        return cached
+    cache_key = f"rec_search_v2_{data_version}_{q_str.lower()}_{comp_str or ''}_{loc_str or ''}_{spec_str or ''}_{sen_str or ''}_{fetch_window}"
+    cached_full = analytics_cache.get(cache_key)
+    if cached_full is not None:
+        response.headers["X-Total-Count"] = str(len(cached_full))
+        return cached_full[off_int : off_int + lim_int]
 
-    from sqlalchemy import or_
+    q_lower = q_str.lower()
+    q_like = f"%{q_lower}%"
+    is_at_domain = q_lower.startswith("@") and "." in q_lower[1:] and " " not in q_lower
+    is_email_q = ("@" in q_lower and not is_at_domain and "." in q_lower.split("@")[-1] and " " not in q_lower)
+    q_dom = None
+    if is_at_domain or is_email_q:
+        cand_d = clean_domain_value(q_lower.split("@")[-1])
+        if cand_d and not is_free_or_placeholder_domain(cand_d):
+            q_dom = cand_d
+    elif "." in q_lower and " " not in q_lower:
+        cand_d = clean_domain_value(q_lower)
+        if cand_d and not is_free_or_placeholder_domain(cand_d):
+            q_dom = cand_d
 
+    q_key = company_key(q_str) if not is_email_q else ""
+    q_stem = company_stem(q_str) if not is_email_q else ""
+
+    # ── 1. Canonical Company & Alias Resolution (PG / SQLite) ─────────────
+    matched_companies = []
+    matched_cids: List[int] = []
+    all_cid_strs: List[str] = []
+    extra_company_names: List[str] = []
+    extra_domains: set = set()
+    if q_dom:
+        extra_domains.add(q_dom)
+
+    try:
+        comp_filters = []
+        if q_dom:
+            comp_filters.append(sqlfunc.lower(Company.primary_domain) == q_dom)
+            comp_filters.append(Company.website.ilike(f"%{q_dom}%"))
+        if q_key:
+            comp_filters.append(Company.normalized_key == q_key)
+        if q_stem:
+            comp_filters.append(Company.normalized_stem == q_stem)
+        if not is_email_q and len(q_str) >= 3:
+            comp_filters.append(Company.company_name.ilike(q_like))
+            comp_filters.append(Company.canonical_name.ilike(q_like))
+            alias_cids = db.query(CompanyAlias.company_id).filter(
+                CompanyAlias.company_id.isnot(None),
+                or_(
+                    CompanyAlias.normalized_alias == q_key,
+                    CompanyAlias.alias.ilike(q_like),
+                ),
+            )
+            comp_filters.append(Company.company_id.in_(alias_cids))
+
+        if db.get_bind().dialect.name == "postgresql" and not is_email_q and len(q_str) >= 3:
+            comp_filters.append(sqlfunc.similarity(sqlfunc.coalesce(Company.canonical_name, Company.company_name), q_str) >= 0.35)
+            if q_key:
+                comp_filters.append(sqlfunc.similarity(Company.normalized_key, q_key) >= 0.40)
+
+        if comp_filters:
+            matched_companies = (
+                db.query(Company)
+                .filter(
+                    Company.merged_into_id.is_(None),
+                    Company.is_active == True,  # noqa: E712
+                    or_(*comp_filters),
+                )
+                .limit(120)
+                .all()
+            )
+
+        if q_key and len(q_key) >= 4 and len(matched_companies) < 15:
+            seen_mc = {c.company_id for c in matched_companies}
+            fuzzy_q = db.query(Company).filter(
+                Company.merged_into_id.is_(None),
+                Company.is_active == True,  # noqa: E712
+            )
+            if len(q_key) >= 6:
+                fuzzy_q = fuzzy_q.filter(
+                    or_(
+                        Company.normalized_key.ilike(f"{q_key[:3]}%"),
+                        Company.normalized_key.ilike(f"%{q_key[-3:]}"),
+                        Company.company_name.ilike(f"{q_str[:3]}%"),
+                    )
+                )
+            for cand in fuzzy_q.limit(250).all():
+                if cand.company_id in seen_mc:
+                    continue
+                if company_similarity(q_str, cand.canonical_name or cand.company_name) >= 0.78:
+                    matched_companies.append(cand)
+                    seen_mc.add(cand.company_id)
+
+        if matched_companies:
+            matched_cids = [c.company_id for c in matched_companies]
+            id_set = {str(cid) for cid in matched_cids}
+            merged_children = db.query(Company.company_id).filter(Company.merged_into_id.in_(matched_cids)).all()
+            for (child_cid,) in merged_children:
+                id_set.add(str(child_cid))
+            all_cid_strs = sorted(id_set)
+
+            name_set = set()
+            for c in matched_companies:
+                if c.company_name:
+                    name_set.add(c.company_name)
+                if c.canonical_name:
+                    name_set.add(c.canonical_name)
+                if c.primary_domain and not is_free_or_placeholder_domain(c.primary_domain):
+                    cdom = clean_domain_value(c.primary_domain)
+                    if cdom:
+                        extra_domains.add(cdom)
+            alias_rows = db.query(CompanyAlias).filter(CompanyAlias.company_id.in_(matched_cids)).all()
+            for al in alias_rows:
+                if al.alias:
+                    name_set.add(al.alias)
+            extra_company_names = sorted(name_set)
+    except Exception as comp_res_err:
+        logger.debug("Canonical company resolution note during search: %s", comp_res_err)
+
+    comp_filter_key = company_key(comp_str) if comp_str else None
+    comp_filter_dom = clean_domain_value(comp_str.lstrip("@")) if comp_str and "." in comp_str else None
+    comp_filter_cids: List[int] = []
+    if comp_str:
+        try:
+            cf_clauses = [Company.company_name.ilike(f"%{comp_str}%")]
+            if comp_filter_key:
+                cf_clauses.append(Company.normalized_key == comp_filter_key)
+                cf_clauses.append(
+                    Company.company_id.in_(
+                        db.query(CompanyAlias.company_id).filter(
+                            CompanyAlias.company_id.isnot(None),
+                            CompanyAlias.normalized_alias == comp_filter_key,
+                        )
+                    )
+                )
+            if comp_filter_dom:
+                cf_clauses.append(sqlfunc.lower(Company.primary_domain) == comp_filter_dom)
+            comp_filter_cids = [
+                c.company_id
+                for c in db.query(Company).filter(Company.merged_into_id.is_(None), or_(*cf_clauses)).limit(50).all()
+            ]
+        except Exception:
+            pass
+
+    # ── 2. Hybrid DuckDB / Parquet Search ──────────────────────────────────
     results = []
     try:
         results = recruiter_store.search(
-            q=q if isinstance(q, str) else str(q),
+            q=q_str,
             company=comp_str,
             location=loc_str,
             specialization=spec_str,
             seniority_level=sen_str,
-            limit=lim_int
+            limit=fetch_window,
+            extra_company_ids=all_cid_strs or None,
+            extra_company_names=extra_company_names or None,
+            extra_domains=sorted(extra_domains) if extra_domains else None,
         )
     except Exception as e:
         logger.warning("RecruiterStore search exception: %s. Trying reload...", e)
         try:
             recruiter_store.reload()
             results = recruiter_store.search(
-                q=q if isinstance(q, str) else str(q),
+                q=q_str,
                 company=comp_str,
                 location=loc_str,
                 specialization=spec_str,
                 seniority_level=sen_str,
-                limit=lim_int
+                limit=fetch_window,
+                extra_company_ids=all_cid_strs or None,
+                extra_company_names=extra_company_names or None,
+                extra_domains=sorted(extra_domains) if extra_domains else None,
             )
         except Exception as e2:
             logger.error("RecruiterStore fallback search also failed: %s", e2)
             results = []
 
-    # ── Live PostgreSQL Real-Time Discovery Merge ───────────────
+    # ── 3. Live PostgreSQL / SQLite Canonical Search & Merge ───────────────
     try:
-        q_like = f"%{str(q).strip().lower()}%"
-        pg_query = db.query(Recruiter).outerjoin(Company, Recruiter.company_id == Company.company_id).filter(
-            or_(
-                Recruiter.recruiter_name.ilike(q_like),
-                Recruiter.email.ilike(q_like),
-                Recruiter.title.ilike(q_like),
-                Recruiter.linkedin.ilike(q_like),
-                Company.company_name.ilike(q_like)
+        match_clauses = [
+            Recruiter.recruiter_name.ilike(q_like),
+            Recruiter.email.ilike(q_like),
+            Recruiter.email2.ilike(q_like),
+            Recruiter.title.ilike(q_like),
+            Recruiter.linkedin.ilike(q_like),
+            Company.company_name.ilike(q_like),
+            Company.canonical_name.ilike(q_like),
+        ]
+        if matched_cids:
+            match_clauses.append(Recruiter.company_id.in_(matched_cids))
+        for dom_val in extra_domains:
+            match_clauses.append(sqlfunc.lower(Recruiter.email_domain) == dom_val)
+            match_clauses.append(Recruiter.email.ilike(f"%@{dom_val}"))
+            match_clauses.append(Recruiter.email2.ilike(f"%@{dom_val}"))
+
+        if db.get_bind().dialect.name == "postgresql":
+            match_clauses.append(sqlfunc.similarity(Recruiter.recruiter_name, q_str) >= 0.35)
+            match_clauses.append(sqlfunc.similarity(sqlfunc.coalesce(Company.canonical_name, Company.company_name), q_str) >= 0.35)
+
+        pg_query = (
+            db.query(Recruiter)
+            .outerjoin(Company, Recruiter.company_id == Company.company_id)
+            .options(joinedload(Recruiter.company))
+            .filter(
+                Recruiter.merged_into_id.is_(None),
+                Recruiter.is_active == True,  # noqa: E712
+                or_(*match_clauses),
             )
         )
         if comp_str:
-            pg_query = pg_query.filter(Company.company_name.ilike(f"%{comp_str}%"))
+            c_filt = [Company.company_name.ilike(f"%{comp_str}%")]
+            if comp_filter_cids:
+                c_filt.append(Recruiter.company_id.in_(comp_filter_cids))
+            if comp_filter_dom:
+                c_filt.append(sqlfunc.lower(Recruiter.email_domain) == comp_filter_dom)
+                c_filt.append(Recruiter.email.ilike(f"%@{comp_filter_dom}"))
+            pg_query = pg_query.filter(or_(*c_filt))
         if loc_str:
             pg_query = pg_query.filter(Recruiter.location.ilike(f"%{loc_str}%"))
         if spec_str:
@@ -613,85 +1005,87 @@ def search_recruiters(
                 )
             )
 
-        pg_recs = pg_query.limit(25).all()
-        for r in reversed(pg_recs):
-            meta = {}
-            if getattr(r, "metadata_json", None) and isinstance(r.metadata_json, str) and r.metadata_json.startswith("{"):
+        pg_recs = pg_query.limit(fetch_window).all()
+        pg_rec_ids = {r.recruiter_id for r in pg_recs}
+
+        if db.get_bind().dialect.name != "postgresql" and not is_email_q and not is_at_domain and len(q_str) >= 3:
+            cand_q = db.query(Recruiter).options(joinedload(Recruiter.company)).filter(
+                Recruiter.merged_into_id.is_(None),
+                Recruiter.is_active == True,  # noqa: E712
+            )
+            if comp_filter_cids:
+                cand_q = cand_q.filter(Recruiter.company_id.in_(comp_filter_cids))
+            for cand_r in cand_q.limit(400).all():
+                if cand_r.recruiter_id not in pg_rec_ids and person_name_similarity(q_str, cand_r.recruiter_name) >= 0.80:
+                    pg_recs.append(cand_r)
+                    pg_rec_ids.add(cand_r.recruiter_id)
+
+        parquet_int_ids = []
+        for x in results:
+            rid = x.get("recruiter_id")
+            if rid is not None:
                 try:
-                    meta = json.loads(r.metadata_json)
-                except Exception:
+                    parquet_int_ids.append(int(rid))
+                except (ValueError, TypeError):
                     pass
+        merged_away_ids = set()
+        if parquet_int_ids:
+            merged_away_rows = db.query(Recruiter.recruiter_id).filter(
+                Recruiter.recruiter_id.in_(parquet_int_ids),
+                or_(Recruiter.merged_into_id.isnot(None), Recruiter.is_active == False),  # noqa: E712
+            ).all()
+            merged_away_ids = {rid for (rid,) in merged_away_rows}
 
-            from ..utils.title_normalizer import classify_title
-            t_intel = meta.get("title_intel")
-            if not t_intel and r.title:
-                t_intel = classify_title(r.title)
+        if merged_away_ids or pg_rec_ids:
+            results = [
+                x for x in results
+                if x.get("recruiter_id") not in merged_away_ids and x.get("recruiter_id") not in pg_rec_ids
+            ]
 
-            rec_dict = {
-                "recruiter_id": r.recruiter_id,
-                "recruiter_name": r.recruiter_name,
-                "email": r.email if not (r.email and r.email.endswith("@noemail.talentops")) else None,
-                "phone": r.phone,
-                "linkedin": r.linkedin,
-                "title": (t_intel.get("canonical_title") if t_intel else None) or r.title or "Recruiter / Talent Lead",
-                "specialization": r.specialization or (t_intel.get("specialization_label") if t_intel else "Talent & People Operations"),
-                "company_id": r.company_id,
-                "company_name": r.company.company_name if r.company else None,
-                "location": r.location,
-                "skills": meta.get("skills", []),
-                "experience_history": meta.get("experience_history", []),
-                "education": meta.get("education"),
-                "about_summary": meta.get("about_summary"),
-                "is_open_to_work": bool(meta.get("is_open_to_work", False)),
-                "is_hiring": bool(meta.get("is_hiring", False)),
-                "pronouns": meta.get("pronouns"),
-                "quality_score": 95,
-                "completeness_score": 90,
-                "relevance_score": 300,  # Top priority for live discoveries
-                "seniority_level": (t_intel.get("legacy_seniority") if t_intel else None) or meta.get("seniority_level", "Specialist"),
-                "granular_seniority": (t_intel.get("seniority_level") if t_intel else None) or meta.get("granular_seniority", "MID"),
-                "seniority_score": (t_intel.get("seniority_score") if t_intel else None) or meta.get("seniority_score", 2),
-                "domain_specialization": (t_intel.get("domain_specialization") if t_intel else None) or meta.get("domain_specialization", "OPERATIONS_GENERAL"),
-                "is_active": r.is_active,
-                "created_at": r.created_at,
-            }
-            if not any(str(x.get("recruiter_id")) == str(r.recruiter_id) for x in results):
-                results.insert(0, rec_dict)
+        for r in reversed(pg_recs):
+            rec_dict = serialize_recruiter(r)
+            rec_dict["relevance_score"] = 300
+            results.insert(0, rec_dict)
     except Exception as e:
         logger.warning("Error searching live PostgreSQL records: %s", e)
-    
-    from .analytics import infer_company_from_domain, DOMAIN_DISPLAY_NAMES, FREE_EMAIL_PROVIDERS
 
-    # Batch fetch PostgreSQL metadata for numeric IDs
-    comp_ids = []
+    # ── 4. Resolve Canonical Companies & Aliases Batch ────────────────────
+    comp_ids_set = set()
     for r in results:
-        val = r.get('company_id')
+        val = r.get("company_id")
         if val is not None:
             try:
                 num = float(val)
                 if num.is_integer() and -2147483648 <= int(num) <= 2147483647:
-                    comp_ids.append(int(num))
+                    comp_ids_set.add(int(num))
             except (TypeError, ValueError):
                 pass
-    
-    companies_dict = {}
-    if comp_ids:
+
+    companies_dict: dict = {}
+    company_aliases_map: dict = {}
+    if comp_ids_set:
         try:
-            uncached = [cid for cid in comp_ids if not analytics_cache.get(f"comp_obj_{cid}")]
-            if uncached:
-                comps = db.query(Company).filter(Company.company_id.in_(uncached)).all()
-                for c in comps:
-                    analytics_cache.set(f"comp_obj_{c.company_id}", c, ttl=600)
-            for cid in comp_ids:
-                cached_comp = analytics_cache.get(f"comp_obj_{cid}")
-                if cached_comp:
-                    companies_dict[cid] = cached_comp
+            comps = db.query(Company).filter(Company.company_id.in_(list(comp_ids_set))).all()
+            redirect_ids = {c.merged_into_id for c in comps if c.merged_into_id is not None} - comp_ids_set
+            if redirect_ids:
+                comps.extend(db.query(Company).filter(Company.company_id.in_(list(redirect_ids))).all())
+            by_id = {c.company_id: c for c in comps}
+            for cid_k, c_obj in by_id.items():
+                target_c = by_id.get(c_obj.merged_into_id) if c_obj.merged_into_id else c_obj
+                companies_dict[cid_k] = target_c or c_obj
+
+            canon_cids = list({c.company_id for c in companies_dict.values()})
+            if canon_cids:
+                al_rows = db.query(CompanyAlias).filter(CompanyAlias.company_id.in_(canon_cids)).all()
+                for al in al_rows:
+                    if al.alias:
+                        company_aliases_map.setdefault(al.company_id, []).append(al.alias)
         except Exception:
             pass
 
     formatted = []
     for row in results:
-        cid_val = row.get('company_id')
+        cid_val = row.get("company_id")
         comp = None
         if cid_val is not None:
             try:
@@ -699,64 +1093,8 @@ def search_recruiters(
             except (ValueError, TypeError):
                 comp = companies_dict.get(cid_val)
 
-        # 1. Resolve company domain: Prioritize verified company record over raw email
-        comp_primary_domain = None
-        if comp and comp.primary_domain:
-            comp_primary_domain = re.sub(r"[^\w.-]+", "", str(comp.primary_domain).lower().split(';')[0].split(',')[0].strip())
-            m_d = re.search(r'([a-z0-9\-]+(?:\.[a-z0-9\-]+)*\.[a-z]{2,12})', comp_primary_domain)
-            if m_d:
-                comp_primary_domain = m_d.group(1)
+        canon_rec = normalize_recruiter_dict(row, comp_obj=comp) if (comp is not None or not row.get("company")) else row
 
-        raw_key = str(row.get('company_id')) if row.get('company_id') is not None else None
-        store_domain = recruiter_store.get_company_domain(raw_key) if raw_key else None
-        pg_logo = select_logo_domain(comp.website, comp.email_pattern) if comp else None
-
-        rec_domain = None
-        email_val = row.get('email')
-        if email_val and '@' in str(email_val):
-            d = str(email_val).split('@')[-1].strip().lower()
-            if d and d not in FREE_EMAIL_PROVIDERS:
-                rec_domain = d
-
-        company_domain = comp_primary_domain or pg_logo or store_domain or rec_domain
-
-        # 2. Resolve company name: Prioritize official company name or row company name
-        c_name = None
-        if comp and comp.company_name and comp.company_name not in ('Unknown Company', 'None', 'null'):
-            c_name = comp.company_name
-        elif row.get('company_name') and row.get('company_name') not in ('Unknown Company', 'None', 'null'):
-            c_name = row.get('company_name')
-        elif company_domain and company_domain in DOMAIN_DISPLAY_NAMES:
-            c_name = DOMAIN_DISPLAY_NAMES[company_domain]
-        elif company_domain:
-            c_name = infer_company_from_domain(company_domain)
-        elif raw_key and not raw_key.isdigit():
-            c_name = raw_key
-        else:
-            c_name = "Company"
-
-        # 3. Resolve logo URL: Prioritize official company logo with Google Favicon CDN fallback
-        logo_url = getattr(comp, 'logo_url', None) if comp else None
-        if logo_url:
-            logo_url = str(logo_url).strip().replace('"', '').replace("'", "")
-            if not logo_url.startswith('http'):
-                logo_url = None
-        if not logo_url and company_domain:
-            logo_url = f"https://www.google.com/s2/favicons?domain={company_domain}&sz=128"
-
-        comp_data = {
-            "company_id": comp.company_id if comp else row.get("company_id"),
-            "company_name": c_name,
-            "canonical_name": c_name,
-            "primary_domain": company_domain,
-            "logo_url": logo_url,
-            "website": comp.website if comp else (f"https://{company_domain}" if company_domain else None),
-            "email_pattern": company_domain,
-            "location": comp.location if comp else row.get("location"),
-            "state": comp.state if comp else row.get("state"),
-        }
-
-        # Dynamic title classification for legacy records lacking granular intelligence
         r_sen = row.get("seniority_level")
         r_gran = row.get("granular_seniority")
         r_score = row.get("seniority_score")
@@ -764,7 +1102,7 @@ def search_recruiters(
 
         if not r_gran or not r_dom or not r_score:
             from ..utils.title_normalizer import classify_title
-            raw_title = row.get("title") or row.get("specialization") or ""
+            raw_title = canon_rec.get("title") or ""
             if raw_title:
                 classified = classify_title(raw_title)
                 if not r_sen or r_sen == "Specialist":
@@ -776,117 +1114,55 @@ def search_recruiters(
                 if not r_dom:
                     r_dom = classified["domain_specialization"]
 
-        formatted.append({
-            "recruiter_id": row.get("recruiter_id"),
-            "recruiter_name": row.get("recruiter_name"),
-            "email": row.get("email"),
-            "phone": row.get("phone"),
-            "email2": row.get("email2"),
-            "phone2": row.get("phone2"),
-            "email3": row.get("email3"),
-            "phone3": row.get("phone3"),
-            "email4": row.get("email4"),
-            "phone4": row.get("phone4"),
-            "alternate_emails": row.get("alternate_emails"),
-            "alternate_phones": row.get("alternate_phones"),
-            "linkedin": row.get("linkedin"),
-            "title": row.get("title") or row.get("specialization") or "Recruiter / Talent Lead",
-            "specialization": row.get("specialization") or row.get("title"),
-            "notes": row.get("notes"),
-            "quality_score": row.get("quality_score"),
-            "company_id": row.get("company_id"),
-            "company_name": c_name,
-            "company_domain": company_domain,
-            "logo_url": logo_url,
-            "company": comp_data,
-            "location": row.get("location") or (comp.location if comp else None),
-            "state": row.get("state"),
-            "is_active": row.get("is_active", True),
-            "needs_review": row.get("needs_review", False),
-            "completeness_score": row.get("completeness_score", 0),
-            "location_confidence": row.get("location_confidence"),
-            "state_source": row.get("state_source"),
-            "created_at": str(row.get("created_at")) if row.get("created_at") else None,
-            "relevance_score": int(row.get("relevance_score", 0)),
-            "seniority_level": r_sen or "Specialist",
-            "granular_seniority": r_gran or "MID",
-            "seniority_score": r_score or 2,
-            "domain_specialization": r_dom or "OPERATIONS_GENERAL",
-            "timezone": row.get("timezone", "America/New_York"),
-            "timezone_code": row.get("timezone_code", "ET"),
-            "company_scale": row.get("company_scale", "Enterprise"),
-            "is_deliverable": row.get("is_deliverable", True),
-            "quality_tier": _search_quality_tier(row),
+        canon_rec["relevance_score"] = int(row.get("relevance_score", 0) or 0)
+        canon_rec["seniority_level"] = r_sen or "Specialist"
+        canon_rec["granular_seniority"] = r_gran or "MID"
+        canon_rec["seniority_score"] = r_score or 2
+        canon_rec["domain_specialization"] = r_dom or "OPERATIONS_GENERAL"
+        canon_rec["timezone"] = row.get("timezone", "America/New_York")
+        canon_rec["timezone_code"] = row.get("timezone_code", "ET")
+        canon_rec["company_scale"] = row.get("company_scale", "Enterprise")
+        canon_rec["quality_tier"] = _search_quality_tier(canon_rec)
+        formatted.append(canon_rec)
 
-            # Deep Profile & Provenance Attributes
-            "skills": row.get("skills", []),
-            "experience_history": row.get("experience_history", []),
-            "education": row.get("education"),
-            "about_summary": row.get("about_summary"),
-            "is_open_to_work": row.get("is_open_to_work"),
-            "is_hiring": row.get("is_hiring"),
-            "pronouns": row.get("pronouns"),
-        })
-
-    # ── Deduplicate by normalized name: merge contact info into highest-scoring record ──
-    import re as _re
-    dedup_map = {}
+    # ── 5. Strict Deduplication + Match Explanation + Unified Ranking ──────
+    seen_ids = set()
+    final_results = []
     for rec in formatted:
-        name = (rec.get("recruiter_name") or "").strip().lower()
-        name = _re.sub(r'\s+', ' ', name)
-        if not name:
-            dedup_map[id(rec)] = rec
-            continue
+        person_id = rec.get("recruiter_id")
+        if person_id is not None:
+            if person_id in seen_ids:
+                continue
+            seen_ids.add(person_id)
+        cid_key = None
+        if rec.get("company_id") is not None:
+            try:
+                cid_key = int(float(rec["company_id"]))
+            except (ValueError, TypeError):
+                pass
+        aliases = company_aliases_map.get(cid_key) if cid_key is not None else None
+        tier, fields, explanation = search_match_detailed(rec, q_str, company_aliases=aliases)
+        rec["match_tier"] = tier
+        rec["matched_fields"] = fields
+        rec["match_explanation"] = explanation
+        final_results.append(rec)
 
-        if name in dedup_map:
-            primary = dedup_map[name]
-            # Merge emails from duplicate into primary's alternate slots
-            dup_email = rec.get("email")
-            if dup_email:
-                existing_emails = set()
-                for ek in ("email", "email2", "email3", "email4"):
-                    v = primary.get(ek)
-                    if v and str(v).strip():
-                        existing_emails.add(str(v).strip().lower())
-                if str(dup_email).strip().lower() not in existing_emails:
-                    for slot in ("email2", "email3", "email4"):
-                        if not primary.get(slot) or not str(primary[slot]).strip():
-                            primary[slot] = dup_email
-                            break
-                    else:
-                        alt = primary.get("alternate_emails") or ""
-                        primary["alternate_emails"] = (alt + "," + dup_email).strip(",")
-            # Merge phones from duplicate
-            dup_phone = rec.get("phone")
-            if dup_phone:
-                existing_phones = set()
-                for pk in ("phone", "phone2", "phone3", "phone4"):
-                    v = primary.get(pk)
-                    if v and str(v).strip():
-                        existing_phones.add(_re.sub(r'[^\d+]', '', str(v)))
-                dup_digits = _re.sub(r'[^\d+]', '', str(dup_phone))
-                if dup_digits not in existing_phones:
-                    for slot in ("phone2", "phone3", "phone4"):
-                        if not primary.get(slot) or not str(primary[slot]).strip():
-                            primary[slot] = dup_phone
-                            break
-            # Merge linkedin if primary is missing one
-            if not primary.get("linkedin") and rec.get("linkedin"):
-                primary["linkedin"] = rec["linkedin"]
-            # Keep higher completeness & relevance
-            if (rec.get("completeness_score") or 0) > (primary.get("completeness_score") or 0):
-                primary["completeness_score"] = rec["completeness_score"]
-            if (rec.get("relevance_score") or 0) > (primary.get("relevance_score") or 0):
-                primary["relevance_score"] = rec["relevance_score"]
+    def _rank_key(rec):
+        tier_rank = {"EXACT": 0, "STRONG": 1, "FUZZY": 2}.get(rec.get("match_tier"), 3)
+        fields = rec.get("matched_fields") or []
+        if is_email_q or is_at_domain:
+            spec_rank = 0 if ("EMAIL" in fields or "DOMAIN" in fields) else (1 if "COMPANY" in fields else 2)
         else:
-            dedup_map[name] = rec
+            spec_rank = 0 if ("COMPANY" in fields or "NAME" in fields or "EMAIL" in fields) else 1
+        comp_score = int(rec.get("completeness_score") or 0)
+        return (tier_rank, spec_rank, -comp_score, -int(rec.get("relevance_score") or 0), str(rec.get("recruiter_name") or "").lower())
 
-    final_results = list(dedup_map.values())
-    if len(final_results) < 3 and (comp_str or (q and len(str(q).strip()) >= 3)):
+    final_results.sort(key=_rank_key)
+
+    if len(final_results) < 3 and (comp_str or (q_str and len(q_str) >= 3)):
         try:
             from ..services.web_harvest_engine import web_harvest_engine
-            target_co = comp_str or str(q).strip()
-            # Only queue if it looks like a company name
+            target_co = comp_str or q_str
             if not any(target_co.lower().startswith(p) for p in ("senior", "junior", "lead", "director", "vp", "recruiter")):
                 web_harvest_engine.enqueue_priority_target(
                     company_name=target_co,
@@ -896,7 +1172,8 @@ def search_recruiters(
             pass
 
     analytics_cache.set(cache_key, final_results, ttl=180)
-    return final_results
+    response.headers["X-Total-Count"] = str(len(final_results))
+    return final_results[off_int : off_int + lim_int]
 
 from sqlalchemy.orm import load_only
 from ..services.recruiter_store import METRO_HUBS
@@ -948,6 +1225,7 @@ def get_recruiters(
     cache_key = f"rec_list_duckdb_{data_version}_{page}_{limit}_{search or ''}_{state or ''}_{metro_hub or ''}_{company_id or ''}_{company_key or ''}_{company or ''}_{title or ''}_{sort_by}_{sort_desc}_{needs_review}_{has_phone}_{is_active}_{is_deliverable}_{specialization_sector or ''}_{seniority_level or ''}_{timezone_code or ''}_{company_scale or ''}_{data_source or ''}_{date_filter or ''}"
     cached = analytics_cache.get(cache_key)
     if cached is not None:
+        response.headers["X-Total-Count"] = str(len(cached))
         return cached
 
     # DuckDB handles all filtering, pagination, and sorting directly from Parquet
@@ -976,21 +1254,19 @@ def get_recruiters(
         sort_desc=sort_desc
     )
     
-    # ── Live PostgreSQL Extension & Enterprise Company Merge ───────
+    # ── Canonical snapshot only ─────────────────────────────────────
+    # The listing total must reconcile with Dashboard/Analytics and Directory.
+    # PostgreSQL is an operational source, not an additive catalogue here.
     try:
         from sqlalchemy import or_, and_, func as sqlfunc
         pg_query = None
         
         # Build strict scope filters so extension recruiters NEVER leak into unrelated companies or states
         eff_company = company_key or company
-        if company_id is None and not eff_company:
-            # Skip building the 35k company index when no company filter is applied
-            pg_idx = None
-        else:
-            from .analytics import _get_pg_company_directory_index
-            pg_idx = _get_pg_company_directory_index(db)
+        # Never build the operational company index for catalogue reads.
+        pg_idx = None
         pg_filters = []
-        skip_pg_merge = False
+        skip_pg_merge = True
         if pg_idx is None:
             pass  # Global search across all recruiters without company restriction
         elif company_id is not None:
@@ -1027,11 +1303,11 @@ def get_recruiters(
 
         # Check if this company exists in PostgreSQL and DuckDB has 0 records for it
         if not skip_pg_merge and (company_id is not None or eff_company) and total_count == 0:
-            pg_count = db.query(sqlfunc.count(Recruiter.recruiter_id)).filter(and_(Recruiter.is_active == True, *pg_filters)).scalar() or 0
+            pg_count = db.query(sqlfunc.count(Recruiter.recruiter_id)).filter(and_(Recruiter.is_active == True, Recruiter.merged_into_id.is_(None), *pg_filters)).scalar() or 0
             if pg_count > 0:
                 total_count = pg_count
                 offset_val = (page - 1) * limit
-                pg_query = db.query(Recruiter).options(joinedload(Recruiter.company)).filter(and_(Recruiter.is_active == True, *pg_filters)).order_by(Recruiter.recruiter_id.desc()).offset(offset_val).limit(limit)
+                pg_query = db.query(Recruiter).options(joinedload(Recruiter.company)).filter(and_(Recruiter.is_active == True, Recruiter.merged_into_id.is_(None), *pg_filters)).order_by(Recruiter.recruiter_id.desc()).offset(offset_val).limit(limit)
                 pg_recs = pg_query.all()
                 results = []
                 for r in pg_recs:
@@ -1046,7 +1322,7 @@ def get_recruiters(
                 Company.company_name.ilike(q_like),
                 Company.canonical_name.ilike(q_like)
             )
-            pg_query = db.query(Recruiter).join(Recruiter.company, isouter=True).options(joinedload(Recruiter.company)).filter(and_(search_filter, *pg_filters)).limit(limit)
+            pg_query = db.query(Recruiter).join(Recruiter.company, isouter=True).options(joinedload(Recruiter.company)).filter(and_(Recruiter.merged_into_id.is_(None), search_filter, *pg_filters)).limit(limit)
             if pg_query:
                 pg_recs = pg_query.all()
                 for r in reversed(pg_recs):
@@ -1081,7 +1357,7 @@ def get_recruiters(
                 elif df in ("30d", "month", "30days"):
                     cutoff = now_u - td_cls(days=30)
                     pg_filters.append(Recruiter.created_at >= cutoff)
-            pg_query = db.query(Recruiter).options(joinedload(Recruiter.company)).filter(and_(source_filter, *pg_filters)).order_by(Recruiter.recruiter_id.desc()).limit(50)
+            pg_query = db.query(Recruiter).options(joinedload(Recruiter.company)).filter(and_(Recruiter.merged_into_id.is_(None), source_filter, *pg_filters)).order_by(Recruiter.recruiter_id.desc()).limit(50)
             if pg_query:
                 pg_recs = pg_query.all()
                 for r in reversed(pg_recs):
@@ -1128,19 +1404,9 @@ def get_recruiters(
         except (TypeError, ValueError):
             continue
 
-    if missing_cids:
-        try:
-            fetched_comps = db.query(Company).filter(Company.company_id.in_(missing_cids)).all()
-            for fc in fetched_comps:
-                if pg_idx:
-                    pg_idx["by_id"][fc.company_id] = fc
-                analytics_cache.set(f"comp_obj_{fc.company_id}", fc, ttl=300)
-                companies_dict[fc.company_id] = fc
-                companies_dict[str(fc.company_id)] = fc
-                companies_dict[float(fc.company_id)] = fc
-                companies_dict[f"{float(fc.company_id)}"] = fc
-        except Exception as e:
-            logger.warning("Error fetching missing companies: %s", e)
+    # Do not fetch missing metadata from the operational database during a
+    # catalogue read. Names/logos are inferred below from the snapshot's email
+    # domain, keeping this response fast and population-consistent.
     
     def _basic_company(company_row):
         return {
@@ -1255,14 +1521,19 @@ def get_recruiters(
             "timezone": r.get("timezone", "America/New_York"),
             "timezone_code": r.get("timezone_code", "ET"),
             "company_scale": r.get("company_scale", "Boutique"),
-            "is_deliverable": bool(r.get("is_deliverable", True)),
-            "deliverability_status": r.get("deliverability_status", "valid_mx"),
+            "is_deliverable": _derive_is_deliverable(r.get("email"), r.get("email_status"), r.get("is_deliverable")),
+            "deliverability_status": r.get("deliverability_status") or ("valid_mx" if _derive_is_deliverable(r.get("email"), r.get("email_status"), r.get("is_deliverable")) else (r.get("email_status") or "unverified")),
             "needs_review": r.get("needs_review", False),
             "review_reason": r.get("review_reason"),
             "location_confidence": r.get("location_confidence"),
             "company_confidence": r.get("company_confidence", 0),
             "company_reasoning": r.get("company_reasoning"),
-            "email_status": r.get("email_status", "unknown"),
+            "email_status": r.get("email_status") or ("missing" if not r.get("email") else "unverified"),
+            "title_source": r.get("title_source") or r.get("data_source"),
+            "name_inferred": bool(r.get("name_inferred", False)),
+            "suggested_email": r.get("suggested_email"),
+            "email_validation_reason": r.get("email_validation_reason"),
+            "updated_at": str(r.get("updated_at")) if r.get("updated_at") else None,
             "email_confidence": r.get("email_confidence", 0),
             "email_generated": r.get("email_generated", False),
             "raw_email_value": r.get("raw_email_value"),
@@ -1296,7 +1567,9 @@ from io import StringIO
 from fastapi.responses import StreamingResponse
 
 @router.get("/export")
+@limiter.limit("10/minute")
 def export_recruiters(
+    request: Request,
     search: Optional[str] = None,
     state: Optional[str] = None,
     state_status: Optional[str] = None,
@@ -1409,12 +1682,18 @@ def export_recruiters(
         # Resolve designation
         designation_val = r.title or r.specialization or getattr(r, 'position', '') or ""
 
+        def _safe_csv(val):
+            s = str(val or "")
+            if s and s[0] in ("=", "+", "-", "@", "\t", "\r"):
+                return "'" + s
+            return s
+
         writer.writerow([
-            r.recruiter_name or "",
-            email_val,
-            company_val,
-            phone_val,
-            designation_val
+            _safe_csv(r.recruiter_name),
+            _safe_csv(email_val),
+            _safe_csv(company_val),
+            _safe_csv(phone_val),
+            _safe_csv(designation_val)
         ])
 
     output.seek(0)
@@ -1432,16 +1711,184 @@ def reload_recruiter_store(current_user: User = Depends(get_current_user_from_re
     analytics_cache.clear()
     return {"status": "success", "data_version": recruiter_store.data_version, "record_count": recruiter_store._record_count}
 
+# ── Duplicate Review Endpoints ────────────────────────────────────────────────
+
+@router.get("/duplicates/review")
+def list_duplicate_reviews(
+    skip: int = Query(0, ge=0),
+    limit: int = Query(50, ge=1, le=200),
+    status: str = Query("PENDING"),
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user_from_request),
+):
+    """List candidate duplicate review pairs ordered by match score descending."""
+    from ..models.models import RecruiterDuplicateReview
+    status_norm = str(status or "PENDING").strip().upper()
+    q_rev = db.query(RecruiterDuplicateReview)
+    if status_norm != "ALL":
+        q_rev = q_rev.filter(RecruiterDuplicateReview.status == status_norm)
+    total = q_rev.count()
+    rows = (
+        q_rev.order_by(RecruiterDuplicateReview.match_score.desc(), RecruiterDuplicateReview.id.desc())
+        .offset(skip)
+        .limit(limit)
+        .all()
+    )
+    items = []
+    for row in rows:
+        primary = db.query(Recruiter).options(joinedload(Recruiter.company)).filter(
+            Recruiter.recruiter_id == row.primary_recruiter_id
+        ).first()
+        dup_data = None
+        if row.duplicate_recruiter_id:
+            dup_pg = db.query(Recruiter).options(joinedload(Recruiter.company)).filter(
+                Recruiter.recruiter_id == row.duplicate_recruiter_id
+            ).first()
+            if dup_pg:
+                dup_data = serialize_recruiter(dup_pg)
+            else:
+                pq = recruiter_store.get_by_id(row.duplicate_recruiter_id)
+                if pq:
+                    dup_data = normalize_recruiter_dict(pq, comp_obj=primary.company if primary else None)
+        if not dup_data and row.duplicate_snapshot_json:
+            try:
+                snap = json.loads(row.duplicate_snapshot_json)
+                if isinstance(snap, dict):
+                    dup_data = normalize_recruiter_dict(snap, comp_obj=primary.company if primary else None)
+            except Exception:
+                dup_data = {}
+        reasons = []
+        if row.match_reasons_json:
+            try:
+                parsed_r = json.loads(row.match_reasons_json)
+                reasons = parsed_r if isinstance(parsed_r, list) else [str(parsed_r)]
+            except Exception:
+                reasons = [str(row.match_reasons_json)]
+        items.append({
+            "review_id": row.id,
+            "primary_recruiter_id": row.primary_recruiter_id,
+            "duplicate_recruiter_id": row.duplicate_recruiter_id,
+            "primary": serialize_recruiter(primary) if primary else None,
+            "duplicate": dup_data or {},
+            "match_score": float(row.match_score) if row.match_score is not None else 0.0,
+            "match_reasons": reasons,
+            "status": row.status,
+            "company_id": row.company_id,
+            "created_at": str(row.created_at) if row.created_at else None,
+        })
+    return {"total": total, "skip": skip, "limit": limit, "items": items}
+
+
+@router.post("/duplicates/review/{review_id}/merge")
+def merge_duplicate_review(
+    review_id: int,
+    db: Session = Depends(get_db),
+    admin: User = Depends(require_role(["superadmin", "admin"])),
+):
+    """Merge the duplicate into the primary recruiter record."""
+    from datetime import datetime, timezone
+    from ..models.models import RecruiterDuplicateReview
+    from ..services.person_dedup_service import merge_pg_recruiters, absorb_dict_duplicate_into_pg
+    row = db.query(RecruiterDuplicateReview).filter(RecruiterDuplicateReview.id == review_id).first()
+    if not row:
+        raise HTTPException(status_code=404, detail="Review not found")
+    if row.status != "PENDING":
+        return {"status": row.status.lower(), "message": "Already resolved"}
+
+    primary = db.query(Recruiter).filter(Recruiter.recruiter_id == row.primary_recruiter_id).first()
+    if not primary:
+        raise HTTPException(status_code=404, detail="Primary recruiter not found")
+    if primary.merged_into_id:
+        primary = db.query(Recruiter).filter(Recruiter.recruiter_id == primary.merged_into_id).first() or primary
+
+    dup_data = {}
+    if row.duplicate_snapshot_json:
+        try:
+            dup_data = json.loads(row.duplicate_snapshot_json)
+        except Exception:
+            pass
+    if row.duplicate_recruiter_id and "recruiter_id" not in dup_data:
+        dup_data["recruiter_id"] = row.duplicate_recruiter_id
+
+    reasons = ["manual_merge"]
+    if row.match_reasons_json:
+        try:
+            parsed = json.loads(row.match_reasons_json)
+            reasons = parsed if isinstance(parsed, list) else [str(parsed)]
+        except Exception:
+            reasons = [str(row.match_reasons_json)]
+
+    dup_id = row.duplicate_recruiter_id or dup_data.get("recruiter_id")
+    if dup_id:
+        dup_pg = db.query(Recruiter).filter(
+            Recruiter.recruiter_id == int(dup_id),
+            Recruiter.recruiter_id != primary.recruiter_id,
+        ).first()
+        if dup_pg:
+            merge_pg_recruiters(db, primary=primary, secondaries=[dup_pg], match_reasons=reasons, source="manual_review_merge")
+        else:
+            absorb_dict_duplicate_into_pg(db, primary=primary, dup_dict=dup_data, match_reasons=reasons, source="manual_review_merge")
+    else:
+        absorb_dict_duplicate_into_pg(db, primary=primary, dup_dict=dup_data, match_reasons=reasons, source="manual_review_merge")
+
+    row.status = "MERGED"
+    row.resolved_by = getattr(admin, "email", None) or "admin"
+    row.resolved_at = datetime.now(timezone.utc)
+    db.commit()
+    analytics_cache.clear()
+    sync_manager.request_sync()
+    return {"status": "merged", "primary_recruiter_id": primary.recruiter_id}
+
+
+@router.post("/duplicates/review/{review_id}/dismiss")
+def dismiss_duplicate_review(
+    review_id: int,
+    db: Session = Depends(get_db),
+    admin: User = Depends(require_role(["superadmin", "admin"])),
+):
+    """Dismiss (mark as not duplicate) a review pair."""
+    from datetime import datetime, timezone
+    from ..models.models import RecruiterDuplicateReview
+    row = db.query(RecruiterDuplicateReview).filter(RecruiterDuplicateReview.id == review_id).first()
+    if not row:
+        raise HTTPException(status_code=404, detail="Review not found")
+    row.status = "DISMISSED"
+    row.resolved_by = getattr(admin, "email", None) or "admin"
+    row.resolved_at = datetime.now(timezone.utc)
+    db.commit()
+    return {"status": "dismissed", "review_id": review_id}
+
+
 @router.get("/{recruiter_id}")
 def get_recruiter(recruiter_id: int, db: Session = Depends(get_db), current_user: User = Depends(get_current_user_from_request)):
     r = db.query(Recruiter).options(joinedload(Recruiter.company)).filter(Recruiter.recruiter_id == recruiter_id).first()
     if r:
+        # Follow merge redirect chain so details panel always reads the canonical survivor
+        seen_hop = {r.recruiter_id}
+        while getattr(r, "merged_into_id", None) and r.merged_into_id not in seen_hop and len(seen_hop) < 6:
+            seen_hop.add(r.merged_into_id)
+            nxt = db.query(Recruiter).options(joinedload(Recruiter.company)).filter(
+                Recruiter.recruiter_id == r.merged_into_id
+            ).first()
+            if not nxt:
+                break
+            r = nxt
         return serialize_recruiter(r)
     
     # Fallback: recruiter may exist in Parquet store but not in PostgreSQL
     parquet_record = recruiter_store.get_by_id(recruiter_id)
     if parquet_record:
-        return parquet_record
+        comp_obj = None
+        cid_raw = parquet_record.get("canonical_company_id") or parquet_record.get("company_id")
+        if cid_raw is not None:
+            try:
+                cid_num = int(float(cid_raw))
+                comp_obj = db.query(Company).filter(Company.company_id == cid_num).first()
+                if comp_obj and comp_obj.merged_into_id:
+                    comp_obj = db.query(Company).filter(Company.company_id == comp_obj.merged_into_id).first() or comp_obj
+            except (ValueError, TypeError):
+                pass
+        return normalize_recruiter_dict(parquet_record, comp_obj=comp_obj)
     
     raise HTTPException(status_code=404, detail="Recruiter not found")
 
@@ -1454,6 +1901,8 @@ def approve_email(recruiter_id: int, db: Session = Depends(get_db), current_user
     # Approve means the email is verified
     r.email_status = "verified"
     r.email_confidence = 100
+    r.is_deliverable = True
+    r.email_validation_reason = "Manually approved by user"
     r.repair_reason = "Manually approved by user"
     
     db.commit()
@@ -1476,6 +1925,8 @@ def reject_email(recruiter_id: int, db: Session = Depends(get_db), current_user:
         
     r.email_status = "rejected"
     r.email_confidence = 0
+    r.is_deliverable = False
+    r.email_validation_reason = "Manually rejected by user"
     r.repair_reason = "Manually rejected by user"
     
     db.commit()
@@ -1487,7 +1938,7 @@ def reject_email(recruiter_id: int, db: Session = Depends(get_db), current_user:
 @router.post("/", status_code=201)
 def create_recruiter(data: RecruiterCreate, db: Session = Depends(get_db), admin: User = Depends(require_role(["superadmin", "admin"]))):
     current_user = admin
-    existing = db.query(Recruiter).filter(Recruiter.email == data.email).first()
+    existing = db.query(Recruiter).filter(Recruiter.email == data.email, Recruiter.merged_into_id.is_(None)).first()
     if existing:
         raise HTTPException(status_code=400, detail="Email already exists")
         
@@ -1509,7 +1960,118 @@ def create_recruiter(data: RecruiterCreate, db: Session = Depends(get_db), admin
     if state and not state_reason and r_data.get('location'):
         _, state_reason = extract_state_detailed(r_data.get('location'))
 
+    # Canonical: resolve company (including email-domain linking) + validate email
+    _raw_company_name = r_data.pop("company_name", None)
+    if not r_data.get("company_id") and (_raw_company_name or r_data.get("email")):
+        try:
+            from ..services.company_canonical_service import resolve_or_create_company as _rc_c
+            _comp_resolved, _ = _rc_c(db, raw_company_name=_raw_company_name, email=r_data.get("email"), data_source="manual_create")
+            if _comp_resolved:
+                r_data["company_id"] = _comp_resolved.company_id
+        except Exception:
+            pass
+    if not r_data.get("company_name_raw") and _raw_company_name:
+        r_data["company_name_raw"] = _raw_company_name
+    if r_data.get("email") and "@" in r_data["email"]:
+        r_data["email_domain"] = r_data["email"].split("@")[-1].strip().lower()
+    if not r_data.get("title_source") and (r_data.get("title") or r_data.get("specialization")):
+        r_data["title_source"] = "manual_create"
+
+    _comp_obj = db.query(Company).filter(Company.company_id == r_data.get("company_id")).first() if r_data.get("company_id") else None
+
+    # Unambiguous missing last-name inference from email & company peers
+    if r_data.get("recruiter_name") and len(str(r_data["recruiter_name"]).split()) == 1 and r_data.get("email"):
+        try:
+            from ..utils.company_identity import infer_last_name_from_email, person_name_parts
+            peer_lasts = set()
+            if _comp_obj:
+                peers = db.query(Recruiter.recruiter_name).filter(
+                    Recruiter.company_id == _comp_obj.company_id,
+                    Recruiter.merged_into_id.is_(None),
+                ).limit(100).all()
+                for (pn,) in peers:
+                    p_parts = person_name_parts(pn)
+                    if p_parts["last"]:
+                        peer_lasts.add(p_parts["last"].capitalize())
+            n_parts = person_name_parts(r_data["recruiter_name"])
+            inferred_last, _reason = infer_last_name_from_email(n_parts["first"], r_data["email"], peer_lasts or None)
+            if inferred_last:
+                r_data["recruiter_name"] = f"{n_parts['first'].capitalize()} {inferred_last}"
+                r_data["name_inferred"] = True
+        except Exception:
+            pass
+
+    _email_for_validate = r_data.get("email")
+    if _email_for_validate:
+        try:
+            from ..services.email_validation_service import validate_recruiter_email as _vr_c
+            _vrep_c = _vr_c(
+                _email_for_validate,
+                person_name=r_data.get("recruiter_name"),
+                company_name=_comp_obj.canonical_name if _comp_obj else _raw_company_name,
+                company_domain=_comp_obj.primary_domain if _comp_obj else None,
+                company_email_pattern=_comp_obj.email_pattern if _comp_obj else None,
+                check_mx=False,
+            )
+            r_data.setdefault("email_status", _vrep_c.email_status)
+            r_data.setdefault("email_confidence", _vrep_c.email_confidence)
+            r_data["is_deliverable"] = _vrep_c.is_deliverable
+            r_data["suggested_email"] = _vrep_c.suggested_email
+            r_data["email_validation_reason"] = _vrep_c.reason
+        except Exception:
+            pass
+
+    # Check same-company duplicate person before inserting a second row
+    if r_data.get("company_id"):
+        try:
+            from ..services.person_dedup_service import (
+                score_duplicate_pair,
+                absorb_dict_duplicate_into_pg,
+                queue_duplicate_review,
+            )
+            company_peers = db.query(Recruiter).options(joinedload(Recruiter.company)).filter(
+                Recruiter.company_id == r_data["company_id"],
+                Recruiter.merged_into_id.is_(None),
+                Recruiter.is_active == True,  # noqa: E712
+            ).all()
+            best_peer = None
+            best_score = 0.0
+            best_reasons: List[str] = []
+            for peer in company_peers:
+                sc, rs = score_duplicate_pair(peer, r_data)
+                if sc > best_score:
+                    best_score = sc
+                    best_peer = peer
+                    best_reasons = rs
+            if best_peer and best_score >= 0.90:
+                absorb_dict_duplicate_into_pg(db, primary=best_peer, dup_dict=r_data, match_reasons=best_reasons, source="create_recruiter_dedup")
+                db.commit()
+                sync_manager.request_sync()
+                db.refresh(best_peer)
+                return serialize_recruiter(best_peer)
+            r = Recruiter(user_id=current_user.id, **r_data, state=state, state_source=state_source, state_confidence=state_confidence, state_reason=state_reason)
+            from ..services.person_dedup_service import compute_completeness_score as _ccs_c
+            r.completeness_score = _ccs_c(r)
+            db.add(r)
+            db.flush()
+            if best_peer and 0.70 <= best_score < 0.90:
+                queue_duplicate_review(db, best_peer.recruiter_id, r, best_score, best_reasons, company_id=r.company_id)
+            db.commit()
+            sync_manager.request_sync()
+            db.refresh(r)
+            return serialize_recruiter(r)
+        except Exception:
+            pass
+
     r = Recruiter(user_id=current_user.id, **r_data, state=state, state_source=state_source, state_confidence=state_confidence, state_reason=state_reason)
+
+    # Compute completeness score
+    try:
+        from ..services.person_dedup_service import compute_completeness_score as _ccs_c
+        r.completeness_score = _ccs_c(r)
+    except Exception:
+        pass
+
     db.add(r)
     db.commit()
     sync_manager.request_sync()
@@ -1519,7 +2081,7 @@ def create_recruiter(data: RecruiterCreate, db: Session = Depends(get_db), admin
 @router.put("/{recruiter_id}")
 def update_recruiter(recruiter_id: int, data: RecruiterUpdate, db: Session = Depends(get_db), admin: User = Depends(require_role(["superadmin", "admin"]))):
 
-    is_admin = (admin.email or "").lower().strip() == "abhishekjadon824@gmail.com"
+    is_admin = is_primary_admin(admin.email) or (admin.role and admin.role.name.lower() in ("admin", "superadmin"))
     if not is_admin:
         raise HTTPException(status_code=403, detail="Read-only access: Cannot modify global recruiter database")
     r = db.query(Recruiter).options(joinedload(Recruiter.company)).filter(Recruiter.recruiter_id == recruiter_id).first()
@@ -1563,7 +2125,7 @@ def update_recruiter(recruiter_id: int, data: RecruiterUpdate, db: Session = Dep
 @router.delete("/{recruiter_id}")
 def delete_recruiter(recruiter_id: int, db: Session = Depends(get_db), admin: User = Depends(require_role(["superadmin", "admin"]))):
 
-    is_admin = (admin.email or "").lower().strip() == "abhishekjadon824@gmail.com"
+    is_admin = is_primary_admin(admin.email) or (admin.role and admin.role.name.lower() in ("admin", "superadmin"))
     if not is_admin:
         raise HTTPException(status_code=403, detail="Read-only access: Cannot modify global recruiter database")
     r = db.query(Recruiter).options(joinedload(Recruiter.company)).filter(Recruiter.recruiter_id == recruiter_id).first()
@@ -1769,25 +2331,29 @@ def extension_webhook(data: ChromeExtensionPayload, db: Session = Depends(get_db
     if data.location and not is_location_north_america(data.location):
         return {"message": "Ignored - location outside North America", "saved": False}
 
-    # 1. Resolve Company
+    # 1. Resolve Company — use canonical service to prevent duplicates
     company_id = None
     if data.company_name:
-        norm_comp = normalize_text(data.company_name)
-        company = db.query(Company).filter(Company.normalized_company_name == norm_comp).first()
-        if company:
-            company_id = company.company_id
-        else:
-            new_comp = Company(
-                company_name=data.company_name,
-                normalized_company_name=norm_comp,
-                is_active=True,
-                data_source="chrome_extension"
-            )
-            db.add(new_comp)
-            db.commit()
-            sync_manager.request_sync()
-            db.refresh(new_comp)
-            company_id = new_comp.company_id
+        try:
+            from ..services.company_canonical_service import resolve_or_create_company as _rc_ext
+            _comp_ext, _ = _rc_ext(db, raw_company_name=data.company_name, email=None, data_source="chrome_extension")
+            if _comp_ext:
+                company_id = _comp_ext.company_id
+        except Exception:
+            norm_comp = normalize_text(data.company_name)
+            company = db.query(Company).filter(Company.normalized_company_name == norm_comp).first()
+            if company:
+                company_id = company.company_id
+            else:
+                new_comp = Company(
+                    company_name=data.company_name,
+                    normalized_company_name=norm_comp,
+                    is_active=True,
+                    data_source="chrome_extension"
+                )
+                db.add(new_comp)
+                db.flush()
+                company_id = new_comp.company_id
             
     # 2. Extract state from location if available
     state = None
@@ -1809,7 +2375,9 @@ def extension_webhook(data: ChromeExtensionPayload, db: Session = Depends(get_db
         normalized_recruiter_name=normalize_text(data.recruiter_name)[:150] if data.recruiter_name else "",
         email=email[:150] if email else "",
         title=data.title[:150] if data.title else None,
+        title_source="chrome_extension" if data.title else None,
         company_id=company_id,
+        company_name_raw=data.company_name,
         location=data.location[:255] if data.location else None,
         state=state[:2] if state else None,
         state_source=state_source[:150] if state_source else None,
@@ -1818,7 +2386,9 @@ def extension_webhook(data: ChromeExtensionPayload, db: Session = Depends(get_db
         linkedin=data.linkedin_url[:255] if data.linkedin_url else None,
         data_source=(data.source or "chrome_extension")[:100],
         tags=data.tags,
-        is_active=True
+        is_active=True,
+        email_status="missing",
+        is_deliverable=False,
     )
     db.add(new_rec)
     db.commit()
@@ -1887,7 +2457,9 @@ def get_recruiter_colleagues(
 
 
 @router.post("/export")
+@limiter.limit("10/minute")
 def export_recruiters_endpoint(
+    request: Request,
     payload: ExportRecruitersPayload,
     current_user: User = Depends(get_current_user_from_request)
 ):

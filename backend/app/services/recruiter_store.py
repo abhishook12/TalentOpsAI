@@ -52,23 +52,30 @@ def _find_parquet_file() -> str:
 PARQUET_FILE = _find_parquet_file()
 
 
-def _find_local_recruiter_archive_shard() -> Optional[str]:
-    """Return the newest local archive shard that actually contains recruiter rows.
+def _find_local_recruiter_archive_shards() -> List[str]:
+    """Return all local archive shards that actually contain recruiter rows.
 
     Archive storage contains several entity types, so filenames alone are not a
     safe discriminator. Inspecting one JSONL record keeps the fallback local,
     deterministic, and prevents a company/staging shard from being exposed as
-    the recruiter dataset when the Parquet mirror is damaged.
+    the recruiter dataset when the Parquet mirror is missing or damaged.
     """
     archive_dir = Path(PARQUET_DIR) / "archive_shards"
+    try:
+        from .archive_shard_sync import sync_recruiter_shards_from_storage
+        sync_recruiter_shards_from_storage(archive_dir)
+    except Exception as exc:
+        logger.warning("Recruiter archive shard sync skipped: %s", exc)
+
     if not archive_dir.exists():
-        return None
+        return []
 
     candidates = sorted(
         archive_dir.glob("*.jsonl.gz"),
         key=lambda path: path.stat().st_mtime,
         reverse=True,
     )
+    matched: List[str] = []
     for candidate in candidates:
         try:
             with gzip.open(candidate, "rt", encoding="utf-8") as handle:
@@ -80,10 +87,16 @@ def _find_local_recruiter_archive_shard() -> Optional[str]:
                 and "recruiter_name" in first_row
                 and "company_id" in first_row
             ):
-                return str(candidate.resolve())
+                matched.append(str(candidate.resolve()))
         except (OSError, EOFError, UnicodeDecodeError, json.JSONDecodeError):
             continue
-    return None
+    return matched
+
+
+def _find_local_recruiter_archive_shard() -> Optional[str]:
+    """Return the newest local archive shard that actually contains recruiter rows."""
+    shards = _find_local_recruiter_archive_shards()
+    return shards[0] if shards else None
 
 METRO_HUBS = {
     "SF_BAY_AREA": {
@@ -442,29 +455,42 @@ class RecruiterStore:
             parquet_path = f"'{primary_url}'"
 
         try:
-            source_relation = f"read_parquet({parquet_path})"
+            source_relation = None
             if os.path.exists(active_file):
                 try:
                     # Validate the footer/schema before publishing the VIEW. A
                     # truncated mirror can exist at the correct path and must
                     # never degrade the store to an id-only table.
-                    temp_conn.execute(f"SELECT * FROM {source_relation} LIMIT 0")
+                    candidate_relation = f"read_parquet({parquet_path})"
+                    temp_conn.execute(f"SELECT * FROM {candidate_relation} LIMIT 0")
+                    source_relation = candidate_relation
                 except Exception as parquet_error:
-                    archive_shard = _find_local_recruiter_archive_shard()
-                    if not archive_shard:
-                        raise
-                    archive_sql_path = archive_shard.replace(os.sep, "/").replace("'", "''")
+                    logger.warning(
+                        "Local Parquet mirror is unreadable (%s). Falling back to recruiter archive shards.",
+                        parquet_error,
+                    )
+
+            if source_relation is None:
+                archive_shards = _find_local_recruiter_archive_shards()
+                if archive_shards:
+                    archive_sql_paths = ", ".join(
+                        "'" + shard.replace(os.sep, "/").replace("'", "''") + "'"
+                        for shard in archive_shards
+                    )
                     source_relation = (
-                        "read_json_auto('"
-                        + archive_sql_path
-                        + "', compression='gzip', format='newline_delimited')"
+                        f"read_json_auto([{archive_sql_paths}], "
+                        "compression='gzip', format='newline_delimited', union_by_name=true)"
                     )
                     temp_conn.execute(f"SELECT * FROM {source_relation} LIMIT 0")
-                    logger.warning(
-                        "Local Parquet mirror is unreadable (%s). Using validated local recruiter archive shard: %s",
-                        parquet_error,
-                        archive_shard,
+                    logger.info(
+                        "Using %d validated recruiter archive shard(s) from %s",
+                        len(archive_shards),
+                        Path(PARQUET_DIR) / "archive_shards",
                     )
+                elif os.path.exists(active_file):
+                    raise RuntimeError("Local Parquet mirror is unreadable and no recruiter archive shards exist")
+                else:
+                    source_relation = f"read_parquet({parquet_path})"
 
             # Use zero-copy VIEW to keep memory usage under 45MB and prevent Linux OOM exit 137
             temp_conn.execute(f"""

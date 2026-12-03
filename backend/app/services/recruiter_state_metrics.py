@@ -161,6 +161,8 @@ def read_local_metrics(parquet_path, cache_dir):
             except (duckdb.Error, ValueError) as exc:
                 logger.warning("Local recruiter Parquet is unreadable: %s", exc)
                 conn.execute("DROP VIEW IF EXISTS recruiters")
+        from .archive_shard_sync import sync_recruiter_shards_from_storage
+        sync_recruiter_shards_from_storage(Path(cache_dir))
         paths = _recruiter_shards(cache_dir)
         if not paths:
             raise FileNotFoundError("No local recruiter snapshot is available")

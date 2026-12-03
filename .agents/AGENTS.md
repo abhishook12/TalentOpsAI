@@ -217,3 +217,19 @@ The system and any active agent MUST autonomously perform a comprehensive Sentry
 3. **Rule 11 Triple-Verification Mandate**:
    - Any remediation, rule check, or audit execution MUST be verified across at least 3 distinct internal checks with proof before reporting completion to the user.
 
+---
+
+## 8. Permanent 70% Supabase Database Size & Cached Egress Hard-Stop Mandate (Strict User Mandate)
+
+For ALL Supabase projects (both live app and `TalentOps Archive`) and ALL work (functions, data, storage, migrations, queries, or background jobs), **Database Size** and **Cached Egress / Egress** MUST NEVER exceed **70%** of their Free Plan limits:
+
+1. **Non-Negotiable 70% Hard Thresholds**:
+   - **Database Size (`0.5 GB` limit)**: Hard stop at **70%** (`350 MiB` / `367,001,600` bytes).
+   - **Cached Egress & Egress (`5 GB` limit)**: Hard stop at **70%** (`3.5 GiB` / `3,758,096,384` bytes).
+   - **Storage Size (`1 GB` limit)**: Hard stop at **70%** (`700 MiB` / `734,003,200` bytes).
+
+2. **Immediate Stop-Work & Freeze Protocol**:
+   - Regardless of any RLS, SQL, feature, or pipeline task, if Database Size OR Cached Egress/Egress reaches or approaches **70%** of its limit, all building, bulk writes, imports, enrichments, and high-egress operations MUST **STOP IMMEDIATELY** and keep everything as-is (`ResourceLockdownController.trigger_lockdown(...)`).
+   - No agent may bypass, raise, or soften these 70% thresholds.
+
+

@@ -7,7 +7,7 @@ from ..core.limiter import limiter
 from sqlalchemy.orm import Session, joinedload, contains_eager, selectinload
 from sqlalchemy import text
 from pydantic import BaseModel
-from typing import List, Optional
+from typing import Any, List, Optional
 from ..database import get_db
 from ..services.auth_service import get_current_user_from_request
 from ..models.auth_models import User

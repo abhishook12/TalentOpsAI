@@ -154,6 +154,31 @@ def read_local_metrics(parquet_path, cache_dir):
     import duckdb
 
     with duckdb.connect(config={"autoinstall_known_extensions": "false"}) as conn:
+        try:
+            from .archive_shard_sync import sync_recruiter_shards_from_storage
+            sync_recruiter_shards_from_storage(Path(cache_dir))
+        except Exception as sync_err:
+            logger.debug("Metrics archive shard sync note: %s", sync_err)
+
+        paths = _recruiter_shards(cache_dir)
+        if paths:
+            # Overlapping exports can contain a previous version of the same recruiter.
+            # Read only the reporting fields and prefer the highest numeric manifest ID.
+            conn.execute("""
+                CREATE TEMP TABLE recruiters AS
+                SELECT * EXCLUDE (filename) FROM read_json(?, format='newline_delimited', filename=true,
+                    columns={recruiter_id:'BIGINT', state:'VARCHAR', state_source:'VARCHAR',
+                             email:'VARCHAR', phone:'VARCHAR', company_id:'VARCHAR', needs_review:'BOOLEAN',
+                             is_active:'BOOLEAN', completeness_score:'DOUBLE'})
+                WHERE CASE WHEN recruiter_id IS NULL THEN error('Missing recruiter ID in local shard') ELSE true END
+                QUALIFY ROW_NUMBER() OVER (
+                    PARTITION BY recruiter_id
+                    ORDER BY CAST(regexp_extract(filename, '([0-9]+)_[a-f0-9]{16}[.]jsonl[.]gz$',
+                                                 1) AS BIGINT) DESC
+                ) = 1
+            """, [paths])
+            return {**aggregate_recruiters(conn), "data_source": "local_archive"}
+
         if parquet_path.is_file():
             try:
                 conn.read_parquet(str(parquet_path)).create_view("recruiters")
@@ -161,27 +186,8 @@ def read_local_metrics(parquet_path, cache_dir):
             except (duckdb.Error, ValueError) as exc:
                 logger.warning("Local recruiter Parquet is unreadable: %s", exc)
                 conn.execute("DROP VIEW IF EXISTS recruiters")
-        from .archive_shard_sync import sync_recruiter_shards_from_storage
-        sync_recruiter_shards_from_storage(Path(cache_dir))
-        paths = _recruiter_shards(cache_dir)
-        if not paths:
-            raise FileNotFoundError("No local recruiter snapshot is available")
-        # Overlapping exports can contain a previous version of the same recruiter.
-        # Read only the reporting fields and prefer the highest numeric manifest ID.
-        conn.execute("""
-            CREATE TEMP TABLE recruiters AS
-            SELECT * EXCLUDE (filename) FROM read_json(?, format='newline_delimited', filename=true,
-                columns={recruiter_id:'BIGINT', state:'VARCHAR', state_source:'VARCHAR',
-                         email:'VARCHAR', phone:'VARCHAR', company_id:'VARCHAR', needs_review:'BOOLEAN',
-                         is_active:'BOOLEAN', completeness_score:'DOUBLE'})
-            WHERE CASE WHEN recruiter_id IS NULL THEN error('Missing recruiter ID in local shard') ELSE true END
-            QUALIFY ROW_NUMBER() OVER (
-                PARTITION BY recruiter_id
-                ORDER BY CAST(regexp_extract(filename, '([0-9]+)_[a-f0-9]{16}[.]jsonl[.]gz$',
-                                             1) AS BIGINT) DESC
-            ) = 1
-        """, [paths])
-        return {**aggregate_recruiters(conn), "data_source": "local_archive"}
+
+        raise FileNotFoundError("No local recruiter snapshot is available")
 
 
 def _measure():

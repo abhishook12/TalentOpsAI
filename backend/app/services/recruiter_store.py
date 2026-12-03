@@ -446,35 +446,32 @@ class RecruiterStore:
             parquet_path = f"'{primary_url}'"
 
         try:
-            source_relation = f"read_parquet({parquet_path})"
-            if os.path.exists(active_file):
-                try:
-                    # Validate the footer/schema before publishing the VIEW. A
-                    # truncated mirror can exist at the correct path and must
-                    # never degrade the store to an id-only table.
+            try:
+                from .archive_shard_sync import sync_recruiter_shards_from_storage
+                sync_recruiter_shards_from_storage(Path(PARQUET_DIR) / "archive_shards")
+            except Exception as sync_err:
+                logger.debug("Archive shard sync note: %s", sync_err)
+
+            archive_shards = _find_local_recruiter_archive_shards()
+            if archive_shards:
+                temp_conn.execute("""
+                    CREATE TABLE archive_recruiters AS
+                    SELECT * EXCLUDE (filename)
+                    FROM read_json_auto(?, compression='gzip', format='newline_delimited',
+                                        union_by_name=true, filename=true, sample_size=-1)
+                    WHERE recruiter_id IS NOT NULL
+                    QUALIFY ROW_NUMBER() OVER (
+                        PARTITION BY recruiter_id
+                        ORDER BY TRY_CAST(regexp_extract(filename, '([0-9]+)_[a-f0-9]{16}[.]jsonl[.]gz$', 1)
+                                          AS BIGINT) DESC NULLS LAST, filename DESC
+                    ) = 1
+                """, [archive_shards])
+                source_relation = "archive_recruiters"
+                logger.info("Loaded %d local/synced recruiter archive shard(s).", len(archive_shards))
+            else:
+                source_relation = f"read_parquet({parquet_path})"
+                if os.path.exists(active_file):
                     temp_conn.execute(f"SELECT * FROM {source_relation} LIMIT 0")
-                except Exception as parquet_error:
-                    archive_shards = _find_local_recruiter_archive_shards()
-                    if not archive_shards:
-                        raise
-                    temp_conn.execute("""
-                        CREATE TABLE archive_recruiters AS
-                        SELECT * EXCLUDE (filename)
-                        FROM read_json_auto(?, compression='gzip', format='newline_delimited',
-                                            union_by_name=true, filename=true, sample_size=-1)
-                        WHERE recruiter_id IS NOT NULL
-                        QUALIFY ROW_NUMBER() OVER (
-                            PARTITION BY recruiter_id
-                            ORDER BY TRY_CAST(regexp_extract(filename, '([0-9]+)_[a-f0-9]{16}[.]jsonl[.]gz$', 1)
-                                              AS BIGINT) DESC NULLS LAST, filename DESC
-                        ) = 1
-                    """, [archive_shards])
-                    source_relation = "archive_recruiters"
-                    logger.warning(
-                        "Local Parquet mirror is unreadable (%s). Using %d local recruiter archive shards.",
-                        parquet_error,
-                        len(archive_shards),
-                    )
 
             # Use zero-copy VIEW with person-level deduplication within each company
             rel_cols = {

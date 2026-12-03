@@ -699,7 +699,7 @@ async def startup_event():
     except Exception as e:
         logger.debug("[STARTUP] Headless zombie cleanup skipped: %s", e)
 
-    if ENABLE_SYNC_MANAGER:
+    if ENABLE_SYNC_MANAGER and not (os.getenv("RENDER") or os.getenv("RENDER_SERVICE_ID")):
         from .services.sync_layer import sync_manager
         sync_manager.start()
     

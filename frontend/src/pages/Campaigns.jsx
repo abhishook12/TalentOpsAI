@@ -83,16 +83,6 @@ class CampaignErrorBoundary extends React.Component {
   }
 }
 
-async function submitLaunch(payload) {
-  const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(JSON.stringify(payload)));
-  const fingerprint = Array.from(new Uint8Array(digest), byte => byte.toString(16).padStart(2, '0')).join('');
-  const saved = sessionStorage.getItem('campaignLaunchKey') || '';
-  const [previous, key] = saved.split(':');
-  const launchKey = previous === fingerprint && key ? key : crypto.randomUUID();
-  sessionStorage.setItem('campaignLaunchKey', `${fingerprint}:${launchKey}`);
-  return api.post('/campaigns/launch', { ...payload, launch_key: launchKey });
-}
-
 const CampaignRow = memo(function CampaignRow({
   campaign: c,
   isSelected,
@@ -286,6 +276,16 @@ const CampaignRow = memo(function CampaignRow({
   );
 });
 
+async function submitLaunch(payload) {
+  const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(JSON.stringify(payload)));
+  const fingerprint = Array.from(new Uint8Array(digest), byte => byte.toString(16).padStart(2, '0')).join('');
+  const saved = sessionStorage.getItem('campaignLaunchKey') || '';
+  const [previous, key] = saved.split(':');
+  const launchKey = previous === fingerprint && key ? key : crypto.randomUUID();
+  sessionStorage.setItem('campaignLaunchKey', fingerprint + ':' + launchKey);
+  return api.post('/campaigns/launch', { ...payload, launch_key: launchKey });
+}
+
 export default function Campaigns() {
   // ── View State ──────────────────────────────────────────────────────────────
   // NOTE: Always start from 'list' on mount — never restore 'workspace' from sessionStorage
@@ -293,7 +293,6 @@ export default function Campaigns() {
   // ready when the component cold-mounts directly into workspace view.
   const [view, setView] = useSessionState('camp_view', 'list');
   const [workspaceMode, setWorkspaceMode] = useSessionState('camp_wsMode', 'compose'); // 'compose' | 'sending'
-  // Reset a stale workspace route to the campaign list on a cold page load.
   React.useEffect(() => {
     // If sessionStorage has workspace view from a previous session, reset to list
     // so we never cold-start into workspace without proper initialization
@@ -365,47 +364,88 @@ export default function Campaigns() {
   const [senderAccountId, setSenderAccountId] = useState(null);
   const [sendError, setSendError] = useState(null);
   const [fromEmail, setFromEmail] = useState('');
-  // ── CC Memory & Persistence ────────────────────────────────────────────────
+  // ── CC / BCC Outlook-Style Chip Entry & Clean Memory ────────────────────────
   const DEFAULT_INITIAL_CC = 'yatin@technovion.com';
+
+  const extractValidEmail = useCallback((rawToken) => {
+    const trimmed = String(rawToken || '').trim();
+    if (!trimmed) return null;
+    const angleMatch = trimmed.match(/<([^>]+)>/);
+    const candidate = (angleMatch ? angleMatch[1] : trimmed).trim().toLowerCase();
+    if (!/^[^\s@]+@[^\s@]+\.[a-z]{2,12}$/i.test(candidate)) return null;
+    // Reject obvious mid-typing repeated-letter TLD typos like .coma / .comaa
+    if (/\.com[a-z]+$/i.test(candidate)) return null;
+    return candidate;
+  }, []);
+
+  const parseEmailList = useCallback((rawStr) => {
+    const seen = new Set();
+    const out = [];
+    for (const part of String(rawStr || '').split(/[,;\s]+/)) {
+      const clean = extractValidEmail(part);
+      if (clean && !seen.has(clean)) {
+        seen.add(clean);
+        out.push(clean);
+      }
+    }
+    return out;
+  }, [extractValidEmail]);
 
   const [showCc, setShowCc] = useState(() => {
     try {
       return localStorage.getItem('talentops_show_cc') !== 'false';
     } catch {
-      return true; // Always open by default
+      return true;
     }
   });
 
   const [cc, setCc] = useState(() => {
     try {
       const saved = localStorage.getItem('talentops_saved_cc');
-      return saved !== null ? saved : DEFAULT_INITIAL_CC;
+      if (saved === null) return DEFAULT_INITIAL_CC;
+      const cleaned = saved
+        .split(/[,;\s]+/)
+        .map((t) => {
+          const m = t.trim().match(/<([^>]+)>/);
+          return (m ? m[1] : t).trim().toLowerCase();
+        })
+        .filter((e) => /^[^\s@]+@[^\s@]+\.[a-z]{2,12}$/i.test(e) && !/\.com[a-z]+$/i.test(e));
+      return Array.from(new Set(cleaned)).join(', ');
     } catch {
       return DEFAULT_INITIAL_CC;
     }
   });
+  const [ccInput, setCcInput] = useState('');
 
   const [ccHistory, setCcHistory] = useState(() => {
     try {
       const parsed = JSON.parse(localStorage.getItem('talentops_cc_history') || 'null');
-      if (Array.isArray(parsed) && parsed.length > 0) return parsed;
+      if (Array.isArray(parsed)) {
+        const cleaned = Array.from(new Set(
+          parsed
+            .map((e) => String(e || '').trim().toLowerCase())
+            .filter((e) => /^[^\s@]+@[^\s@]+\.[a-z]{2,12}$/i.test(e) && !/\.com[a-z]+$/i.test(e))
+        ));
+        localStorage.setItem('talentops_cc_history', JSON.stringify(cleaned.length ? cleaned : [DEFAULT_INITIAL_CC]));
+        if (cleaned.length > 0) return cleaned;
+      }
       return [DEFAULT_INITIAL_CC];
     } catch {
       return [DEFAULT_INITIAL_CC];
     }
   });
 
-  const handleCcChange = useCallback((newVal) => {
-    setCc(newVal);
+  const ccEmails = useMemo(() => parseEmailList(cc), [cc, parseEmailList]);
+
+  const setCcList = useCallback((emails, rememberNew = false) => {
+    const unique = Array.from(new Set(emails.map((e) => e.toLowerCase())));
+    const serialized = unique.join(', ');
+    setCc(serialized);
     try {
-      localStorage.setItem('talentops_saved_cc', newVal);
-      const emails = newVal
-        .split(/[,;\s]+/)
-        .map(e => e.trim().toLowerCase())
-        .filter(e => e.includes('@') && e.length > 3);
-      if (emails.length > 0) {
-        setCcHistory(prev => {
-          const merged = Array.from(new Set([...emails, ...prev])).slice(0, 8);
+      localStorage.setItem('talentops_saved_cc', serialized);
+      if (rememberNew && unique.length > 0) {
+        setCcHistory((prev) => {
+          const merged = Array.from(new Set([...unique, ...prev])).slice(0, 8);
           localStorage.setItem('talentops_cc_history', JSON.stringify(merged));
           return merged;
         });
@@ -415,8 +455,55 @@ export default function Campaigns() {
     }
   }, []);
 
+  const commitCcTokens = useCallback((rawText) => {
+    const parts = String(rawText || '').split(/[,;\s]+/).filter(Boolean);
+    if (parts.length === 0) return false;
+    const validToAdd = [];
+    const invalidParts = [];
+    for (const part of parts) {
+      const clean = extractValidEmail(part);
+      if (clean) validToAdd.push(clean);
+      else invalidParts.push(part);
+    }
+    if (validToAdd.length > 0) {
+      setCcList([...ccEmails, ...validToAdd], true);
+      setCcInput(invalidParts.join(' '));
+      return true;
+    }
+    return false;
+  }, [ccEmails, extractValidEmail, setCcList]);
+
+  const removeCcEmail = useCallback((emailToRemove) => {
+    setCcList(ccEmails.filter((e) => e !== emailToRemove.toLowerCase()), false);
+  }, [ccEmails, setCcList]);
+
   const [bcc, setBcc] = useState('');
+  const [bccInput, setBccInput] = useState('');
   const [showBcc, setShowBcc] = useState(false);
+  const bccEmails = useMemo(() => parseEmailList(bcc), [bcc, parseEmailList]);
+
+  const commitBccTokens = useCallback((rawText) => {
+    const parts = String(rawText || '').split(/[,;\s]+/).filter(Boolean);
+    if (parts.length === 0) return false;
+    const validToAdd = [];
+    const invalidParts = [];
+    for (const part of parts) {
+      const clean = extractValidEmail(part);
+      if (clean) validToAdd.push(clean);
+      else invalidParts.push(part);
+    }
+    if (validToAdd.length > 0) {
+      const unique = Array.from(new Set([...bccEmails, ...validToAdd]));
+      setBcc(unique.join(', '));
+      setBccInput(invalidParts.join(' '));
+      return true;
+    }
+    return false;
+  }, [bccEmails, extractValidEmail]);
+
+  const removeBccEmail = useCallback((emailToRemove) => {
+    setBcc(bccEmails.filter((e) => e !== emailToRemove.toLowerCase()).join(', '));
+  }, [bccEmails]);
   const [subject, setSubject] = useState('');
   const [body, setBody] = useState('');
   const [signatureId, setSignatureId] = useState(null);
@@ -585,8 +672,14 @@ export default function Campaigns() {
       if (items.length > 0) {
         setSenderAccountId(prev => {
           if (prev && items.some(a => a.account_id === prev)) return prev;
-          // Automatically pick default or best official non-shadow account
-          const preferred = items.find(a => a.is_default) || items.find(a => !a.is_shadow_alias) || items[0];
+          // Automatically pick a healthy connected non-shadow account first
+          const isHealthy = (a) => a.status === 'connected' && a.health_status !== 'error' && !a.is_shadow_alias;
+          const preferred =
+            items.find(a => a.is_default && isHealthy(a)) ||
+            items.find(a => isHealthy(a)) ||
+            items.find(a => a.is_default) ||
+            items.find(a => !a.is_shadow_alias) ||
+            items[0];
           if (preferred) {
             setFromEmail(preferred.email_address);
             return preferred.account_id;
@@ -846,7 +939,7 @@ export default function Campaigns() {
       }
       setPreflightData(null);
       setChecks({ sender: c.sender_account_id ? 'ok' : 'idle', recipients: 'idle', template: 'idle', bridge: 'idle' });
-      setWorkspaceMode(c.status === 'active' || c.status === 'paused' || c.status === 'completed' ? 'sending' : 'compose');
+      setWorkspaceMode(c.status === 'queued' || c.status === 'active' || c.status === 'paused' || c.status === 'completed' ? 'sending' : 'compose');
       setView('workspace');
     } catch {
       toast.error('Failed to load campaign');
@@ -858,6 +951,7 @@ export default function Campaigns() {
       const res = await api.get(`/campaigns/${id}?include_recruiters=true`);
       const c = res.data;
       // Start a brand-new campaign cycle so past sending ledger is preserved
+      sessionStorage.removeItem('campaignLaunchKey');
       setActiveCampaignId(null);
       setCampaignName(c.name ? `${c.name} (Resend)` : 'New Campaign');
       setIsUserEditedName(false);
@@ -928,6 +1022,7 @@ export default function Campaigns() {
     try {
       const res = await api.get(`/campaigns/${id}?include_recruiters=false`);
       const c = res.data;
+      sessionStorage.removeItem('campaignLaunchKey');
       setActiveCampaignId(null);
       setCampaignName('New Campaign');
       setIsUserEditedName(false);
@@ -960,8 +1055,28 @@ export default function Campaigns() {
   // ─────────────────────────────────────────────────────────────────────────────
   const handleSend = useCallback(async () => {
     if (isSending) return;
-    setIsSending(true);
     setSendError(null);
+
+    const hasConnectedAccount = Boolean(
+      senderAccountId &&
+      selectedAccount &&
+      !selectedAccount.is_shadow_alias &&
+      !['needs_reauth', 'expired', 'disconnected'].includes(selectedAccount.status)
+    );
+    if (!hasConnectedAccount) {
+      toast.error('Mail is not connected. Please connect a Gmail or Outlook account before sending.');
+      return;
+    }
+    if (!subject.trim()) {
+      toast.error('Subject line is missing. Please enter a subject line before sending.');
+      return;
+    }
+    if (!body.trim() || body.trim().length <= 3) {
+      toast.error('Email message body cannot be empty.');
+      return;
+    }
+
+    setIsSending(true);
     try {
       const validRecipients = validatedRecipients.recipients.filter(r =>
         r.status === 'valid' &&
@@ -976,6 +1091,11 @@ export default function Campaigns() {
         return;
       }
 
+      const pendingCc = extractValidEmail(ccInput);
+      const finalCc = pendingCc ? Array.from(new Set([...ccEmails, pendingCc])).join(', ') : cc.trim();
+      const pendingBcc = extractValidEmail(bccInput);
+      const finalBcc = pendingBcc ? Array.from(new Set([...bccEmails, pendingBcc])).join(', ') : bcc.trim();
+
       // Single ultra-fast fire-and-forget launch call (<100ms)
       const res = await submitLaunch({
         campaign_id: activeCampaignId || null,
@@ -983,8 +1103,8 @@ export default function Campaigns() {
         from_email: fromEmail,
         sender_account_id: senderAccountId,
         signature_id: signatureId,
-        cc: cc.trim() || undefined,
-        bcc: bcc.trim() || undefined,
+        cc: finalCc || undefined,
+        bcc: finalBcc || undefined,
         subject: subject,
         body: body,
         recipients: validRecipients,
@@ -1009,15 +1129,15 @@ export default function Campaigns() {
       toast.success('Campaign queued.');
     } catch (e) {
       const errDetail = e.response?.data?.detail || 'Failed to launch campaign';
+      setShowSafetyModal(false);
       if (errDetail.includes('attention')) {
         setSendError(errDetail);
-      } else {
-        toast.error(errDetail);
       }
+      toast.error(errDetail);
     } finally {
       setIsSending(false);
     }
-  }, [activeCampaignId, isSending, validatedRecipients, campaignName, fromEmail, senderAccountId, signatureId, cc, bcc, subject, subjectB, isABTest, smartTimezone, body, setActiveCampaignId, setWorkspaceMode]);
+  }, [activeCampaignId, isSending, validatedRecipients, campaignName, fromEmail, senderAccountId, selectedAccount, signatureId, cc, ccEmails, ccInput, bcc, bccEmails, bccInput, extractValidEmail, subject, subjectB, isABTest, smartTimezone, body, setActiveCampaignId, setWorkspaceMode]);
 
   const handleConfirmLaunch = useCallback(async ({ excludeRisky }) => {
     if (isSending) return;
@@ -1062,15 +1182,15 @@ export default function Campaigns() {
       toast.success('Campaign queued.');
     } catch (e) {
       const errDetail = e.response?.data?.detail || 'Failed to launch campaign';
+      setShowSafetyModal(false);
       if (errDetail.includes('attention')) {
         setSendError(errDetail);
-      } else {
-        toast.error(errDetail);
       }
+      toast.error(errDetail);
     } finally {
       setIsSending(false);
     }
-  }, [activeCampaignId, isSending, validatedRecipients, campaignName, fromEmail, senderAccountId, signatureId, cc, bcc, subject, subjectB, isABTest, smartTimezone, body, setActiveCampaignId, setWorkspaceMode]);
+  }, [activeCampaignId, isSending, validatedRecipients, campaignName, fromEmail, senderAccountId, selectedAccount, signatureId, cc, ccEmails, ccInput, bcc, bccEmails, bccInput, extractValidEmail, subject, subjectB, isABTest, smartTimezone, body, setActiveCampaignId, setWorkspaceMode]);
 
   const notifiedCampaignsRef = useRef(new Set());
   const handleProgressStatusChange = useCallback((newStatus, oldStatus) => {
@@ -1182,7 +1302,7 @@ export default function Campaigns() {
             <button onClick={() => setShowTemplateLibrary(true)} className="sylva-btn sylva-btn--glass sylva-btn--sm">
               <Clock size={14} /> Templates
             </button>
-            <button onFocus={warmEditor} onPointerEnter={warmEditor} onClick={startNewCampaign} className="flex items-center gap-2 px-4 py-2 text-sm font-bold rounded-lg bg-[var(--text-primary)] text-[var(--main-bg)] hover:opacity-90 transition-opacity">
+            <button onFocus={warmEditor} onPointerEnter={warmEditor} onClick={() => startNewCampaign()} className="flex items-center gap-2 px-4 py-2 text-sm font-bold rounded-lg bg-[var(--text-primary)] text-[var(--main-bg)] hover:opacity-90 transition-opacity">
               <Plus size={16} /> New Campaign
             </button>
           </div>
@@ -1398,7 +1518,7 @@ export default function Campaigns() {
             <div className="flex flex-col items-center justify-center py-16 gap-3">
               <Activity size={32} className="text-[var(--text-muted)] opacity-30" />
               <p className="text-[var(--text-muted)] text-sm">No campaigns found.</p>
-              <button onFocus={warmEditor} onPointerEnter={warmEditor} onClick={startNewCampaign} className="text-sm font-medium text-[var(--text-primary)] hover:underline">Create your first campaign</button>
+              <button onFocus={warmEditor} onPointerEnter={warmEditor} onClick={() => startNewCampaign()} className="text-sm font-medium text-[var(--text-primary)] hover:underline">Create your first campaign</button>
             </div>
           ) : (
             <div className="overflow-x-auto">
@@ -1584,22 +1704,9 @@ export default function Campaigns() {
         </div>
 
         <div className="ml-auto flex items-center gap-2">
-          <button onClick={() => setShowDomainHealth(true)} className="sylva-btn sylva-btn--glass sylva-btn--sm">
-            <Activity size={13} /> Domain Health
-          </button>
-          <button onClick={() => setShowSequenceGenerator(true)} className="sylva-btn sylva-btn--glass sylva-btn--sm" style={{ color: 'var(--brand)', borderColor: 'var(--brand-border)' }}>
-            <Zap size={13} /> Sequence
-          </button>
-          <button onClick={() => setShowTemplateLibrary(true)} className="sylva-btn sylva-btn--glass sylva-btn--sm">
-            <FileText size={13} /> Templates
-          </button>
-          <button onClick={handleSaveAsTemplate} className="sylva-btn sylva-btn--glass sylva-btn--sm">
-            <Save size={13} /> Save as Template
-          </button>
-
           <button
             onClick={handleSend}
-            disabled={isSending || !localIsReady}
+            disabled={isSending}
             style={{
               display: 'flex',
               alignItems: 'center',
@@ -1608,7 +1715,7 @@ export default function Campaigns() {
               borderRadius: 6,
               fontSize: 13.5,
               fontWeight: 600,
-              cursor: (isSending || !localIsReady) ? 'not-allowed' : 'pointer',
+              cursor: isSending ? 'not-allowed' : 'pointer',
               background: localIsReady ? 'var(--accent)' : 'var(--well-2)',
               color: localIsReady ? 'var(--on-accent)' : 'var(--text-muted)',
               border: localIsReady ? '1px solid transparent' : '1px solid var(--card-border)',
@@ -1621,11 +1728,6 @@ export default function Campaigns() {
             {sendLabel}
           </button>
         </div>
-      </div>
-
-      {/* ── Bridge status strip ── */}
-      <div style={{ padding: '4px 16px', borderBottom: '1px solid var(--card-border)', flexShrink: 0 }}>
-        <BridgeStatus compact />
       </div>
 
       {/* ── Main workspace body ── */}
@@ -1644,12 +1746,50 @@ export default function Campaigns() {
                 {/* FROM selector */}
                 <div>
                   <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 6 }}>
-                    <label style={{ fontSize: 13, fontWeight: 500, color: 'var(--text-secondary)' }}>From (Sending Account)</label>
+                    <label style={{ fontSize: 13, fontWeight: 500, color: 'var(--text-secondary)', display: 'inline-flex', alignItems: 'center', gap: 7 }}>
+                      <span
+                        title={
+                          selectedAccount && !selectedAccount.is_shadow_alias && !['needs_reauth', 'expired', 'disconnected'].includes(selectedAccount.status)
+                            ? 'Mail connected'
+                            : 'Mail not connected'
+                        }
+                        style={{
+                          width: 8,
+                          height: 8,
+                          borderRadius: '50%',
+                          display: 'inline-block',
+                          background:
+                            selectedAccount && !selectedAccount.is_shadow_alias && !['needs_reauth', 'expired', 'disconnected'].includes(selectedAccount.status)
+                              ? '#22c55e'
+                              : '#ef4444',
+                          boxShadow:
+                            selectedAccount && !selectedAccount.is_shadow_alias && !['needs_reauth', 'expired', 'disconnected'].includes(selectedAccount.status)
+                              ? '0 0 6px rgba(34, 197, 94, 0.65)'
+                              : '0 0 6px rgba(239, 68, 68, 0.65)',
+                        }}
+                      />
+                      From (Sending Account)
+                    </label>
                     {selectedAccount && (
-                      <span style={{ fontSize: 12, fontWeight: 500, color: selectedAccount.is_shadow_alias ? 'var(--bad)' : 'var(--text-primary)', display: 'flex', alignItems: 'center', gap: 4 }}>
+                      <span style={{
+                        fontSize: 12,
+                        fontWeight: 500,
+                        color: selectedAccount.is_shadow_alias
+                          ? 'var(--bad)'
+                          : ['needs_reauth', 'expired', 'disconnected'].includes(selectedAccount.status)
+                            ? '#f59e0b'
+                            : 'var(--text-primary)',
+                        display: 'flex',
+                        alignItems: 'center',
+                        gap: 4
+                      }}>
                         {selectedAccount.is_shadow_alias ? (
                           <>
                             <AlertCircle size={13} /> Personal Alias Detected
+                          </>
+                        ) : ['needs_reauth', 'expired', 'disconnected'].includes(selectedAccount.status) ? (
+                          <>
+                            <AlertCircle size={13} /> Authorization Expired — Reconnect Required
                           </>
                         ) : (
                           <>
@@ -1665,9 +1805,23 @@ export default function Campaigns() {
                         value={senderAccountId || ''}
                         onChange={e => {
                           const acc = accounts.find(a => a.account_id === Number(e.target.value));
-                          if (acc) { setSenderAccountId(acc.account_id); setFromEmail(acc.email_address); }
+                          if (acc) { setSenderAccountId(acc.account_id); setFromEmail(acc.email_address); setSendError(''); }
                         }}
-                        style={{ flex: 1, background: 'var(--bg-surface)', border: selectedAccount?.is_shadow_alias ? '1px solid rgba(239, 68, 68, 0.4)' : '1px solid var(--card-border)', borderRadius: 6, padding: '8px 12px', minHeight: 40, fontSize: 14, color: 'var(--text-primary)', outline: 'none' }}>
+                        style={{
+                          flex: 1,
+                          background: 'var(--bg-surface)',
+                          border: selectedAccount?.is_shadow_alias
+                            ? '1px solid rgba(239, 68, 68, 0.4)'
+                            : ['needs_reauth', 'expired', 'disconnected'].includes(selectedAccount?.status)
+                              ? '1px solid rgba(245, 158, 11, 0.55)'
+                              : '1px solid var(--card-border)',
+                          borderRadius: 6,
+                          padding: '8px 12px',
+                          minHeight: 40,
+                          fontSize: 14,
+                          color: 'var(--text-primary)',
+                          outline: 'none'
+                        }}>
                         <option value="">Select official sending account…</option>
                         {accounts.map(acc => {
                           const label = acc.display_name 
@@ -1678,9 +1832,10 @@ export default function Campaigns() {
                             : acc.provider === 'google' 
                               ? 'Google / Gmail' 
                               : acc.provider.toUpperCase();
+                          const needsReauth = ['needs_reauth', 'expired', 'disconnected'].includes(acc.status);
                           return (
                             <option key={acc.account_id} value={acc.account_id}>
-                              {label} ({tag}){acc.is_default ? ' ★ Default' : ''}
+                              {label} ({tag}){acc.is_default ? ' ★ Default' : ''}{needsReauth ? ' — ⚠️ Needs Reconnect' : ''}
                             </option>
                           );
                         })}
@@ -1693,6 +1848,42 @@ export default function Campaigns() {
                       </div>
                     )}
                   </div>
+
+                  {/* Expired / Revoked Account Warning Alert */}
+                  {selectedAccount && ['needs_reauth', 'expired', 'disconnected'].includes(selectedAccount.status) && (() => {
+                    const healthyAlt = accounts.find(a => a.account_id !== selectedAccount.account_id && a.status === 'connected' && !a.is_shadow_alias);
+                    return (
+                      <div style={{ marginTop: 8, padding: '10px 12px', borderRadius: 6, background: 'rgba(245, 158, 11, 0.1)', border: '1px solid rgba(245, 158, 11, 0.35)', display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
+                        <AlertCircle size={15} style={{ color: '#f59e0b', flexShrink: 0 }} />
+                        <div style={{ fontSize: 12.5, color: 'var(--text-primary)', flex: 1, minWidth: 200 }}>
+                          <strong style={{ color: '#f59e0b' }}>Token expired for {selectedAccount.email_address}:</strong> Reconnect this account or switch to an active sender to send immediately.
+                        </div>
+                        <div style={{ display: 'flex', gap: 6, flexShrink: 0 }}>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              const p = selectedAccount.provider === 'google' ? 'google' : 'microsoft';
+                              import('../components/ConnectionWizard').then(({ openOAuthConnectPopup }) => {
+                                openOAuthConnectPopup(p, { onSuccess: fetchAccounts });
+                              });
+                            }}
+                            style={{ fontSize: 12, fontWeight: 700, background: '#f59e0b', color: '#fff', border: 'none', borderRadius: 999, padding: '5px 12px', cursor: 'pointer' }}
+                          >
+                            Reconnect {selectedAccount.provider === 'google' ? 'Google' : 'Account'}
+                          </button>
+                          {healthyAlt && (
+                            <button
+                              type="button"
+                              onClick={() => { setSenderAccountId(healthyAlt.account_id); setFromEmail(healthyAlt.email_address); setSendError(''); }}
+                              style={{ fontSize: 12, fontWeight: 600, background: 'var(--bg-elevated)', color: 'var(--text-primary)', border: '1px solid var(--card-border)', borderRadius: 999, padding: '5px 12px', cursor: 'pointer' }}
+                            >
+                              Use {healthyAlt.email_address}
+                            </button>
+                          )}
+                        </div>
+                      </div>
+                    );
+                  })()}
 
                   {/* Shadow Alias Warning Alert */}
                   {selectedAccount?.is_shadow_alias && (
@@ -1791,24 +1982,73 @@ export default function Campaigns() {
                     </div>
                   </div>
 
-                  {/* CC Input Row */}
-                  {(showCc || cc) && (
+                  {/* CC Input Row (Outlook-style chips) */}
+                  {(showCc || cc || ccInput) && (
                     <div style={{ display: 'flex', flexDirection: 'column', gap: 6, background: 'var(--bg-surface)', border: '1px solid var(--card-border)', borderRadius: 6, padding: '7px 10px', marginBottom: 8 }}>
-                      <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                      <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
                         <span style={{ fontSize: 11, fontWeight: 800, color: 'var(--brand)', textTransform: 'uppercase', letterSpacing: '0.05em', width: 28 }}>
                           Cc
                         </span>
+                        {ccEmails.map((chipEmail) => (
+                          <span
+                            key={chipEmail}
+                            style={{
+                              display: 'inline-flex',
+                              alignItems: 'center',
+                              gap: 5,
+                              padding: '2px 8px',
+                              borderRadius: 4,
+                              background: 'var(--brand-bg)',
+                              border: '1px solid var(--brand-border)',
+                              color: 'var(--text-primary)',
+                              fontSize: 12.5,
+                              fontWeight: 500,
+                            }}
+                          >
+                            <span>{chipEmail}</span>
+                            <button
+                              type="button"
+                              aria-label={`Remove ${chipEmail} from Cc`}
+                              onClick={() => removeCcEmail(chipEmail)}
+                              style={{ background: 'none', border: 'none', color: 'var(--text-muted)', cursor: 'pointer', padding: 0, fontSize: 14, lineHeight: 1 }}
+                            >
+                              &times;
+                            </button>
+                          </span>
+                        ))}
                         <input
                           type="text"
-                          value={cc}
-                          onChange={e => handleCcChange(e.target.value)}
-                          placeholder="colleague@company.com, manager@company.com (comma-separated)"
-                          style={{ flex: 1, background: 'transparent', border: 'none', fontSize: 13, color: 'var(--text-primary)', outline: 'none' }}
+                          value={ccInput}
+                          onChange={(e) => {
+                            const val = e.target.value;
+                            if (/[,;\s]$/.test(val)) {
+                              if (!commitCcTokens(val)) setCcInput(val.replace(/[,;]+$/, ''));
+                            } else {
+                              setCcInput(val);
+                            }
+                          }}
+                          onKeyDown={(e) => {
+                            if (e.key === 'Enter' || e.key === 'Tab' || e.key === ',' || e.key === ';') {
+                              if (ccInput.trim()) {
+                                e.preventDefault();
+                                if (!commitCcTokens(ccInput)) {
+                                  toast.error('Please enter a valid CC email address.');
+                                }
+                              }
+                            } else if (e.key === 'Backspace' && !ccInput && ccEmails.length > 0) {
+                              removeCcEmail(ccEmails[ccEmails.length - 1]);
+                            }
+                          }}
+                          onBlur={() => {
+                            if (ccInput.trim()) commitCcTokens(ccInput);
+                          }}
+                          placeholder={ccEmails.length === 0 ? 'Type email and press Enter or comma...' : 'Add another Cc...'}
+                          style={{ flex: 1, minWidth: 160, background: 'transparent', border: 'none', fontSize: 13, color: 'var(--text-primary)', outline: 'none' }}
                         />
-                        {cc && (
+                        {(ccEmails.length > 0 || ccInput) && (
                           <button
                             type="button"
-                            onClick={() => handleCcChange('')}
+                            onClick={() => { setCcList([], false); setCcInput(''); }}
                             title="Clear Cc"
                             style={{ background: 'none', border: 'none', color: 'var(--text-muted)', cursor: 'pointer', padding: '0 4px', fontSize: 14 }}
                           >
@@ -1824,21 +2064,16 @@ export default function Campaigns() {
                             <Clock size={10} /> CC Memory:
                           </span>
                           {ccHistory.map((memEmail) => {
-                            const isIncluded = cc.toLowerCase().includes(memEmail.toLowerCase());
+                            const isIncluded = ccEmails.includes(memEmail.toLowerCase());
                             return (
                               <button
                                 key={memEmail}
                                 type="button"
                                 onClick={() => {
                                   if (!isIncluded) {
-                                    const next = cc ? `${cc.trim().replace(/[,;]+$/, '')}, ${memEmail}` : memEmail;
-                                    handleCcChange(next);
+                                    setCcList([...ccEmails, memEmail], true);
                                   } else {
-                                    const filtered = cc
-                                      .split(/[,;\s]+/)
-                                      .filter(e => e.trim().toLowerCase() !== memEmail.toLowerCase())
-                                      .join(', ');
-                                    handleCcChange(filtered);
+                                    removeCcEmail(memEmail);
                                   }
                                 }}
                                 style={{
@@ -1866,23 +2101,72 @@ export default function Campaigns() {
                     </div>
                   )}
 
-                  {/* BCC Input Row */}
-                  {(showBcc || bcc) && (
-                    <div style={{ display: 'flex', alignItems: 'center', gap: 8, background: 'var(--bg-surface)', border: '1px solid var(--card-border)', borderRadius: 6, padding: '6px 10px', marginBottom: 8 }}>
+                  {/* BCC Input Row (Outlook-style chips) */}
+                  {(showBcc || bcc || bccInput) && (
+                    <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap', background: 'var(--bg-surface)', border: '1px solid var(--card-border)', borderRadius: 6, padding: '6px 10px', marginBottom: 8 }}>
                       <span style={{ fontSize: 11, fontWeight: 800, color: 'var(--brand)', textTransform: 'uppercase', letterSpacing: '0.05em', width: 28 }}>
                         Bcc
                       </span>
+                      {bccEmails.map((chipEmail) => (
+                        <span
+                          key={chipEmail}
+                          style={{
+                            display: 'inline-flex',
+                            alignItems: 'center',
+                            gap: 5,
+                            padding: '2px 8px',
+                            borderRadius: 4,
+                            background: 'var(--brand-bg)',
+                            border: '1px solid var(--brand-border)',
+                            color: 'var(--text-primary)',
+                            fontSize: 12.5,
+                            fontWeight: 500,
+                          }}
+                        >
+                          <span>{chipEmail}</span>
+                          <button
+                            type="button"
+                            aria-label={`Remove ${chipEmail} from Bcc`}
+                            onClick={() => removeBccEmail(chipEmail)}
+                            style={{ background: 'none', border: 'none', color: 'var(--text-muted)', cursor: 'pointer', padding: 0, fontSize: 14, lineHeight: 1 }}
+                          >
+                            &times;
+                          </button>
+                        </span>
+                      ))}
                       <input
                         type="text"
-                        value={bcc}
-                        onChange={e => setBcc(e.target.value)}
-                        placeholder="audit@company.com (comma-separated)"
-                        style={{ flex: 1, background: 'transparent', border: 'none', fontSize: 13, color: 'var(--text-primary)', outline: 'none' }}
+                        value={bccInput}
+                        onChange={(e) => {
+                          const val = e.target.value;
+                          if (/[,;\s]$/.test(val)) {
+                            if (!commitBccTokens(val)) setBccInput(val.replace(/[,;]+$/, ''));
+                          } else {
+                            setBccInput(val);
+                          }
+                        }}
+                        onKeyDown={(e) => {
+                          if (e.key === 'Enter' || e.key === 'Tab' || e.key === ',' || e.key === ';') {
+                            if (bccInput.trim()) {
+                              e.preventDefault();
+                              if (!commitBccTokens(bccInput)) {
+                                toast.error('Please enter a valid BCC email address.');
+                              }
+                            }
+                          } else if (e.key === 'Backspace' && !bccInput && bccEmails.length > 0) {
+                            removeBccEmail(bccEmails[bccEmails.length - 1]);
+                          }
+                        }}
+                        onBlur={() => {
+                          if (bccInput.trim()) commitBccTokens(bccInput);
+                        }}
+                        placeholder={bccEmails.length === 0 ? 'Type email and press Enter or comma...' : 'Add another Bcc...'}
+                        style={{ flex: 1, minWidth: 160, background: 'transparent', border: 'none', fontSize: 13, color: 'var(--text-primary)', outline: 'none' }}
                       />
-                      {bcc && (
+                      {(bccEmails.length > 0 || bccInput) && (
                         <button
                           type="button"
-                          onClick={() => { setBcc(''); setShowBcc(false); }}
+                          onClick={() => { setBcc(''); setBccInput(''); setShowBcc(false); }}
                           title="Clear Bcc"
                           style={{ background: 'none', border: 'none', color: 'var(--text-muted)', cursor: 'pointer', padding: '0 4px', fontSize: 14 }}
                         >
@@ -1974,9 +2258,7 @@ export default function Campaigns() {
                 {/* SIGNATURE */}
                 <div>
                   <label style={{ fontSize: 11, fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.06em', color: 'var(--text-muted)', display: 'block', marginBottom: 6 }}>Signature</label>
-                  <React.Suspense fallback={null}>
-                    <SignatureManager selectedSignatureId={signatureId} onSelectSignature={setSignatureId} />
-                  </React.Suspense>
+                  <React.Suspense fallback={null}><SignatureManager selectedSignatureId={signatureId} onSelectSignature={setSignatureId} /></React.Suspense>
                 </div>
               </div>
 
@@ -1994,7 +2276,7 @@ export default function Campaigns() {
                 
                 <button
                   onClick={handleSend}
-                  disabled={isSending || !localIsReady}
+                  disabled={isSending}
                   style={{
                     width: '100%',
                     padding: '11px',
@@ -2002,7 +2284,7 @@ export default function Campaigns() {
                     fontSize: 14,
                     fontWeight: 800,
                     letterSpacing: '0.02em',
-                    cursor: (isSending || !localIsReady) ? 'not-allowed' : 'pointer',
+                    cursor: isSending ? 'not-allowed' : 'pointer',
                     background: localIsReady ? 'var(--accent)' : 'var(--well)',
                     color: localIsReady ? 'var(--main-bg)' : 'var(--text-muted)',
                     border: '1px solid var(--card-border)',
@@ -2034,7 +2316,7 @@ export default function Campaigns() {
                 </div>
                 <button
                   onClick={handleSend}
-                  disabled={isSending || !localIsReady}
+                  disabled={isSending}
                   style={{
                     display: 'flex',
                     alignItems: 'center',
@@ -2043,7 +2325,7 @@ export default function Campaigns() {
                     borderRadius: 5,
                     fontSize: 12.5,
                     fontWeight: 600,
-                    cursor: (isSending || !localIsReady) ? 'not-allowed' : 'pointer',
+                    cursor: isSending ? 'not-allowed' : 'pointer',
                     background: localIsReady ? 'var(--accent)' : 'var(--well-2)',
                     color: localIsReady ? 'var(--on-accent)' : 'var(--text-muted)',
                     border: localIsReady ? '1px solid transparent' : '1px solid var(--card-border)',
@@ -2073,7 +2355,7 @@ export default function Campaigns() {
 
               {/* DragDropRecipientBuilder */}
               <div style={{ flex: 1, overflow: 'hidden', minHeight: 0 }}>
-                <React.Suspense fallback={<span style={{ padding: 16, color: 'var(--text-muted)' }}>Loading recipients…</span>}>
+                <React.Suspense fallback={<span>Loading recipients…</span>}>
                 <DragDropRecipientBuilder
                   recipients={validatedRecipients.recipients}
                   onChange={(newRecipients) => {

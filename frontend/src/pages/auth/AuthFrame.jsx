@@ -232,8 +232,7 @@ export default function AuthFrame({ children, isAuthenticating }) {
               <span>O</span>
             </div>
             <div className="auth-wordmark">TALENT OPS</div>
-            <p className="auth-tagline">Recruiting intelligence and outreach precision for modern talent teams</p>
-            <div className="auth-credit">SYLVA DESIGN WORKSPACE</div>
+            <p className="auth-tagline">BUILT BY ABHISHEK ✌</p>
           </div>
         </div>
 
@@ -245,6 +244,7 @@ export default function AuthFrame({ children, isAuthenticating }) {
               <span>O</span>
             </div>
             <div className="auth-wordmark">TALENT OPS</div>
+            <p className="auth-tagline">BUILT BY ABHISHEK ✌</p>
           </div>
 
           <div className={`auth-form-container ${isAuthenticating ? 'is-authenticating' : ''}`}>

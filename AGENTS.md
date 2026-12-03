@@ -228,3 +228,58 @@ The system and any active agent MUST autonomously perform a comprehensive Sentry
 3. **Rule 11 Triple-Verification Mandate**:
    - Any remediation, rule check, or audit execution MUST be verified across at least 3 distinct internal checks with proof before reporting completion to the user.
 
+---
+
+## 8. Permanent 70% Supabase Database Size & Cached Egress Hard-Stop Mandate (Strict User Mandate)
+
+For ALL Supabase projects (both live app and `TalentOps Archive`) and ALL work (functions, data, storage, migrations, queries, or background jobs), **Database Size** and **Cached Egress / Egress** MUST NEVER exceed **70%** of their Free Plan limits:
+
+1. **Non-Negotiable 70% Hard Thresholds**:
+   - **Database Size (`0.5 GB` limit)**: Hard stop at **70%** (`350 MiB` / `367,001,600` bytes).
+   - **Cached Egress & Egress (`5 GB` limit)**: Hard stop at **70%** (`3.5 GiB` / `3,758,096,384` bytes).
+   - **Storage Size (`1 GB` limit)**: Hard stop at **70%** (`700 MiB` / `734,003,200` bytes).
+
+2. **Immediate Stop-Work & Freeze Protocol**:
+   - Regardless of any RLS, SQL, feature, or pipeline task, if Database Size OR Cached Egress/Egress reaches or approaches **70%** of its limit, all building, bulk writes, imports, enrichments, and high-egress operations MUST **STOP IMMEDIATELY** and keep everything as-is (`ResourceLockdownController.trigger_lockdown(...)`).
+   - No agent may bypass, raise, or soften these 70% thresholds.
+
+---
+
+## 9. Permanent Storage-First & Minimal-Database Mandate (Strict User Mandate)
+
+To keep the **0.5 GB Database Size** at the absolute minimum:
+1. **Storage Over Database**: All bulk data — recruiter profiles, company records, enrichment payloads, and source archives — MUST be stored as compact **`.jsonl.gz` or Parquet shards** in private Supabase Storage (`talentops-archive`, `1 GB` limit / `700 MiB` @ 70%) rather than Postgres tables.
+2. **Minimal Hot DB**: The `0.5 GB` Postgres database is reserved strictly for lightweight operational tables (auth/accounts, active campaigns, delivery logs, and compact manifest/shard pointers). Avoid storing bulk raw files, large HTML blobs, or duplicate history in Postgres.
+3. **Egress-Safe Local Delta Cache**: Reads/searches MUST query the local shard cache (DuckDB/local files) and only fetch changed/new shards by SHA-256 hash, protecting the **3.5 GiB (70%) Egress / Cached Egress** cap.
+
+---
+
+## 10. Permanent Once-Per-Day 3:30 PM IST Push & Merge Gate (Strict User Mandate)
+
+1. **Once-Per-Day Limit**: Across all work in a day, agents may push code changes, open/update PRs, or merge **AT MOST ONCE PER DAY**, at **3:30 PM IST (10:00 AM UTC)** on the **5 working days (Monday–Friday)**.
+2. **Mandatory User Confirmation**: At **3:30 PM IST** on each working day, the agent MUST ask the user whether to push/merge the day's saved changes. Do NOT push or merge until the user explicitly confirms.
+3. **Hold Locally Until 3:30 PM IST**: Outside that approved daily window, keep all completed, tested changes committed locally on the working branch.
+
+---
+
+## 11. Permanent 25+ Day Cloud Credit-Saver & Mandatory-Only Cloud Services Rule (Strict User Mandate)
+
+To guarantee that cloud credits/quotas (Neon `100 CU-hours/month` <= `4.0 CU-hours/day`, Render `750 hours/month`, Supabase Storage `70%` cap, Vercel `100 GB/month`) survive **at least 25 days per month**:
+
+1. **Mandatory-Only Cloud Runtime (`cloud_credit_saver` in `backend/app/main.py`)**:
+   - On Render cloud web instances (`RENDER` / `RENDER_SERVICE_ID`), ONLY the **Site** (HTTP API/UI), **Campaigns** (`restart_active_campaigns`, `recover_queued_launches`, `timeout_stuck_emails_sweep`, `sequence_scheduler`, `outlook_feedback_watcher` at `300s` interval), **Search & Recruiters** (`recruiter_store` + `archive_shard_sync` + DuckDB), and `memory_sentinel` may run.
+   - All non-essential background crawlers, enrichers, and keep-alive loops (`web_harvest_engine`, `autonomous_sweeper`, `discovery_batch_processor_loop`, `sync_engine_loop`, `sentinel_engine`, `quality_engine`, `verification_engine`, `data_filler_engine`, `campaign_priority_service`, `engine_immunity_sentinel`, `database_synchronizer`, `resource_guardian`, `backup_service.run_daily_backup_loop`, `_auto_name_past_campaigns`) MUST remain **halted** on Render cloud web.
+2. **Ask User Before Changing**:
+   - **No AI or agent is permitted to remove, weaken, bypass, or re-enable halted cloud background workers** without first asking the user and receiving explicit confirmation.
+
+---
+
+## 12. Permanent Simple Language Rule (Strict User Mandate)
+
+- **Always talk to the user in very simple, plain, everyday English.**
+- Use short sentences and simple words.
+- Avoid technical jargon, long file/code names, and complicated explanations unless the user asks for them.
+
+
+
+

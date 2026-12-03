@@ -102,7 +102,7 @@ export default function ReviewQueue() {
       <SectionHeader
         eyebrow="Data Hygiene"
         title="Review Queue"
-        subtitle="Audit flagged records and merge potential duplicate people."
+        subtitle=""
         action={
           <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
             <GhostButton

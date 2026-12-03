@@ -3,7 +3,7 @@ import { Mail, Laptop, Cloud, Key, Loader2, CheckCircle2, AlertCircle, X, ArrowR
 import api, { API as API_BASE_URL } from '../services/api';
 
 const ConnectOutlookModal = ({ isOpen, onClose, onSuccess }) => {
-  const [activeTab, setActiveTab] = useState('direct'); // 'direct', 'desktop', 'oauth'
+  const [activeTab, setActiveTab] = useState('oauth'); // OAuth popup only
   const [status, setStatus] = useState('idle'); // 'idle', 'connecting', 'verifying', 'success', 'error'
   const [errorMessage, setErrorMessage] = useState('');
   const [successInfo, setSuccessInfo] = useState(null);
@@ -206,44 +206,16 @@ const ConnectOutlookModal = ({ isOpen, onClose, onSuccess }) => {
           )}
         </div>
 
-        {/* Tab Navigation */}
+        {/* Tab Navigation — OAuth Only */}
         {status !== 'connecting' && status !== 'verifying' && status !== 'success' && (
           <div className="flex border-b border-[var(--card-border)] p-1.5 gap-1.5 text-xs font-medium" style={{ background: 'var(--pill-bg)' }}>
             <button
               type="button"
-              onClick={() => { setActiveTab('direct'); setErrorMessage(''); }}
-              className={`flex-1 flex items-center justify-center gap-1.5 py-2 px-3 rounded-lg transition-all cursor-pointer ${
-                activeTab === 'direct'
-                  ? 'bg-[var(--bg-elevated)] text-[var(--text-primary)] font-semibold shadow-sm border border-[var(--card-border)]'
-                  : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
-              }`}
-            >
-              <Key size={14} />
-              <span>Direct / Any System</span>
-            </button>
-            <button
-              type="button"
-              onClick={() => { setActiveTab('desktop'); setErrorMessage(''); }}
-              className={`flex-1 flex items-center justify-center gap-1.5 py-2 px-3 rounded-lg transition-all cursor-pointer ${
-                activeTab === 'desktop'
-                  ? 'bg-[var(--bg-elevated)] text-[var(--text-primary)] font-semibold shadow-sm border border-[var(--card-border)]'
-                  : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
-              }`}
-            >
-              <Laptop size={14} />
-              <span>1-Click Desktop</span>
-            </button>
-            <button
-              type="button"
               onClick={() => { setActiveTab('oauth'); setErrorMessage(''); }}
-              className={`flex-1 flex items-center justify-center gap-1.5 py-2 px-3 rounded-lg transition-all cursor-pointer ${
-                activeTab === 'oauth'
-                  ? 'bg-[var(--bg-elevated)] text-[var(--text-primary)] font-semibold shadow-sm border border-[var(--card-border)]'
-                  : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
-              }`}
+              className="flex-1 flex items-center justify-center gap-1.5 py-2 px-3 rounded-lg transition-all cursor-pointer bg-[var(--bg-elevated)] text-[var(--text-primary)] font-semibold shadow-sm border border-[var(--card-border)]"
             >
               <Cloud size={14} />
-              <span>Cloud OAuth</span>
+              <span>Microsoft OAuth Popup</span>
             </button>
           </div>
         )}

@@ -108,24 +108,6 @@ const adminRoute = createRoute({
   component: lazyComponent(() => import('./pages/AdminTerminal')),
 })
 
-const activityRoute = createRoute({
-  getParentRoute: () => adminLayoutRoute,
-  path: '/activity',
-  component: lazyComponent(() => import('./pages/ActivityLog')),
-})
-
-const reviewQueueRoute = createRoute({
-  getParentRoute: () => adminLayoutRoute,
-  path: '/review-queue',
-  component: lazyComponent(() => import('./pages/admin/ReviewQueue')),
-})
-
-const sentinelRoute = createRoute({
-  getParentRoute: () => adminLayoutRoute,
-  path: '/sentinel',
-  component: lazyComponent(() => import('./pages/admin/DataQualityCenter')),
-})
-
 const intelligenceCenterRoute = createRoute({
   getParentRoute: () => adminLayoutRoute,
   path: '/admin/intelligence-center',
@@ -215,18 +197,6 @@ const adminSettingsRoute = createRoute({
   component: lazyComponent(() => import('./pages/admin/AdminSettings')),
 })
 
-const auditLogsRoute = createRoute({
-  getParentRoute: () => adminLayoutRoute,
-  path: '/admin/audit-logs',
-  component: lazyComponent(() => import('./pages/admin/AuditLogs')),
-})
-
-const backgroundJobsRoute = createRoute({
-  getParentRoute: () => adminLayoutRoute,
-  path: '/admin/jobs',
-  component: lazyComponent(() => import('./pages/admin/BackgroundJobs')),
-})
-
 const systemHealthRoute = createRoute({
   getParentRoute: () => adminLayoutRoute,
   path: '/admin/health',
@@ -243,12 +213,6 @@ const extensionReportRoute = createRoute({
   getParentRoute: () => adminLayoutRoute,
   path: '/admin/extension',
   component: () => <Navigate to="/admin/scout-contributors" replace />,
-})
-
-const stagingPipelineRoute = createRoute({
-  getParentRoute: () => adminLayoutRoute,
-  path: '/admin/staging',
-  component: lazyComponent(() => import('./pages/StagingPipeline')),
 })
 
 const scoutContributorsAdminRoute = createRoute({
@@ -286,12 +250,6 @@ const testCampaignsRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: '/test-campaigns',
   component: lazyComponent(() => import('./pages/Campaigns')),
-})
-
-const mailIntelRoute = createRoute({
-  getParentRoute: () => rootRoute,
-  path: '/mailintel',
-  component: lazyComponent(() => import('./pages/MailIntelDashboard')),
 })
 
 const mcpRoute = createRoute({
@@ -358,7 +316,6 @@ const routeTree = rootRoute.addChildren([
   companiesRoute,
   campaignsRoute,
   testCampaignsRoute,
-  mailIntelRoute,
   profileRoute,
   settingsRoute,
   extensionHubRoute,
@@ -368,19 +325,13 @@ const routeTree = rootRoute.addChildren([
   mcpRoute,
   adminLayoutRoute.addChildren([
     adminRoute,
-    activityRoute,
-    reviewQueueRoute,
-    sentinelRoute,
     visitorAnalyticsRoute,
     userManagementRoute,
     adminSettingsRoute,
     systemHealthRoute,
-    backgroundJobsRoute,
-    auditLogsRoute,
     trustedDevicesRoute,
     intelligenceCenterRoute,
     extensionReportRoute,
-    stagingPipelineRoute,
     scoutContributorsAdminRoute,
     webHarvestAdminRoute,
     teamsHarvestAdminRoute,

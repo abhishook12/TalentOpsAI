@@ -8,7 +8,6 @@ import {
   AlertOctagon, History, Shield, Lock, Trash2, ArrowLeftRight
 } from 'lucide-react'
 import toast from 'react-hot-toast'
-import ArchiveStatusPanel from '../../components/ArchiveStatusPanel'
 
 export default function DataQualityCenter() {
   const [data, setData] = useState(null)
@@ -651,12 +650,6 @@ export default function DataQualityCenter() {
           badge={totalAnomalies}
           badgeColor="var(--faint)"
         />
-        <TabButton 
-          active={activeTab === 'archive'} 
-          onClick={() => setActiveTab('archive')}
-          icon={Database}
-          label="Archive Imports"
-        />
       </div>
 
       {/* TAB 1: QUALITY DIMENSIONS & LIVE SANDBOX */}
@@ -1289,10 +1282,6 @@ export default function DataQualityCenter() {
       )}
 
       {/* TAB 6: SENTINEL LIVE STREAM */}
-      {activeTab === 'archive' && (
-        <ArchiveStatusPanel />
-      )}
-
       {activeTab === 'anomalies' && (
         <div>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1.25rem', flexWrap: 'wrap', gap: 12 }}>

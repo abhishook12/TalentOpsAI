@@ -882,7 +882,7 @@ export default function Recruiters() {
         eyebrow="Directory • Recruiters"
         title="Recruiters Directory"
         highlight="Directory"
-        subtitle="Manage and explore verified recruiter records across your intelligence graph."
+        subtitle=""
         actions={
           <>
             <span style={{ fontSize: 11.5, color: 'var(--text-muted)' }}>

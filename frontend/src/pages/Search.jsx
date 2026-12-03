@@ -917,7 +917,6 @@ export default function AISearch() {
         eyebrow="Intelligence • Search"
         title="Recruiter Search"
         highlight="Search"
-        subtitle="Ranked recruiter search — exact matches first, fuzzy matches after. Live database results."
         actions={
           <>
             <SylvaButton type="button" variant="primary" size="sm" icon={Code} onClick={() => setBooleanModalOpen(true)}>

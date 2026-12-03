@@ -26,7 +26,7 @@ import toast from 'react-hot-toast';
 import { Link } from '@tanstack/react-router';
 
 import { useSessionState } from '../hooks/useSessionState';
-import ConnectionWizard from '../components/ConnectionWizard';
+import ConnectionWizard, { openOAuthConnectPopup } from '../components/ConnectionWizard';
 import AddScoutModal from '../components/AddScoutModal';
 import AIAutonomySettings from '../components/ai/AIAutonomySettings';
 import {
@@ -247,7 +247,6 @@ export default function Settings() {
       <SylvaPageHeader
         title="Settings"
         highlight="Settings"
-        subtitle="Manage your profile, Dark and Light theme preference, sending integrations, Desktop Scout, and AI governance."
       />
 
       <div style={{ overflowX: 'auto', paddingBottom: 4 }}>
@@ -258,7 +257,6 @@ export default function Settings() {
         <form onSubmit={handleSaveProfile}>
           <SylvaCard
             title="Profile Settings"
-            subtitle="Update your workspace identity and organization details."
             stagger
           >
             <div style={{ display: 'flex', gap: 20, alignItems: 'center', marginBottom: 24, flexWrap: 'wrap' }}>
@@ -333,7 +331,7 @@ export default function Settings() {
 
       {activeTab === 'account' && (
         <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
-          <SylvaCard title="Account Credentials" subtitle="Manage your email identity and password." stagger>
+          <SylvaCard title="Account Credentials" stagger>
             <div style={{ marginBottom: 24 }}>
               <div className="sylva-eyebrow" style={{ padding: '0 0 6px' }}>Email Address</div>
               <div
@@ -408,7 +406,7 @@ export default function Settings() {
       {activeTab === 'appearance' && (
         <SylvaCard
           title="Appearance & Theme"
-          subtitle="Choose between Sylva Milk-Glass Light Mode and Smoked-Glass Dark Mode. Preferences persist automatically across sessions."
+          subtitle="Choose between Sylva Milk-Glass Light Mode and Smoked-Glass Dark Mode."
           stagger
         >
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: 14 }}>
@@ -508,7 +506,7 @@ export default function Settings() {
       )}
 
       {activeTab === 'security' && (
-        <SylvaCard title="Privacy & Security" subtitle="Manage session integrity and workspace authentication controls." stagger>
+        <SylvaCard title="Privacy & Security" stagger>
           <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
             <div
               style={{
@@ -578,7 +576,6 @@ export default function Settings() {
         <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
           <SylvaCard
             title="Sending Accounts"
-            subtitle="Connect and verify email senders used for outreach campaigns."
             actions={
               <SylvaButton size="sm" variant="primary" onClick={() => setShowConnectionWizard(true)}>
                 + Connect Account
@@ -718,14 +715,13 @@ export default function Settings() {
             )}
           </SylvaCard>
 
-          <SylvaCard title="Supported Providers" subtitle="Choose a provider to connect an outreach sender account." stagger>
+          <SylvaCard title="Supported Providers" stagger>
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(210px, 1fr))', gap: 12 }}>
               {[
-                { id: 'microsoft', name: 'Microsoft 365', desc: 'Connect Outlook or Microsoft 365.', icon: <Mail size={18} /> },
+                { id: 'microsoft', name: 'Microsoft 365', icon: <Mail size={18} /> },
                 {
                   id: 'google',
                   name: 'Gmail',
-                  desc: 'Connect Gmail or Google Workspace.',
                   icon: (
                     <img
                       src="https://upload.wikimedia.org/wikipedia/commons/c/c1/Google_%22G%22_logo.svg"
@@ -734,8 +730,6 @@ export default function Settings() {
                     />
                   ),
                 },
-                { id: 'yahoo', name: 'Yahoo Mail', desc: 'Connect Yahoo Mail securely.', icon: <Mail size={18} /> },
-                { id: 'smtp', name: 'Custom SMTP', desc: 'Configure custom SMTP credentials.', icon: <Server size={18} /> },
               ].map((provider) => (
                 <div
                   key={provider.id}
@@ -746,7 +740,7 @@ export default function Settings() {
                     padding: 16,
                     display: 'flex',
                     flexDirection: 'column',
-                    gap: 10,
+                    gap: 12,
                   }}
                 >
                   <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
@@ -765,8 +759,11 @@ export default function Settings() {
                     </div>
                     <span style={{ fontWeight: 700, color: 'var(--text)', fontSize: 14.5 }}>{provider.name}</span>
                   </div>
-                  <p style={{ margin: 0, fontSize: 12.5, color: 'var(--muted)', flex: 1 }}>{provider.desc}</p>
-                  <SylvaButton size="sm" variant="glass" onClick={() => setShowConnectionWizard(true)}>
+                  <SylvaButton
+                    size="sm"
+                    variant="glass"
+                    onClick={() => openOAuthConnectPopup(provider.id, { onSuccess: fetchAccounts })}
+                  >
                     Connect
                   </SylvaButton>
                 </div>
@@ -902,7 +899,7 @@ export default function Settings() {
       )}
 
       {activeTab === 'notifications' && (
-        <SylvaCard title="Notifications" subtitle="Alert delivery and system updates." stagger>
+        <SylvaCard title="Notifications" stagger>
           <div style={{ padding: 36, textAlign: 'center', color: 'var(--muted)' }}>
             <Bell size={28} style={{ margin: '0 auto 10px', display: 'block', color: 'var(--brand)' }} />
             <div style={{ fontSize: 15, fontWeight: 700, color: 'var(--text)', marginBottom: 4 }}>

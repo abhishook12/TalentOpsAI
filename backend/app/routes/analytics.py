@@ -23,6 +23,9 @@ from ..models.auth_models import User
 from ..models.models import Company, PageVisit, Recruiter, Vendor
 from ..models.extension_models import ExtensionDiscoveryEvent
 from ..utils.logo_domains import select_logo_domain
+from ..utils.state_normalizer import ABBR_MAP
+
+VALID_US_STATE_CODES = set(ABBR_MAP.keys())
 from ..utils.state_sql import UNKNOWN_STATE_SENTINEL
 from ..utils.normalizer import extract_domain
 from ..core.limiter import limiter
@@ -623,7 +626,7 @@ def company_states(
                 seen_duck_keys.add(dk)
                 fast_states = recruiter_store.get_company_states(dk)
                 for st_k, cnt in fast_states.items():
-                    target_st = UNKNOWN_STATE_SENTINEL if st_k in ("", "Unknown", "UNKNOWN") else st_k
+                    target_st = st_k if st_k in VALID_US_STATE_CODES else UNKNOWN_STATE_SENTINEL
                     state_map[target_st] = state_map.get(target_st, 0) + int(cnt)
 
         else:
@@ -635,7 +638,7 @@ def company_states(
                     GROUP BY state_upper
                 """).fetchall()
                 for st_up, cnt in rows:
-                    target_st = st_up if st_up else UNKNOWN_STATE_SENTINEL
+                    target_st = st_up if st_up in VALID_US_STATE_CODES else UNKNOWN_STATE_SENTINEL
                     state_map[target_st] = state_map.get(target_st, 0) + int(cnt)
 
         result = [
@@ -1371,28 +1374,7 @@ def get_data_health(db: Session = Depends(get_db), current_user: User = Depends(
         """), {"user_email": current_user.email, "user_id": current_user.id}).fetchone()
 
         if not row or row[0] == 0:
-            # Fallback to DuckDB Parquet store (local/hybrid deployments)
-            try:
-                recruiter_store._ensure_loaded()
-                if recruiter_store._conn is not None:
-                    drow = recruiter_store._conn.execute("""
-                        SELECT
-                            COUNT(*) AS total,
-                            SUM(CASE WHEN email IS NULL OR TRIM(email) = '' THEN 1 ELSE 0 END) AS missing_email,
-                            SUM(CASE WHEN phone IS NULL OR TRIM(phone) = '' THEN 1 ELSE 0 END) AS missing_phone,
-                            SUM(CASE WHEN location IS NULL OR TRIM(location) = '' THEN 1 ELSE 0 END) AS missing_location,
-                            SUM(CASE WHEN company_id IS NULL OR TRIM(CAST(company_id AS VARCHAR)) = '' THEN 1 ELSE 0 END) AS missing_company,
-                            SUM(CASE WHEN linkedin IS NULL OR TRIM(linkedin) = '' THEN 1 ELSE 0 END) AS missing_linkedin
-                        FROM recruiters
-                        WHERE COALESCE(is_active, true) = true
-                    """).fetchone()
-                    if drow and drow[0] > 0:
-                        row = drow
-            except Exception as duck_err:
-                logger.warning(f"DuckDB data_health fallback failed: {duck_err}")
-
-        if not row or row[0] == 0:
-            return {"total_active": 0, "overall_health_score": 0, "metrics": []}
+            return {"total": 0, "metrics": []}
             
         t = row[0]
         metrics = [

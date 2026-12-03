@@ -122,15 +122,28 @@ export default function Login() {
   const performBackgroundInitialization = async (authFunction) => {
     setError('');
     setIsAuthenticating(true);
+    window.dispatchEvent(
+      new CustomEvent('talentops:welcome-transition', {
+        detail: { statusText: 'Signing in & preparing your workspace...' },
+      })
+    );
     try {
       const data = await authFunction();
       if (data && data.status === 'pending_approval') {
+        window.dispatchEvent(new CustomEvent('talentops:welcome-cancel'));
         setIsAuthenticating(false);
         setPendingDeviceId(data.device_id);
         return;
       }
+      window.dispatchEvent(
+        new CustomEvent('talentops:welcome-complete', {
+          detail: { name: data?.user?.first_name || '' },
+        })
+      );
+      await new Promise((res) => setTimeout(res, 150));
       navigate({ to: redirect });
     } catch (err) {
+      window.dispatchEvent(new CustomEvent('talentops:welcome-cancel'));
       setError(friendlyAuthError(err));
       setIsAuthenticating(false);
       setPendingDeviceId(null);

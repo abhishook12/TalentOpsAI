@@ -157,7 +157,6 @@ export default function Sidebar({
         badgeVariant: 'teams',
       },
       { to: '/admin/scout-contributors', label: 'Scout Contributors', icon: Users },
-      { to: '/admin/staging', label: 'Staging Pipeline', icon: Layers },
       {
         to: '/admin/web-harvest',
         label: 'Web Harvesting',
@@ -165,9 +164,6 @@ export default function Sidebar({
         badge: '24/7',
         badgeVariant: 'webharvest',
       },
-      { to: '/sentinel', label: 'Data Quality', icon: HeartPulse },
-      { to: '/review-queue', label: 'Review Queue', icon: Search },
-      { to: '/mailintel', label: 'Mail Intel', icon: Mail },
       { to: '/admin/users', label: 'User Management', icon: UserCog },
       { to: '/admin/visitor-analytics', label: 'Visitor Analytics', icon: Eye },
       {
@@ -177,9 +173,6 @@ export default function Sidebar({
         badge: pendingDevicesCount > 0 ? pendingDevicesCount : null,
         badgeVariant: 'pending',
       },
-      { to: '/activity', label: 'Activity Logs', icon: Activity },
-      { to: '/admin/jobs', label: 'Background Jobs', icon: Server },
-      { to: '/admin/audit-logs', label: 'Audit Logs', icon: Shield },
       { to: '/admin/health', label: 'System Health', icon: HeartPulse },
       { to: '/admin/settings', label: 'Admin Settings', icon: Settings },
     ],

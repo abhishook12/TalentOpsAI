@@ -141,7 +141,6 @@ export default function Profile() {
       <SylvaPageHeader
         title="My Profile"
         highlight="Profile"
-        subtitle="Manage your workspace identity, connected Outlook bridge, and authentication method."
       />
 
       <div

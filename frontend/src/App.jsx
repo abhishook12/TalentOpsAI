@@ -8,11 +8,12 @@ import api from './services/api';
 import BombproofErrorBoundary from './components/ui/BombproofErrorBoundary';
 import { AnalyticsProvider } from './context/AnalyticsProvider';
 import { ThemeProvider, useTheme } from './context/ThemeContext';
-import { Toaster } from 'react-hot-toast';
+import { Toaster, ToastBar, toast } from 'react-hot-toast';
 import NotificationCenter from './components/NotificationCenter';
 import ShortcutsModal from './components/ui/ShortcutsModal';
 import { SylvaDropdown, SylvaIconButton } from './components/sylva';
 import { useSylvaPageMotion } from './motion/sylvaMotion';
+import AppLoadingOverlay from './components/AppLoadingOverlay';
 import {
   Bot,
   Settings,
@@ -104,11 +105,64 @@ function ThemeSwitcher() {
   );
 }
 
+function WelcomeTransitionHost() {
+  const [state, setState] = useState({ visible: false, progress: null, label: 'Welcome Back', statusText: 'Verifying credentials & preparing your workspace...' });
+
+  useEffect(() => {
+    let hideTimer;
+    const onStart = (e) => {
+      if (hideTimer) clearTimeout(hideTimer);
+      const name = e?.detail?.name;
+      setState({
+        visible: true,
+        progress: null,
+        label: name ? `Welcome Back, ${name}` : 'Welcome Back',
+        statusText: e?.detail?.statusText || 'Verifying credentials & preparing your workspace...',
+      });
+    };
+    const onComplete = (e) => {
+      const name = e?.detail?.name;
+      setState({
+        visible: true,
+        progress: 100,
+        label: name ? `Welcome Back, ${name}` : 'Welcome Back',
+        statusText: 'Welcome to TalentOps — Loading your dashboard...',
+      });
+      if (hideTimer) clearTimeout(hideTimer);
+      hideTimer = setTimeout(() => setState((prev) => ({ ...prev, visible: false })), 750);
+    };
+    const onCancel = () => {
+      if (hideTimer) clearTimeout(hideTimer);
+      setState((prev) => ({ ...prev, visible: false }));
+    };
+
+    window.addEventListener('talentops:welcome-transition', onStart);
+    window.addEventListener('talentops:welcome-complete', onComplete);
+    window.addEventListener('talentops:welcome-cancel', onCancel);
+    return () => {
+      window.removeEventListener('talentops:welcome-transition', onStart);
+      window.removeEventListener('talentops:welcome-complete', onComplete);
+      window.removeEventListener('talentops:welcome-cancel', onCancel);
+      if (hideTimer) clearTimeout(hideTimer);
+    };
+  }, []);
+
+  return (
+    <AppLoadingOverlay
+      isVisible={state.visible}
+      progress={state.progress}
+      welcomeLabel={state.label}
+      statusText={state.statusText}
+    />
+  );
+}
+
 export default function AppShellWrapper() {
   return (
     <ThemeProvider>
       <AnalyticsProvider>
         <AuthProvider>
+          <WelcomeTransitionHost />
           <AppShell />
         </AuthProvider>
       </AnalyticsProvider>
@@ -441,7 +495,39 @@ function AppShell() {
             padding: '10px 14px',
           },
         }}
-      />
+      >
+        {(t) => (
+          <ToastBar toast={t}>
+            {({ icon, message }) => (
+              <div style={{ display: 'flex', alignItems: 'center', gap: 8, width: '100%' }}>
+                {icon}
+                <div style={{ flex: 1 }}>{message}</div>
+                {t.type !== 'loading' && (
+                  <button
+                    type="button"
+                    aria-label="Close notification"
+                    onClick={() => toast.dismiss(t.id)}
+                    style={{
+                      background: 'transparent',
+                      border: 'none',
+                      color: 'var(--text-muted, #9ca3af)',
+                      cursor: 'pointer',
+                      fontSize: 16,
+                      lineHeight: 1,
+                      padding: '2px 4px',
+                      marginLeft: 4,
+                      borderRadius: 4,
+                    }}
+                    title="Dismiss"
+                  >
+                    &times;
+                  </button>
+                )}
+              </div>
+            )}
+          </ToastBar>
+        )}
+      </Toaster>
       <UpdateCenter />
 
       <div className="sylva-app" data-sidebar={sidebarCollapsed ? 'collapsed' : 'expanded'}>

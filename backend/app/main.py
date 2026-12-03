@@ -45,6 +45,8 @@ logger = setup_logger(level=logging.INFO if IS_PRODUCTION else logging.DEBUG)
 def _ensure_core_schema(db_engine):
     """Ensure core database tables and critical columns exist. Run once by the leader worker."""
     try:
+        from .models.campaigns import ensure_campaign_tables
+        ensure_campaign_tables()
         Base.metadata.create_all(bind=db_engine)
         try:
             from .services.schema_sync import ensure_canonical_schema, ensure_canonical_indexes
@@ -478,9 +480,6 @@ app.include_router(teams_daily.router)
 app.include_router(teams_daily.router, prefix="/api")
 from .routes import campaign_priority_intelligence
 app.include_router(campaign_priority_intelligence.router)
-from .routes import archive
-app.include_router(archive.router, tags=["TalentOps Archive"])
-app.include_router(archive.router, prefix="/api", tags=["TalentOps Archive"])
 
 
 
@@ -644,12 +643,10 @@ async def discovery_batch_processor_loop():
 
 @app.on_event("startup")
 async def startup_event():
-    from .models.campaigns import ensure_launch_schema
     from .services.release_notification_service import (
         ensure_release_notification_schema,
         publish_release_notification,
     )
-    await asyncio.to_thread(ensure_launch_schema, engine)
     await asyncio.to_thread(ensure_release_notification_schema, engine)
     await asyncio.to_thread(publish_release_notification, _GIT_HASH)
     # ── Asyncio Proactor Connection Reset Filter (Silences WinError 10054 noise from browser/client disconnects) ──
@@ -722,21 +719,33 @@ async def startup_event():
         from .services.data_filler_engine import data_filler_engine
         from .database import engine
 
-        # Start background async tasks only if explicitly enabled
+        is_cloud_web = bool(os.getenv("RENDER") or os.getenv("RENDER_SERVICE_ID"))
+        cloud_credit_saver = is_cloud_web and os.getenv("ENABLE_CLOUD_BACKGROUND_WORKERS", "").lower() not in ("1", "true", "yes")
+        if cloud_credit_saver:
+            logger.info(
+                "[CREDIT-SAVER] Render cloud mode active: keeping Site, Campaigns, Search & Recruiters online; "
+                "halting non-essential background crawlers/enrichers to preserve >=25 days/month Neon & Render credits."
+            )
+
+        # Start background async tasks (keep campaign timeout sweep; halt heavy sync/discovery on cloud web)
         if ENABLE_TIMEOUT_SWEEP:
             asyncio.create_task(timeout_stuck_emails_sweep())
-        if ENABLE_SYNC_ENGINE:
+        if ENABLE_SYNC_ENGINE and not cloud_credit_saver:
             asyncio.create_task(sync_engine_loop())
-        if ENABLE_DISCOVERY_LOOP:
+        if ENABLE_DISCOVERY_LOOP and not cloud_credit_saver:
             asyncio.create_task(discovery_batch_processor_loop())
 
-        # Start Automated Daily Snapshot & Backup Engine
-        from .services.backup_service import backup_service
-        asyncio.create_task(backup_service.run_daily_backup_loop())
+        # Start Automated Daily Snapshot & Backup Engine (local/worker nodes; Render uses ephemeral disk)
+        if not cloud_credit_saver or os.getenv("ENABLE_CLOUD_BACKUPS", "").lower() in ("1", "true", "yes"):
+            from .services.backup_service import backup_service
+            asyncio.create_task(backup_service.run_daily_backup_loop())
+        else:
+            logger.info("[CREDIT-SAVER] Skipping ephemeral Render backup loop.")
 
-        # Start Campaign Priority Intelligence & Cross-Entity Validation Engine
-        from .services.campaign_priority_intelligence_service import campaign_priority_service
-        asyncio.create_task(campaign_priority_service.run_background_loop())
+        # Start Campaign Priority Intelligence & Cross-Entity Validation Engine (local/worker only)
+        if not cloud_credit_saver:
+            from .services.campaign_priority_intelligence_service import campaign_priority_service
+            asyncio.create_task(campaign_priority_service.run_background_loop())
 
         try:
             await restart_active_campaigns()
@@ -745,14 +754,15 @@ async def startup_event():
         except Exception as e:
             logger.warning(f"Restart active campaigns note: {e}")
 
-        if ENABLE_SENTINEL_ENGINE:
-            sentinel_engine.start()
-        if ENABLE_QUALITY_ENGINE:
-            quality_engine.start()
-        if ENABLE_EMAIL_VERIFICATION_ENGINE:
-            verification_engine.start()
-        if ENABLE_DATA_FILLER_ENGINE:
-            data_filler_engine.start()
+        if not cloud_credit_saver:
+            if ENABLE_SENTINEL_ENGINE:
+                sentinel_engine.start()
+            if ENABLE_QUALITY_ENGINE:
+                quality_engine.start()
+            if ENABLE_EMAIL_VERIFICATION_ENGINE:
+                verification_engine.start()
+            if ENABLE_DATA_FILLER_ENGINE:
+                data_filler_engine.start()
 
         # Seed default Scout release if not present (non-blocking)
         def _seed_scout_release():
@@ -820,21 +830,22 @@ async def startup_event():
 
         asyncio.create_task(asyncio.to_thread(_warm_olap))
 
-        # Launch Autonomous Profile Sweeper (Operates continuously / 18:00 - 04:00 daily)
-        try:
-            from .services.autonomous_profile_sweeper import autonomous_sweeper
-            autonomous_sweeper.start()
-            logger.info("Autonomous Profile Sweeper started successfully (18:00 - 04:00 daily schedule).")
-        except Exception as sweeper_err:
-            logger.warning("Autonomous Profile Sweeper initialization warning: %s", sweeper_err)
+        # Launch Autonomous Profile Sweeper (local/worker nodes; halted on cloud web credit-saver)
+        if not cloud_credit_saver:
+            try:
+                from .services.autonomous_profile_sweeper import autonomous_sweeper
+                autonomous_sweeper.start()
+                logger.info("Autonomous Profile Sweeper started successfully (18:00 - 04:00 daily schedule).")
+            except Exception as sweeper_err:
+                logger.warning("Autonomous Profile Sweeper initialization warning: %s", sweeper_err)
 
-        # Launch WebHarvest Autonomous Web Discovery Engine
-        try:
-            from .services.web_harvest_engine import web_harvest_engine
-            web_harvest_engine.start()
-            logger.info("WebHarvest Autonomous Web Discovery Engine started (proactive web profile discovery).")
-        except Exception as harvest_err:
-            logger.warning("WebHarvest engine initialization warning: %s", harvest_err)
+            # Launch WebHarvest Autonomous Web Discovery Engine
+            try:
+                from .services.web_harvest_engine import web_harvest_engine
+                web_harvest_engine.start()
+                logger.info("WebHarvest Autonomous Web Discovery Engine started (proactive web profile discovery).")
+            except Exception as harvest_err:
+                logger.warning("WebHarvest engine initialization warning: %s", harvest_err)
 
         # Launch Offline Harvest Buffer + Render Watchdog (Desktop only, skip on Render)
         try:
@@ -860,13 +871,14 @@ async def startup_event():
         except Exception as seq_err:
             logger.warning("Sequence Scheduler initialization warning: %s", seq_err)
 
-        # Launch Perpetual Engine Immunity Sentinel (24/7 Auto-Revival & Anti-Starvation Guard)
-        try:
-            from .services.engine_immunity_sentinel import engine_immunity_sentinel
-            engine_immunity_sentinel.start()
-            logger.info("Perpetual Engine Immunity Sentinel active (24/7 self-healing and anti-stagnation).")
-        except Exception as sentinel_err:
-            logger.warning("Engine Immunity Sentinel initialization warning: %s", sentinel_err)
+        # Launch Perpetual Engine Immunity Sentinel (local/worker nodes; halted on cloud web credit-saver)
+        if not cloud_credit_saver:
+            try:
+                from .services.engine_immunity_sentinel import engine_immunity_sentinel
+                engine_immunity_sentinel.start()
+                logger.info("Perpetual Engine Immunity Sentinel active (24/7 self-healing and anti-stagnation).")
+            except Exception as sentinel_err:
+                logger.warning("Engine Immunity Sentinel initialization warning: %s", sentinel_err)
 
         # Permanent Autonomous Campaign Auto-Naming from Dominant Company
         def _auto_name_past_campaigns():
@@ -880,35 +892,41 @@ async def startup_event():
             except Exception as e:
                 logger.debug("[CAMPAIGNS] Auto-naming campaigns startup note: %s", e)
 
-        asyncio.create_task(asyncio.to_thread(_auto_name_past_campaigns))
+        if not cloud_credit_saver:
+            asyncio.create_task(asyncio.to_thread(_auto_name_past_campaigns))
 
         # Permanent Autonomous Outlook Delivery Feedback & NDR Bounce Watcher Sentinel
         try:
             from .services.outlook_feedback_service import outlook_feedback_watcher
-            outlook_feedback_watcher.start_background_loop(interval_seconds=20)
-            logger.info("Outlook Feedback Watcher active (autonomous NDR & bounce detection every 20s with 120s settling).")
+            outlook_interval = 300 if cloud_credit_saver else 20
+            outlook_feedback_watcher.start_background_loop(interval_seconds=outlook_interval)
+            logger.info(
+                "Outlook Feedback Watcher active (autonomous NDR & bounce detection every %ds with 120s settling).",
+                outlook_interval,
+            )
         except Exception as ofb_err:
             logger.warning("Outlook Feedback Watcher initialization warning: %s", ofb_err)
 
-        # Permanent Autonomous Database Synchronizer & Intelligent Data Enrichment Sentinel
-        try:
-            from .services.database_synchronizer import database_synchronizer
-            database_synchronizer.start_background_loop(interval_seconds=1800)
-            logger.info("Database Synchronizer active (autonomous database-wide enrichment every 30m).")
-        except Exception as sync_err:
-            logger.warning("Database Synchronizer initialization warning: %s", sync_err)
+        # Permanent Autonomous Database Synchronizer & Resource Guardian (local/worker only; halted on cloud web credit-saver)
+        if not cloud_credit_saver:
+            try:
+                from .services.database_synchronizer import database_synchronizer
+                database_synchronizer.start_background_loop(interval_seconds=1800)
+                logger.info("Database Synchronizer active (autonomous database-wide enrichment every 30m).")
+            except Exception as sync_err:
+                logger.warning("Database Synchronizer initialization warning: %s", sync_err)
 
-        # ── Resource Guardian (Render keep-alive + DB housekeeping + Tavily budget) ──
-        try:
-            import sys as _sys
-            _repo = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-            if _repo not in _sys.path:
-                _sys.path.insert(0, _repo)
-            from resource_guardian import resource_guardian as _rg
-            _rg.start()
-            logger.info("[STARTUP] ResourceGuardian active: Render keep-alive + DB housekeeping + Tavily budget guard.")
-        except Exception as rg_err:
-            logger.warning("[STARTUP] ResourceGuardian initialization warning: %s", rg_err)
+            # ── Resource Guardian (Render keep-alive + DB housekeeping + Tavily budget) ──
+            try:
+                import sys as _sys
+                _repo = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+                if _repo not in _sys.path:
+                    _sys.path.insert(0, _repo)
+                from resource_guardian import resource_guardian as _rg
+                _rg.start()
+                logger.info("[STARTUP] ResourceGuardian active: Render keep-alive + DB housekeeping + Tavily budget guard.")
+            except Exception as rg_err:
+                logger.warning("[STARTUP] ResourceGuardian initialization warning: %s", rg_err)
 
         logger.info("Background tasks initialized successfully.")
 

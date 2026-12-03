@@ -11,7 +11,7 @@ from collections import defaultdict, deque
 
 from ..database import get_db
 from ..models.auth_models import User, Session as DBSession, Role, LoginHistory, PasswordResetToken, EmailVerificationToken, TrustedDevice
-from ..services.auth_service import get_password_hash, verify_password, create_access_token, create_refresh_token, get_current_user_from_request, require_role, invalidate_user_sessions_cache
+from ..services.auth_service import ACCESS_TOKEN_EXPIRE_MINUTES, get_password_hash, verify_password, create_access_token, create_refresh_token, get_current_user_from_request, require_role, invalidate_user_sessions_cache
 from ..services.email_service import send_verification_email, send_password_reset_email
 from ..services.image_service import process_avatar_bytes, process_avatar_data_uri_or_bytes
 from pydantic import BaseModel, EmailStr

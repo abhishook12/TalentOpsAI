@@ -70,7 +70,17 @@ def create_performance_indexes():
         conn.execute(text("CREATE INDEX IF NOT EXISTS idx_recruiters_lower_email ON recruiters (LOWER(email))"))
         conn.execute(text("CREATE INDEX IF NOT EXISTS idx_recruiters_needs_review ON recruiters (needs_review)"))
         conn.execute(text("CREATE INDEX IF NOT EXISTS idx_recruiters_email_status ON recruiters (email_status)"))
+        conn.execute(text("CREATE INDEX IF NOT EXISTS idx_recruiters_email_domain ON recruiters (email_domain)"))
         conn.execute(text("CREATE INDEX IF NOT EXISTS idx_recruiters_norm_name ON recruiters (normalized_recruiter_name)"))
+        conn.execute(text("CREATE INDEX IF NOT EXISTS idx_recruiters_trgm_title ON recruiters USING gin (title gin_trgm_ops)"))
+        conn.execute(text("CREATE INDEX IF NOT EXISTS idx_companies_normalized_key ON companies (normalized_key)"))
+        conn.execute(text("CREATE INDEX IF NOT EXISTS idx_companies_normalized_stem ON companies (normalized_stem)"))
+        conn.execute(text("CREATE INDEX IF NOT EXISTS idx_companies_lower_domain ON companies (LOWER(primary_domain))"))
+        conn.execute(text("CREATE INDEX IF NOT EXISTS idx_companies_trgm_canonical ON companies USING gin (canonical_name gin_trgm_ops)"))
+        conn.execute(text("CREATE INDEX IF NOT EXISTS idx_companies_trgm_stem ON companies USING gin (normalized_stem gin_trgm_ops)"))
+        conn.execute(text("CREATE INDEX IF NOT EXISTS idx_company_aliases_company_id ON company_aliases (company_id)"))
+        conn.execute(text("CREATE INDEX IF NOT EXISTS idx_company_aliases_norm ON company_aliases (normalized_alias)"))
+        conn.execute(text("CREATE INDEX IF NOT EXISTS idx_company_aliases_trgm_alias ON company_aliases USING gin (alias gin_trgm_ops)"))
         conn.execute(text("CREATE INDEX IF NOT EXISTS idx_recruiters_source_job_id ON recruiters (source_job_id)"))
 
         # 7. Data Quality & Identity Resolution 2.0 Composite Indexes

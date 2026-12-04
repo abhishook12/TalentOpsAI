@@ -554,15 +554,17 @@ export default function Analytics() {
                     variant="primary"
                     size="sm"
                     loading={syncing}
-                    disabled={syncing || taxonomyData?.uncategorized === 0}
+                    disabled={syncing || taxonomyData?.uncategorized == null || taxonomyData?.uncategorized === 0}
                     icon={syncing ? Loader2 : Wand2}
                     onClick={handleTaxonomySync}
                   >
                     {syncing
                       ? 'Syncing...'
-                      : taxonomyData?.uncategorized === 0
+                      : taxonomyData?.uncategorized == null
+                      ? 'Checking titles...'
+                      : taxonomyData.uncategorized === 0
                       ? 'All Titles Categorized'
-                      : `Categorize ${taxonomyData?.uncategorized?.toLocaleString()} Titles`}
+                      : `Categorize ${taxonomyData.uncategorized.toLocaleString()} Titles`}
                   </SylvaButton>
                   {syncResult && (
                     <div style={{ marginTop: 10 }}>

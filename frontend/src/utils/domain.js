@@ -12,7 +12,54 @@ export const blockedLogoDomains = new Set([
   'wikipedia.org',
   'x.com',
   'zoominfo.com',
+  // Free webmail / ISP / placeholder domains must NEVER appear as company logos
+  'gmail.com',
+  'googlemail.com',
+  'hotmail.com',
+  'hotmail.co.uk',
+  'outlook.com',
+  'live.com',
+  'msn.com',
+  'yahoo.com',
+  'yahoo.co.uk',
+  'ymail.com',
+  'aol.com',
+  'icloud.com',
+  'me.com',
+  'protonmail.com',
+  'proton.me',
+  'zoho.com',
+  'mail.com',
+  'email.com',
+  'gmx.com',
+  'yandex.com',
+  'att.net',
+  'comcast.net',
+  'verizon.net',
+  'verizonmail.com',
+  'sbcglobal.net',
+  'noemail.talentops',
+  'unknown.com',
+  'noemail.com',
+  'test.com',
+  'example.com',
 ])
+
+export function isBlockedLogoUrl(url) {
+  if (!url) return false
+  const lower = String(url).trim().toLowerCase()
+  for (const d of blockedLogoDomains) {
+    if (
+      lower.includes(`://${d}`) ||
+      lower.includes(`.${d}`) ||
+      lower.includes(`domain=${d}`) ||
+      lower.includes(`/${d}`)
+    ) {
+      return true
+    }
+  }
+  return false
+}
 
 export const knownStaffingDomains = {
   'airswift': 'airswift.com',

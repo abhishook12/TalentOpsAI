@@ -78,6 +78,8 @@ class Company(Base):
     user_id      = Column(Integer, ForeignKey('users.id', ondelete='CASCADE'), nullable=True, index=True)
     company_name = Column(String(255), nullable=False, index=True)
     normalized_company_name = Column(String(255), index=True, nullable=True)
+    normalized_key = Column(String(255), index=True, nullable=True)
+    normalized_stem = Column(String(255), index=True, nullable=True)
     industry     = Column(String(100))
     location     = Column(String(150))
     state        = Column(String(2), index=True)
@@ -117,28 +119,27 @@ class Company(Base):
 
 @event.listens_for(Company, "before_insert")
 def auto_populate_company_logo(mapper, connection, target):
-    """Permanent autonomous listener: guarantees company logo and website are always populated."""
-    import re
+    """Populate clean domain metadata and favicon fallback without corrupting suffixes into domains."""
+    from ..utils.company_identity import clean_domain_value, company_key
+
+    dom = clean_domain_value(target.primary_domain) or clean_domain_value(target.website)
+    if dom:
+        target.primary_domain = dom
+        if not target.website:
+            target.website = f"https://{dom}"
+    else:
+        # Clear accidental free-mail/invalid domain values placed in primary_domain
+        if target.primary_domain and clean_domain_value(target.primary_domain) is None:
+            target.primary_domain = None
+
     if not target.logo_url or str(target.logo_url).strip() == "":
-        dom = None
-        if target.primary_domain:
-            dom = str(target.primary_domain).strip().lower()
-        elif target.website:
-            clean = re.sub(r'^https?://', '', str(target.website).strip().lower())
-            clean = re.sub(r'^www\.', '', clean).split('/')[0].split(':')[0]
-            if '.' in clean:
-                dom = clean
-        if not dom and target.company_name:
-            c_name = re.sub(r'[^a-zA-Z0-9]', '', str(target.company_name).lower())
-            if len(c_name) >= 3 and not c_name.isdigit():
-                dom = f"{c_name}.com"
-        
-        if dom:
-            if not target.primary_domain:
-                target.primary_domain = dom
-            if not target.website:
-                target.website = f"https://{dom}"
-            target.logo_url = f"https://t3.gstatic.com/faviconV2?client=SOCIAL&type=FAVICON&fallback_opts=TYPE,SIZE,URL&url=http://{dom}&size=128"
+        fallback_dom = dom
+        if not fallback_dom and target.company_name:
+            c_key = company_key(target.company_name)
+            if len(c_key) >= 3 and not c_key.isdigit():
+                fallback_dom = f"{c_key}.com"
+        if fallback_dom:
+            target.logo_url = f"https://t3.gstatic.com/faviconV2?client=SOCIAL&type=FAVICON&fallback_opts=TYPE,SIZE,URL&url=http://{fallback_dom}&size=128"
             if not target.logo_source:
                 target.logo_source = "auto_system_listener"
 
@@ -176,9 +177,11 @@ class Recruiter(Base):
     linkedin         = Column(String(255))
     specialization   = Column(String(150))
     title            = Column(String(150))
+    title_source     = Column(String(100), nullable=True)
     notes            = Column(Text)                 # any extra info from messages etc.
     review_reason    = Column(Text)                 # Why it needs review
     company_id       = Column(Integer, ForeignKey("companies.company_id", ondelete="SET NULL"), nullable=True, index=True)
+    company_name_raw = Column(String(255), nullable=True)
     location         = Column(String(255))
     state            = Column(String(2), index=True) # Normalized state
     normalized_city  = Column(String(150))
@@ -210,13 +213,19 @@ class Recruiter(Base):
     sentinel_status  = Column(String(50), default="Pending") # Pending, Analyzing, Repairing, Verifying, Completed
     last_verified_at = Column(TIMESTAMP, nullable=True)
 
-    email_status     = Column(String(50), default="unknown")
+    email_status     = Column(String(50), default="unverified")
+    is_deliverable   = Column(Boolean, default=False)
     email_confidence = Column(Integer, default=0)
+    email_domain     = Column(String(255), nullable=True, index=True)
     email_source     = Column(String(100), nullable=True)
     email_pattern_id = Column(Integer, nullable=True)
     email_generated  = Column(Boolean, default=False)
     email_verified_at = Column(TIMESTAMP, nullable=True)
     email_last_checked_at = Column(TIMESTAMP, nullable=True)
+    suggested_email  = Column(String(255), nullable=True)
+    email_validation_reason = Column(Text, nullable=True)
+    name_inferred    = Column(Boolean, default=False)
+    merged_from      = Column(Text, nullable=True)     # JSON audit trail of merged records
     canonical_company_id = Column(Integer, ForeignKey("companies.company_id", ondelete="SET NULL"), nullable=True)
     historical_company_id = Column(Integer, ForeignKey("companies.company_id", ondelete="SET NULL"), nullable=True)
     company_domain_id = Column(Integer, nullable=True)
@@ -686,3 +695,75 @@ class Notification(Base):
     type = Column(String(50), default="info") # info, success, warning, error
     read = Column(Boolean, default=False)
     created_at = Column(DateTime, default=datetime.datetime.now(timezone.utc))
+
+
+class ReleaseAnnouncement(Base):
+    """One durable, global notification per successfully started backend version."""
+    __tablename__ = "release_announcements"
+
+    version = Column(String(64), primary_key=True)
+    notification_id = Column(Integer, ForeignKey("notifications.id", ondelete="CASCADE"), nullable=False, unique=True)
+    created_at = Column(DateTime, default=datetime.datetime.now(timezone.utc), nullable=False)
+
+
+class RecruiterDuplicateReview(Base):
+    """Side-by-side manual review queue for medium-confidence candidate duplicate recruiters."""
+    __tablename__ = "recruiter_duplicate_reviews"
+
+    id                      = Column(Integer, primary_key=True, index=True)
+    primary_recruiter_id    = Column(Integer, ForeignKey("recruiters.recruiter_id", ondelete="CASCADE"), nullable=False, index=True)
+    duplicate_recruiter_id  = Column(Integer, nullable=True, index=True)
+    duplicate_snapshot_json = Column(Text, nullable=True)
+    company_id              = Column(Integer, ForeignKey("companies.company_id", ondelete="SET NULL"), nullable=True, index=True)
+    match_score             = Column(Numeric(5, 3), default=0.75)
+    match_reasons_json      = Column(Text, nullable=True)
+    status                  = Column(String(30), default="PENDING", index=True)  # PENDING, MERGED, DISMISSED
+    resolved_by             = Column(String(150), nullable=True)
+    resolved_at             = Column(TIMESTAMP, nullable=True)
+    created_at              = Column(TIMESTAMP, server_default=func.now())
+
+
+def _sync_company_normalized_fields(mapper, connection, target):
+    from ..utils.company_identity import company_key, company_stem
+
+    source_name = target.canonical_name or target.company_name
+    if source_name:
+        stem = company_stem(source_name)
+        key = company_key(source_name)
+        target.normalized_stem = (stem or str(source_name).strip().lower())[:255]
+        target.normalized_key = (key or re_norm(source_name))[:255]
+        target.normalized_company_name = target.normalized_key
+    if target.company_name and (not target.canonical_name or not str(target.canonical_name).strip()):
+        target.canonical_name = str(target.company_name).strip()[:255]
+
+
+def re_norm(value):
+    import re
+    return re.sub(r"[^a-z0-9]", "", str(value or "").lower())
+
+
+def _sync_recruiter_normalized_fields(mapper, connection, target):
+    from ..utils.title_normalizer import classify_taxonomy_category
+    from ..utils.normalizer import extract_normalized_city
+    from ..utils.company_identity import extract_email_domain
+
+    if target.recruiter_name and (not target.normalized_recruiter_name or not str(target.normalized_recruiter_name).strip()):
+        target.normalized_recruiter_name = str(target.recruiter_name).strip().lower()[:250]
+    if not target.taxonomy_category or not str(target.taxonomy_category).strip():
+        target.taxonomy_category = classify_taxonomy_category(target.title, target.specialization)
+    if target.location and (not target.normalized_city or not str(target.normalized_city).strip()):
+        city = extract_normalized_city(target.location)
+        if city:
+            target.normalized_city = city
+    if target.email and "@" in str(target.email):
+        dom = extract_email_domain(target.email)
+        if dom and not dom.endswith("noemail.talentops") and dom != "missing.local":
+            target.email_domain = dom[:255]
+    else:
+        target.email_domain = None
+
+
+event.listen(Company, "before_insert", _sync_company_normalized_fields)
+event.listen(Company, "before_update", _sync_company_normalized_fields)
+event.listen(Recruiter, "before_insert", _sync_recruiter_normalized_fields)
+event.listen(Recruiter, "before_update", _sync_recruiter_normalized_fields)

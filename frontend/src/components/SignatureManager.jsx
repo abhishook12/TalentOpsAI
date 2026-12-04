@@ -2,6 +2,7 @@ import React, { useState, useEffect, useCallback } from 'react';
 import { Plus, Edit2, Trash2, Check, X, Star } from 'lucide-react';
 import api from '../services/api';
 import RichTextComposer from './RichTextComposer';
+import { sanitizeHtml } from '../utils/sanitize';
 
 export default function SignatureManager({ onSelectSignature, selectedSignatureId }) {
   const [signatures, setSignatures] = useState([]);
@@ -230,7 +231,7 @@ export default function SignatureManager({ onSelectSignature, selectedSignatureI
               </div>
               <div 
                 style={{ fontSize: '12px', color: 'var(--text-secondary)', opacity: 0.8, maxHeight: '60px', overflow: 'hidden', display: '-webkit-box', WebkitLineClamp: 3, WebkitBoxOrient: 'vertical' }}
-                dangerouslySetInnerHTML={{ __html: sig.html_content }}
+                dangerouslySetInnerHTML={{ __html: sanitizeHtml(sig.html_content) }}
               />
             </div>
           ))}

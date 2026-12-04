@@ -1,163 +1,120 @@
 /**
- * TalentOpsAI — Semantic AI Design Tokens & Styles
- * Palette: Graphite, Warm Ivory, Sage Green, and Muted Violet.
+ * TalentOpsAI — Semantic AI Design Tokens & Sylva Provenance Styles
  */
 
 :root {
-  /* Semantic Graphite Base Surfaces */
-  --ai-bg-canvas: #101211;
-  --ai-bg-surface: #1B1F1C;
-  --ai-bg-surface-raised: #242925;
-  --ai-bg-surface-elevated: #282E29;
-  --ai-border-subtle: #343B35;
-  --ai-border-medium: #454E46;
-  --ai-border-focus: #B8D5A0;
+  --ai-bg-canvas: var(--bg);
+  --ai-bg-surface: var(--glass);
+  --ai-bg-surface-raised: var(--glass-2);
+  --ai-bg-surface-elevated: var(--solid);
+  --ai-border-subtle: var(--line);
+  --ai-border-medium: var(--line-2);
+  --ai-border-focus: var(--brand);
 
-  /* Standard Application System Variables */
-  --main-bg: #101211;
-  --panel-bg: #1B1F1C;
-  --card-bg: #1B1F1C;
-  --card-bg-elevated: #242925;
-  --card-border: #343B35;
-  --card-border-strong: #454E46;
-  --text-primary: #F1F0E8;
-  --text-secondary: #B0B7AE;
-  --text-muted: #929B91;
-  --accent-primary: #B8D5A0;
-  --brand: #B8D5A0;
-  --brand-strong: #C9E2B3;
+  --ai-primary-cyan: var(--brand);
+  --ai-accent-violet: var(--violet);
+  --ai-accent-indigo: var(--sky);
+  --ai-accent-gradient: linear-gradient(135deg, var(--accent) 0%, var(--sky) 55%, var(--text) 100%);
+  --ai-accent-subtle-glow: rgba(196, 239, 79, 0.22);
 
-  /* Primary Brand & AI Accents - Sage Green & Muted Violet */
-  --ai-primary-cyan: #B8D5A0;
-  --ai-accent-violet: #C4B5D9;
-  --ai-accent-indigo: #B8D5A0;
-  --ai-accent-gradient: linear-gradient(135deg, #B8D5A0 0%, #C4B5D9 50%, #F1F0E8 100%);
-  --ai-accent-subtle-glow: rgba(184, 213, 160, 0.2);
+  --ai-status-verified: var(--good);
+  --ai-status-observed: var(--text);
+  --ai-status-inferred: var(--violet);
+  --ai-status-derived: var(--muted);
+  --ai-status-predicted: var(--warning);
+  --ai-status-unknown: var(--faint);
+  --ai-status-danger: var(--bad);
 
-  /* Semantic Data Provenance Status */
-  --ai-status-verified: #B8D5A0;
-  --ai-status-observed: #F1F0E8;
-  --ai-status-inferred: #C4B5D9;
-  --ai-status-derived: #B0B7AE;
-  --ai-status-predicted: #E6B875;
-  --ai-status-unknown: #929B91;
-  --ai-status-danger: #E58D87;
-
-  /* Typography */
-  --ai-font-sans: 'Inter', system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-  --ai-font-mono: 'IBM Plex Mono', 'JetBrains Mono', monospace;
+  --ai-font-sans: var(--font);
+  --ai-font-mono: var(--mono);
 }
 
-[data-theme='light'] {
-  --ai-bg-canvas: #f8fafc;
-  --ai-bg-surface: #ffffff;
-  --ai-bg-surface-raised: #f1f5f9;
-  --ai-bg-surface-elevated: #e2e8f0;
-  --ai-border-subtle: #e2e8f0;
-  --ai-border-medium: #cbd5e1;
-  --ai-border-focus: #16a34a;
-  --ai-primary-cyan: #16a34a;
-  --ai-accent-violet: #7c3aed;
-  --ai-accent-indigo: #16a34a;
-  --ai-accent-gradient: linear-gradient(135deg, #16a34a 0%, #7c3aed 50%, #0f172a 100%);
-  --ai-accent-subtle-glow: rgba(22, 163, 74, 0.15);
-  --ai-status-verified: #16a34a;
-  --ai-status-observed: #0f172a;
-  --ai-status-derived: #64748b;
-  --ai-status-unknown: #94a3b8;
-  --ai-status-danger: #dc2626;
-}
-
-/* Subtle AI Ambient Glow */
 .ai-glow {
-  box-shadow: 0 0 24px -4px var(--ai-accent-subtle-glow);
+  box-shadow: 0 0 24px -6px var(--ai-accent-subtle-glow);
 }
 
 .ai-card {
-  background: var(--ai-bg-surface);
-  border: 1px solid var(--ai-border-subtle);
-  border-radius: 12px;
-  transition: all 0.2s ease-in-out;
+  background: var(--glass);
+  border: 1px solid var(--rim);
+  border-radius: var(--r-card);
+  box-shadow: var(--shadow);
+  transition: border-color 0.2s var(--ease), transform 0.2s var(--ease), box-shadow 0.2s var(--ease);
 }
 
 .ai-card:hover {
-  border-color: var(--ai-border-medium);
-  box-shadow: 0 4px 24px -6px rgba(184, 213, 160, 0.15);
+  border-color: var(--line-2);
 }
 
-/* Gradient Header Text */
 .ai-gradient-text {
   background: var(--ai-accent-gradient);
   -webkit-background-clip: text;
   -webkit-text-fill-color: transparent;
 }
 
-/* Calibrated Uncertainty Provenance Badges */
 .ai-badge {
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  padding: 3px 8px;
-  border-radius: 6px;
+  padding: 3px 9px;
+  border-radius: var(--r-pill);
   font-size: 11px;
   font-weight: 600;
   font-family: var(--ai-font-mono);
   letter-spacing: 0.02em;
-  border: 1px solid transparent;
+  border: 1px solid var(--line);
 }
 
 .ai-badge-verified {
-  background: rgba(184, 213, 160, 0.15);
-  color: #B8D5A0;
-  border-color: rgba(184, 213, 160, 0.35);
+  background: var(--brand-bg);
+  color: var(--good);
+  border-color: var(--brand-border);
 }
 
 .ai-badge-observed {
-  background: rgba(241, 240, 232, 0.1);
-  color: #F1F0E8;
-  border-color: rgba(241, 240, 232, 0.2);
+  background: var(--well);
+  color: var(--text);
+  border-color: var(--line);
 }
 
 .ai-badge-inferred {
-  background: rgba(196, 181, 217, 0.15);
-  color: #C4B5D9;
-  border-color: rgba(196, 181, 217, 0.35);
+  background: color-mix(in oklab, var(--violet) 16%, transparent);
+  color: var(--violet);
+  border-color: color-mix(in oklab, var(--violet) 32%, transparent);
 }
 
 .ai-badge-derived {
-  background: rgba(176, 183, 174, 0.12);
-  color: #B0B7AE;
-  border-color: rgba(176, 183, 174, 0.25);
+  background: var(--well);
+  color: var(--muted);
+  border-color: var(--line);
 }
 
 .ai-badge-predicted {
-  background: rgba(230, 184, 117, 0.15);
-  color: #E6B875;
-  border-color: rgba(230, 184, 117, 0.35);
+  background: color-mix(in oklab, var(--sand) 22%, transparent);
+  color: var(--warning);
+  border-color: color-mix(in oklab, var(--sand) 38%, transparent);
 }
 
 .ai-badge-unknown {
-  background: rgba(146, 155, 145, 0.1);
-  color: #929B91;
-  border-color: rgba(146, 155, 145, 0.2);
+  background: var(--well);
+  color: var(--faint);
+  border-color: var(--line);
 }
 
 .ai-badge-danger {
-  background: rgba(229, 141, 135, 0.18);
-  color: #E58D87;
-  border-color: rgba(229, 141, 135, 0.4);
+  background: color-mix(in oklab, var(--coral) 18%, transparent);
+  color: var(--bad);
+  border-color: color-mix(in oklab, var(--coral) 38%, transparent);
 }
 
-/* Subtle Animated Processing Indicator */
 @keyframes ai-pulse-glow {
   0%, 100% {
-    opacity: 0.8;
+    opacity: 0.82;
     transform: scale(1);
   }
   50% {
     opacity: 1;
     transform: scale(1.03);
-    filter: drop-shadow(0 0 10px rgba(184, 213, 160, 0.6));
+    filter: drop-shadow(0 0 10px rgba(196, 239, 79, 0.55));
   }
 }
 
@@ -165,13 +122,11 @@
   animation: ai-pulse-glow 2s infinite ease-in-out;
 }
 
-/* WCAG 2.2 Compliant Keyboard Focus */
 .ai-focus-ring:focus-visible {
   outline: 2px solid var(--ai-border-focus);
   outline-offset: 2px;
 }
 
-/* Respect Reduced Motion */
 @media (prefers-reduced-motion: reduce) {
   .ai-processing-pulse {
     animation: none;

@@ -23,6 +23,9 @@ from ..models.auth_models import User
 from ..models.models import Company, PageVisit, Recruiter, Vendor
 from ..models.extension_models import ExtensionDiscoveryEvent
 from ..utils.logo_domains import select_logo_domain
+from ..utils.state_normalizer import ABBR_MAP
+
+VALID_US_STATE_CODES = set(ABBR_MAP.keys())
 from ..utils.state_sql import UNKNOWN_STATE_SENTINEL
 from ..utils.normalizer import extract_domain
 from ..core.limiter import limiter
@@ -623,7 +626,7 @@ def company_states(
                 seen_duck_keys.add(dk)
                 fast_states = recruiter_store.get_company_states(dk)
                 for st_k, cnt in fast_states.items():
-                    target_st = UNKNOWN_STATE_SENTINEL if st_k in ("", "Unknown", "UNKNOWN") else st_k
+                    target_st = st_k if st_k in VALID_US_STATE_CODES else UNKNOWN_STATE_SENTINEL
                     state_map[target_st] = state_map.get(target_st, 0) + int(cnt)
 
         else:
@@ -635,7 +638,7 @@ def company_states(
                     GROUP BY state_upper
                 """).fetchall()
                 for st_up, cnt in rows:
-                    target_st = st_up if st_up else UNKNOWN_STATE_SENTINEL
+                    target_st = st_up if st_up in VALID_US_STATE_CODES else UNKNOWN_STATE_SENTINEL
                     state_map[target_st] = state_map.get(target_st, 0) + int(cnt)
 
         result = [

@@ -64,72 +64,71 @@ export default function AdminSettings() {
   ];
 
   return (
-    <div style={{ padding: '32px 40px', maxWidth: 1200, margin: '0 auto', color: 'var(--text-primary)', fontFamily: '"Inter", sans-serif' }}>
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 32 }}>
+    <div className="page-enter" style={{ padding: '24px 16px', maxWidth: 1200, margin: '0 auto', color: 'var(--text)' }}>
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 14, marginBottom: 24 }}>
         <div>
-          <h1 style={{ margin: 0, fontSize: 28, fontWeight: 800, background: 'linear-gradient(90deg, #fff, #aaa)', WebkitBackgroundClip: 'text', WebkitTextFillColor: 'transparent' }}>Platform Settings</h1>
-          <p style={{ margin: '8px 0 0', color: 'var(--text-muted)', fontSize: 14 }}>Global configurations for the TalentOps platform.</p>
+          <h1 style={{ margin: 0, fontSize: 26, fontWeight: 750, color: 'var(--text)', letterSpacing: '-0.02em' }}>Platform Settings</h1>
+          <p style={{ margin: '6px 0 0', color: 'var(--muted)', fontSize: 13.5 }}>Global configurations for the TalentOps platform.</p>
         </div>
-        <button 
-          onClick={handleSave} 
+        <button
+          type="button"
+          onClick={handleSave}
           disabled={saving || loading}
-          style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '10px 24px', borderRadius: 8, background: '#d4d4d8', color: '#ffffff', border: 'none', fontWeight: 600, cursor: saving ? 'not-allowed' : 'pointer', transition: 'all 0.2s', boxShadow: '0 4px 12px rgba(212, 212, 216, 0.3)' }}
+          className="sylva-btn sylva-btn--primary"
         >
-          {saving ? <RefreshCw size={18} className="animate-spin" /> : <Save size={18} />}
+          {saving ? <RefreshCw size={16} className="animate-spin" /> : <Save size={16} />}
           Save Changes
         </button>
       </div>
 
-      <div style={{ display: 'flex', gap: 32 }}>
+      <div style={{ display: 'flex', gap: 24, flexWrap: 'wrap', alignItems: 'flex-start' }}>
         {/* Sidebar Tabs */}
-        <div style={{ width: 240, flexShrink: 0, display: 'flex', flexDirection: 'column', gap: 8 }}>
-          {tabs.map(tab => (
-            <button
-              key={tab.id}
-              onClick={() => setActiveTab(tab.id)}
-              style={{
-                display: 'flex', alignItems: 'center', gap: 12, padding: '12px 16px', borderRadius: 8, border: 'none', cursor: 'pointer',
-                background: activeTab === tab.id ? 'rgba(255,255,255,0.08)' : 'transparent',
-                color: activeTab === tab.id ? '#fff' : 'var(--text-muted)',
-                fontWeight: activeTab === tab.id ? 600 : 500,
-                transition: 'all 0.2s',
-                textAlign: 'left'
-              }}
-            >
-              <tab.icon size={18} />
-              {tab.label}
-            </button>
-          ))}
+        <div style={{ width: '100%', maxWidth: 230, flexShrink: 0, display: 'flex', flexDirection: 'column', gap: 6 }}>
+          {tabs.map(tab => {
+            const active = activeTab === tab.id
+            return (
+              <button
+                key={tab.id}
+                type="button"
+                onClick={() => setActiveTab(tab.id)}
+                className={active ? 'sylva-btn sylva-btn--primary' : 'sylva-btn sylva-btn--ghost'}
+                style={{ justifyContent: 'flex-start', width: '100%' }}
+              >
+                <tab.icon size={17} />
+                {tab.label}
+              </button>
+            )
+          })}
         </div>
 
         {/* Content Area */}
-        <div style={{ flex: 1, background: 'var(--panel-bg)', border: '1px solid var(--card-border)', borderRadius: 6, padding: 32, minHeight: 500 }}>
+        <div className="sylva-card" style={{ flex: '1 1 320px', minWidth: 0, padding: 28, minHeight: 460 }}>
           {loading ? (
-            <div style={{ color: 'var(--text-muted)', textAlign: 'center', marginTop: 100 }}>Loading settings...</div>
+            <div style={{ color: 'var(--muted)', textAlign: 'center', marginTop: 100 }}>Loading settings...</div>
           ) : (
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 24 }}>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 22 }}>
               
               {activeTab === 'general' && (
                 <>
-                  <h2 style={{ margin: '0 0 16px', fontSize: 20 }}>General Settings</h2>
+                  <h2 style={{ margin: '0 0 8px', fontSize: 19, fontWeight: 700, color: 'var(--text)' }}>General Settings</h2>
                   
                   <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-                    <label style={{ fontSize: 13, color: 'var(--text-muted)' }}>Platform Name</label>
-                    <input value={settings.general_platformName} onChange={e => handleChange('general_platformName', e.target.value)} style={{ padding: '10px 14px', borderRadius: 8, background: 'var(--bg-surface)', border: '1px solid var(--card-border)', color: 'var(--text-primary)', outline: 'none' }} />
+                    <label style={{ fontSize: 13, color: 'var(--muted)', fontWeight: 600 }}>Platform Name</label>
+                    <input value={settings.general_platformName} onChange={e => handleChange('general_platformName', e.target.value)} className="sylva-input" />
                   </div>
 
-                  <div style={{ display: 'flex', gap: 16 }}>
-                    <div style={{ flex: 1, display: 'flex', flexDirection: 'column', gap: 8 }}>
-                      <label style={{ fontSize: 13, color: 'var(--text-muted)' }}>Timezone</label>
-                      <select value={settings.general_timezone} onChange={e => handleChange('general_timezone', e.target.value)} style={{ padding: '10px 14px', borderRadius: 8, background: 'var(--bg-surface)', border: '1px solid var(--card-border)', color: 'var(--text-primary)', outline: 'none' }}>
+                  <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: 16 }}>
+                    <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+                      <label style={{ fontSize: 13, color: 'var(--muted)', fontWeight: 600 }}>Timezone</label>
+                      <select value={settings.general_timezone} onChange={e => handleChange('general_timezone', e.target.value)} className="sylva-input">
                         <option value="UTC">UTC</option>
                         <option value="America/New_York">Eastern Time (US & Canada)</option>
                         <option value="America/Los_Angeles">Pacific Time (US & Canada)</option>
                       </select>
                     </div>
-                    <div style={{ flex: 1, display: 'flex', flexDirection: 'column', gap: 8 }}>
-                      <label style={{ fontSize: 13, color: 'var(--text-muted)' }}>Language</label>
-                      <select value={settings.general_language} onChange={e => handleChange('general_language', e.target.value)} style={{ padding: '10px 14px', borderRadius: 8, background: 'var(--bg-surface)', border: '1px solid var(--card-border)', color: 'var(--text-primary)', outline: 'none' }}>
+                    <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+                      <label style={{ fontSize: 13, color: 'var(--muted)', fontWeight: 600 }}>Language</label>
+                      <select value={settings.general_language} onChange={e => handleChange('general_language', e.target.value)} className="sylva-input">
                         <option value="en-US">English (US)</option>
                         <option value="en-GB">English (UK)</option>
                         <option value="es">Spanish</option>
@@ -142,82 +141,82 @@ export default function AdminSettings() {
 
               {activeTab === 'auth' && (
                 <>
-                  <h2 style={{ margin: '0 0 16px', fontSize: 20 }}>Authentication</h2>
+                  <h2 style={{ margin: '0 0 8px', fontSize: 19, fontWeight: 700, color: 'var(--text)' }}>Authentication</h2>
                   
-                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '16px', background: 'var(--bg-surface)', borderRadius: 8, border: '1px solid var(--card-border)' }}>
+                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: 16, background: 'var(--well)', borderRadius: 12, border: '1px solid var(--line)' }}>
                     <div>
-                      <div style={{ fontWeight: 600 }}>Google OAuth</div>
-                      <div style={{ fontSize: 13, color: 'var(--text-muted)', marginTop: 4 }}>Allow users to sign in with their Google accounts.</div>
+                      <div style={{ fontWeight: 650, color: 'var(--text)' }}>Google OAuth</div>
+                      <div style={{ fontSize: 13, color: 'var(--muted)', marginTop: 4 }}>Allow users to sign in with their Google accounts.</div>
                     </div>
                     <input type="checkbox" checked={settings.auth_googleEnabled} onChange={e => handleChange('auth_googleEnabled', e.target.checked)} style={{ transform: 'scale(1.2)' }} />
                   </div>
 
-                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '16px', background: 'var(--bg-surface)', borderRadius: 8, border: '1px solid var(--card-border)' }}>
+                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: 16, background: 'var(--well)', borderRadius: 12, border: '1px solid var(--line)' }}>
                     <div>
-                      <div style={{ fontWeight: 600 }}>Microsoft OAuth</div>
-                      <div style={{ fontSize: 13, color: 'var(--text-muted)', marginTop: 4 }}>Allow users to sign in with Microsoft/Office365.</div>
+                      <div style={{ fontWeight: 650, color: 'var(--text)' }}>Microsoft OAuth</div>
+                      <div style={{ fontSize: 13, color: 'var(--muted)', marginTop: 4 }}>Allow users to sign in with Microsoft/Office365.</div>
                     </div>
                     <input type="checkbox" checked={settings.auth_microsoftEnabled} onChange={e => handleChange('auth_microsoftEnabled', e.target.checked)} style={{ transform: 'scale(1.2)' }} />
                   </div>
 
-                  <div style={{ display: 'flex', flexDirection: 'column', gap: 8, marginTop: 16 }}>
-                    <label style={{ fontSize: 13, color: 'var(--text-muted)' }}>Session Timeout (Minutes)</label>
-                    <input type="number" value={settings.auth_sessionTimeout} onChange={e => handleChange('auth_sessionTimeout', e.target.value)} style={{ padding: '10px 14px', borderRadius: 8, background: 'var(--bg-surface)', border: '1px solid var(--card-border)', color: 'var(--text-primary)', width: 200, outline: 'none' }} />
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: 8, marginTop: 8 }}>
+                    <label style={{ fontSize: 13, color: 'var(--muted)', fontWeight: 600 }}>Session Timeout (Minutes)</label>
+                    <input type="number" value={settings.auth_sessionTimeout} onChange={e => handleChange('auth_sessionTimeout', e.target.value)} className="sylva-input" style={{ maxWidth: 200 }} />
                   </div>
                 </>
               )}
 
               {activeTab === 'email' && (
                 <>
-                  <h2 style={{ margin: '0 0 16px', fontSize: 20 }}>Email & SMTP</h2>
+                  <h2 style={{ margin: '0 0 8px', fontSize: 19, fontWeight: 700, color: 'var(--text)' }}>Email & SMTP</h2>
                   
                   <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-                    <label style={{ fontSize: 13, color: 'var(--text-muted)' }}>Default Sender Email</label>
-                    <input value={settings.email_defaultSender} onChange={e => handleChange('email_defaultSender', e.target.value)} style={{ padding: '10px 14px', borderRadius: 8, background: 'var(--bg-surface)', border: '1px solid var(--card-border)', color: 'var(--text-primary)', outline: 'none' }} />
+                    <label style={{ fontSize: 13, color: 'var(--muted)', fontWeight: 600 }}>Default Sender Email</label>
+                    <input value={settings.email_defaultSender} onChange={e => handleChange('email_defaultSender', e.target.value)} className="sylva-input" />
                   </div>
 
-                  <div style={{ display: 'flex', alignItems: 'center', gap: 12, padding: 16, background: 'rgba(255, 255, 255, 0.08)', borderRadius: 8, border: '1px solid rgba(255, 255, 255, 0.08)', marginTop: 16 }}>
-                    <ShieldCheck size={20} color="#ffffff" />
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap', padding: 16, background: 'var(--brand-bg)', borderRadius: 12, border: '1px solid var(--brand-border)', marginTop: 8 }}>
+                    <ShieldCheck size={20} style={{ color: 'var(--brand)' }} />
                     <div>
-                      <div style={{ fontWeight: 600, color: '#ffffff' }}>SMTP Connected</div>
-                      <div style={{ fontSize: 12, color: 'var(--text-muted)' }}>The email gateway is functioning normally.</div>
+                      <div style={{ fontWeight: 650, color: 'var(--brand)' }}>SMTP Connected</div>
+                      <div style={{ fontSize: 12.5, color: 'var(--muted)' }}>The email gateway is functioning normally.</div>
                     </div>
-                    <button style={{ marginLeft: 'auto', padding: '6px 12px', background: 'var(--brand-bg)', border: 'none', borderRadius: 6, color: 'var(--text-primary)', cursor: 'pointer', fontSize: 12 }}>Send Test Email</button>
+                    <button type="button" className="sylva-btn sylva-btn--sm sylva-btn--glass" style={{ marginLeft: 'auto' }}>Send Test Email</button>
                   </div>
                 </>
               )}
 
               {activeTab === 'security' && (
                 <>
-                  <h2 style={{ margin: '0 0 16px', fontSize: 20 }}>Security</h2>
+                  <h2 style={{ margin: '0 0 8px', fontSize: 19, fontWeight: 700, color: 'var(--text)' }}>Security</h2>
                   
                   <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-                    <label style={{ fontSize: 13, color: 'var(--text-muted)' }}>API Rate Limit (Requests / minute)</label>
-                    <input type="number" value={settings.sec_rateLimits} onChange={e => handleChange('sec_rateLimits', e.target.value)} style={{ padding: '10px 14px', borderRadius: 8, background: 'var(--bg-surface)', border: '1px solid var(--card-border)', color: 'var(--text-primary)', width: 200, outline: 'none' }} />
+                    <label style={{ fontSize: 13, color: 'var(--muted)', fontWeight: 600 }}>API Rate Limit (Requests / minute)</label>
+                    <input type="number" value={settings.sec_rateLimits} onChange={e => handleChange('sec_rateLimits', e.target.value)} className="sylva-input" style={{ maxWidth: 200 }} />
                   </div>
 
-                  <div style={{ display: 'flex', flexDirection: 'column', gap: 8, marginTop: 16 }}>
-                    <label style={{ fontSize: 13, color: 'var(--text-muted)' }}>IP Whitelist (Comma separated)</label>
-                    <textarea value={settings.sec_ipWhitelist} onChange={e => handleChange('sec_ipWhitelist', e.target.value)} rows={4} style={{ padding: '10px 14px', borderRadius: 8, background: 'var(--bg-surface)', border: '1px solid var(--card-border)', color: 'var(--text-primary)', resize: 'vertical', outline: 'none' }} placeholder="e.g. 192.168.1.1, 10.0.0.0/24" />
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: 8, marginTop: 8 }}>
+                    <label style={{ fontSize: 13, color: 'var(--muted)', fontWeight: 600 }}>IP Whitelist (Comma separated)</label>
+                    <textarea value={settings.sec_ipWhitelist} onChange={e => handleChange('sec_ipWhitelist', e.target.value)} rows={4} className="sylva-input" style={{ resize: 'vertical', padding: 12 }} placeholder="e.g. 192.168.1.1, 10.0.0.0/24" />
                   </div>
                 </>
               )}
 
               {activeTab === 'system' && (
                 <>
-                  <h2 style={{ margin: '0 0 16px', fontSize: 20 }}>System & Data</h2>
+                  <h2 style={{ margin: '0 0 8px', fontSize: 19, fontWeight: 700, color: 'var(--text)' }}>System & Data</h2>
                   
                   <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-                    <label style={{ fontSize: 13, color: 'var(--text-muted)' }}>Data Retention (Days)</label>
-                    <input type="number" value={settings.sys_dataRetentionDays} onChange={e => handleChange('sys_dataRetentionDays', e.target.value)} style={{ padding: '10px 14px', borderRadius: 8, background: 'var(--bg-surface)', border: '1px solid var(--card-border)', color: 'var(--text-primary)', width: 200, outline: 'none' }} />
+                    <label style={{ fontSize: 13, color: 'var(--muted)', fontWeight: 600 }}>Data Retention (Days)</label>
+                    <input type="number" value={settings.sys_dataRetentionDays} onChange={e => handleChange('sys_dataRetentionDays', e.target.value)} className="sylva-input" style={{ maxWidth: 200 }} />
                   </div>
                   
-                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '16px', background: 'var(--bg-surface)', borderRadius: 8, border: '1px solid var(--card-border)', marginTop: 24 }}>
+                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 12, padding: 16, background: 'var(--well)', borderRadius: 12, border: '1px solid var(--line)', marginTop: 12 }}>
                     <div>
-                      <div style={{ fontWeight: 600 }}>Database Backup</div>
-                      <div style={{ fontSize: 13, color: 'var(--text-muted)', marginTop: 4 }}>Trigger a manual PostgreSQL dump to secure storage.</div>
+                      <div style={{ fontWeight: 650, color: 'var(--text)' }}>Database Backup</div>
+                      <div style={{ fontSize: 13, color: 'var(--muted)', marginTop: 4 }}>Trigger a manual PostgreSQL dump to secure storage.</div>
                     </div>
-                    <button style={{ padding: '8px 16px', background: 'var(--brand-bg)', border: 'none', borderRadius: 6, color: 'var(--text-primary)', cursor: 'pointer', fontSize: 13, fontWeight: 600 }}>Backup Now</button>
+                    <button type="button" className="sylva-btn sylva-btn--sm sylva-btn--glass">Backup Now</button>
                   </div>
                 </>
               )}

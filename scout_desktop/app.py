@@ -1486,9 +1486,10 @@ class ScoutDesktopApp:
                 logger.debug("UIA text extraction failed: %s (falling back to OCR)", uia_err)
 
         # Layer 2: Fall back to OCR with image preprocessing
-        if not uia_used and capture_item and os.path.exists(capture_item.file_path):
+        profile_frame = bool(re.search(r"linkedin\.com/in/[^/?#]+", page_url or "", re.I))
+        if (not uia_used or profile_frame) and capture_item and os.path.exists(capture_item.file_path):
             ocr_target_path = capture_item.file_path
-            if bbox:
+            if bbox and not profile_frame:
                 bx1, by1, bx2, by2 = bbox
                 box_area = (bx2 - bx1) * (by2 - by1)
                 total_area = img.width * img.height
@@ -1507,7 +1508,14 @@ class ScoutDesktopApp:
                     except Exception as ce:
                         logger.debug("Regional crop failed, falling back to full frame: %s", ce)
 
-            ocr_lines = self.ocr_engine.extract_text_from_image(ocr_target_path)
+            name = (uia_candidate or {}).get("canonical_name") or (page_title or "").split("|")[0].strip()
+            name = re.sub(r"^\(\d+\)\s*", "", name)
+            image_lines = self.ocr_engine.extract_text_from_image(ocr_target_path, name if profile_frame else "")
+            if uia_used:
+                from scout_desktop.extractor.profile_frame_text import supplement_profile_text
+                ocr_lines = supplement_profile_text(ocr_lines, image_lines, name)
+            else:
+                ocr_lines = image_lines
             if ocr_target_path != capture_item.file_path and os.path.exists(ocr_target_path):
                 try:
                     os.remove(ocr_target_path)
@@ -1594,6 +1602,7 @@ class ScoutDesktopApp:
                     })
 
                 staged_contact = c.to_staged_contact_dict()
+                staged_contact["header_fields"] = getattr(c, "header_fields", {})
                 staged_contact["capture_id"] = capture_id
                 staged_contact["source_url"] = page_url
                 staged_contact["source_page_title"] = page_title

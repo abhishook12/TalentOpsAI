@@ -20,7 +20,9 @@ sys.path.insert(0, r"C:\TalentOpsAI")
 from harness.hub import harness_hub
 from harness.command_engine import command_engine
 
-router = APIRouter(tags=["Platform Automation Harness"])
+from ..services.auth_service import require_admin
+
+router = APIRouter(tags=["Platform Automation Harness"], dependencies=[Depends(require_admin)])
 
 
 class CandidateFlowRequest(BaseModel):

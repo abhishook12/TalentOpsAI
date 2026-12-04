@@ -541,9 +541,11 @@ def get_detailed_scout_user_profile(db: Session, user_id: int) -> Dict[str, Any]
         ExtensionDiscoveryEvent.owner_user_id == user_id
     ).order_by(desc(ExtensionDiscoveryEvent.created_at)).all(), [])
 
-    staging = _safe_query(lambda: db.query(DiscoveryStaging).filter(
+    staging_counts = dict(_safe_query(lambda: db.query(
+        DiscoveryStaging.processing_status, sqlfunc.count()
+    ).filter(
         DiscoveryStaging.owner_user_id == user_id
-    ).order_by(desc(DiscoveryStaging.created_at)).all(), [])
+    ).group_by(DiscoveryStaging.processing_status).all(), []))
 
     # Devices details (Only active contributing, online, offline, or paired devices)
     devices_list = []
@@ -579,12 +581,12 @@ def get_detailed_scout_user_profile(db: Session, user_id: int) -> Dict[str, Any]
         })
 
     # Contribution calculations
-    raw_observations = sum(d.total_submitted for d in devices) or len(staging)
+    raw_observations = sum(d.total_submitted for d in devices) or sum(staging_counts.values())
     new_people = sum(1 for e in events if e.db_action == "NEW_DISCOVERY")
     enriched_people = sum(1 for e in events if e.db_action == "ENRICHED")
     duplicates = sum(1 for e in events if e.db_action == "PREVIOUSLY_KNOWN")
-    quarantined = sum(1 for s in staging if s.processing_status in ("review", "conflict", "quarantined"))
-    rejected = sum(1 for s in staging if s.processing_status == "rejected")
+    quarantined = sum(staging_counts.get(status, 0) for status in ("review", "conflict", "quarantined"))
+    rejected = staging_counts.get("rejected", 0)
     accepted = new_people + enriched_people
 
     fields_added = 0

@@ -28,22 +28,6 @@ export default defineConfig({
   build: {
     target: 'es2022',
     cssCodeSplit: true,
-    rollupOptions: {
-      output: {
-        manualChunks(id) {
-          if (id.includes('node_modules')) {
-            if (id.includes('lucide-react')) return 'icons-vendor'
-            if (id.includes('/node_modules/react/') || id.includes('/node_modules/react-dom/') || id.includes('/node_modules/scheduler/') || id.includes('@tanstack/react-router') || id.includes('react-router')) return 'react-vendor'
-            if (id.includes('recharts') || id.includes('d3-')) return 'charts-vendor'
-            if (id.includes('@tiptap') || id.includes('prosemirror') || id.includes('tiptap')) return 'editor-vendor'
-            if (id.includes('framer-motion')) return 'animation-vendor'
-            if (id.includes('xlsx')) return 'xlsx-vendor'
-            if (id.includes('axios') || id.includes('@tanstack/react-query')) return 'data-vendor'
-            return 'vendor'
-          }
-        }
-      }
-    },
     chunkSizeWarningLimit: 500
   },
   test: {

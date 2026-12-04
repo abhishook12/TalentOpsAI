@@ -24,6 +24,7 @@ from scout_desktop.extractor.patterns import (
     clean_title_and_company,
     clean_job_title,
     classify_semantic_entity,
+    is_valid_location,
     SECTION_HEADERS,
     WORKPLACE_TYPES_SET,
     BROWSER_CHROME_NOISE,
@@ -110,6 +111,8 @@ class FieldClassifier:
             or t_low in BROWSER_CHROME_NOISE
             or t_low in QUALIFICATION_AND_REQUIREMENT_WORDS
             or any(c in CHECKMARK_AND_STATUS_SYMBOLS for c in text)
+            or re.search(r"\b(?:followed\s+by|mutual\s+connections?|\d+\+?\s*connections?|connections?\s+in\s+common|people\s+you\s+may)\b", t_low)
+            or re.match(r"^\d+\+?\s*(?:connections?|followers?)$", t_low)
             or re.match(r"^(?:all|every|other|another|any)\s+(?:bookmarks?|tabs?|windows?|files?|profiles?|candidates?|pages?|apps?|tools?|items?|results?|shortcuts?|folders?)$", t_low)
         ):
             return True
@@ -259,6 +262,13 @@ class FieldClassifier:
                                             break
         # Pass 3: Inspect Header lines for company (e.g. right-side company card on LinkedIn header)
         # Handles cases where headline is title-only (e.g. "Staffing Advisor") and user has not scrolled to Experience yet
+        rail_comp = cls.extract_linkedin_affiliation_company(header_lines)
+        if rail_comp:
+            has_explicit_at = any(re.search(r"\b(?:at|@)\b", l, re.IGNORECASE) for l in search_lines)
+            if not best_company or not has_explicit_at:
+                best_company = rail_comp
+                comp_conf = 0.95
+
         if not best_company and header_lines:
             for line in header_lines:
                 if cls.is_ui_noise(line):
@@ -272,6 +282,52 @@ class FieldClassifier:
                         break
 
         return best_title, title_conf, best_company, comp_conf
+
+    @classmethod
+    def extract_linkedin_affiliation_company(cls, lines: List[str]) -> Optional[str]:
+        """
+        Extracts company name from compact LinkedIn affiliation rail lines.
+        Prioritizes:
+        1. Explicit '+ N more' LinkedIn affiliation pills (e.g. 'Temporary Staffing Professionals + 1 more')
+        2. Verified corporate business entities (confidence >= 0.85)
+        3. General valid non-title company names
+        """
+        # Pass 1: Prioritize explicit '+ N more' LinkedIn affiliation pills
+        for line in lines:
+            if not line or cls.is_ui_noise(line) or "|" in line:
+                continue
+            if re.search(r"\+\s*\d+\s+more\b", line, re.IGNORECASE):
+                cl_raw = re.sub(r"\s*\+\s*\d+\s*(?:more)?\b.*$", "", line, flags=re.IGNORECASE).strip()
+                cl_raw = re.sub(r"\s*[-–—·•|,.:/\\]+\s*[Cc]ontact\s*[Ii]nfo.*$", "", cl_raw).strip()
+                cl_raw = re.sub(r"[\s\-_–—·•|:;.,]+$", "", cl_raw).strip()
+                cand = clean_company_name(cl_raw)
+                if cand and is_valid_company_name(cand) and not is_valid_location(cand):
+                    return cand
+
+        # Pass 2: Strong corporate entity markers (confidence >= 0.85)
+        for line in lines:
+            if not line or cls.is_ui_noise(line) or "|" in line:
+                continue
+            cl_raw = re.sub(r"\s*\+\s*\d+\s*(?:more)?\b.*$", "", line, flags=re.IGNORECASE).strip()
+            cl_raw = re.sub(r"\s*[-–—·•|,.:/\\]+\s*[Cc]ontact\s*[Ii]nfo.*$", "", cl_raw).strip()
+            cl_raw = re.sub(r"[\s\-_–—·•|:;.,]+$", "", cl_raw).strip()
+            cand = clean_company_name(cl_raw)
+            if cand and is_valid_company_name(cand) and not is_valid_location(cand):
+                se = classify_semantic_entity(cand)
+                if se.get("entity_type") == "COMPANY" and se.get("confidence", 0) >= 0.85:
+                    return cand
+
+        # Pass 3: General fallback
+        for line in lines:
+            if not line or cls.is_ui_noise(line) or "|" in line:
+                continue
+            cl_raw = re.sub(r"\s*\+\s*\d+\s*(?:more)?\b.*$", "", line, flags=re.IGNORECASE).strip()
+            cl_raw = re.sub(r"\s*[-–—·•|,.:/\\]+\s*[Cc]ontact\s*[Ii]nfo.*$", "", cl_raw).strip()
+            cl_raw = re.sub(r"[\s\-_–—·•|:;.,]+$", "", cl_raw).strip()
+            cand = clean_company_name(cl_raw)
+            if cand and is_valid_company_name(cand) and not is_plausible_title(cand) and not is_valid_location(cand):
+                return cand
+        return None
 
     @classmethod
     def extract_canonical_profile_url(cls, raw_url: Optional[str], platform: str = "LINKEDIN") -> Tuple[Optional[str], float]:

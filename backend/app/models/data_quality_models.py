@@ -122,13 +122,16 @@ class CompanyMaster(Base):
 
 class CompanyAlias(Base):
     """
-    Known aliases mapping variant names to the canonical company master.
+    Known aliases mapping variant names to canonical companies (`companies`) and/or `company_masters`.
     """
     __tablename__ = "company_aliases"
 
     id = Column(Integer, primary_key=True, index=True)
-    company_master_id = Column(Integer, ForeignKey("company_masters.id", ondelete="CASCADE"), nullable=False)
+    company_master_id = Column(Integer, ForeignKey("company_masters.id", ondelete="CASCADE"), nullable=True)
+    company_id = Column(Integer, ForeignKey("companies.company_id", ondelete="CASCADE"), nullable=True, index=True)
     alias_name = Column(String(255), nullable=False, index=True)
+    alias = Column(String(255), nullable=True, index=True)
+    normalized_alias = Column(String(255), nullable=True, index=True)
     source = Column(String(100), default="system")
     confidence = Column(Float, default=0.90)
     created_at = Column(DateTime, server_default=func.now())

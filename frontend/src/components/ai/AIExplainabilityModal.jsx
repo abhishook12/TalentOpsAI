@@ -1,18 +1,18 @@
 import React, { useState } from 'react'
 import { toast } from 'react-hot-toast'
+import { Sparkles, Check, ThumbsUp, ThumbsDown } from 'lucide-react'
 import api from '../../services/api'
 import EvidenceBadge from './EvidenceBadge'
+import { SylvaDialog, SylvaButton } from '../sylva'
 
 /**
  * Deep Explainability Modal ("Why?" Engine)
- * Implements IBM Explainable AI and NIST Trustworthy AI guidelines.
- * Decomposes composite rankings into transparent dimensions and records recruiter feedback.
  */
 export default function AIExplainabilityModal({ isOpen, onClose, explanationData, candidateId }) {
   const [submitting, setSubmitting] = useState(false)
   const [feedbackSent, setFeedbackSent] = useState(false)
   const [feedbackCategory, setFeedbackCategory] = useState('')
-  const [feedbackNotes, setFeedbackNotes] = useState('')
+  const [feedbackNotes] = useState('')
 
   if (!isOpen || !explanationData) return null
 
@@ -23,7 +23,7 @@ export default function AIExplainabilityModal({ isOpen, onClose, explanationData
     confidence_tier = 'High',
     breakdown = {},
     evidence = [],
-    provenance = {}
+    provenance = {},
   } = explanationData
 
   const handleFeedback = async (isPositive) => {
@@ -35,7 +35,7 @@ export default function AIExplainabilityModal({ isOpen, onClose, explanationData
         is_positive: isPositive,
         feedback_category: feedbackCategory || (isPositive ? 'USEFUL' : 'INCORRECT'),
         user_notes: feedbackNotes || undefined,
-        original_data: explanationData
+        original_data: explanationData,
       })
       setFeedbackSent(true)
       toast.success(isPositive ? 'Feedback recorded: Marked useful!' : 'Feedback recorded: AI will adjust future recommendations.')
@@ -48,126 +48,72 @@ export default function AIExplainabilityModal({ isOpen, onClose, explanationData
   }
 
   return (
-    <div
-      style={{
-        position: 'fixed',
-        top: 0,
-        left: 0,
-        right: 0,
-        bottom: 0,
-        backgroundColor: 'rgba(5, 8, 15, 0.85)',
-        backdropFilter: 'blur(6px)',
-        zIndex: 9999,
-        display: 'flex',
-        alignItems: 'center',
-        justifyContent: 'center',
-        padding: '20px',
-        animation: 'fadeIn 0.15s ease-out'
-      }}
-      onClick={onClose}
+    <SylvaDialog
+      isOpen={isOpen}
+      onClose={onClose}
+      maxWidth={680}
+      title={`Why was ${candidate_name} ranked here?`}
+      subtitle={
+        <span style={{ display: 'inline-flex', alignItems: 'center', gap: 8, marginTop: 2 }}>
+          <Sparkles size={13} style={{ color: 'var(--tone-lime-ink)' }} />
+          <span>Explainability Engine</span>
+          <EvidenceBadge status={provenance.profile_status || 'OBSERVED'} confidence={confidence} />
+        </span>
+      }
     >
-      <div
-        style={{
-          width: '100%',
-          maxWidth: '680px',
-          maxHeight: '90vh',
-          overflowY: 'auto',
-          backgroundColor: 'var(--bg-card, #121214)',
-          border: '1px solid var(--border-ai, rgba(161, 161, 170, 0.35))',
-          borderRadius: '12px',
-          boxShadow: '0 20px 40px -15px rgba(0, 0, 0, 0.7), 0 0 25px rgba(161, 161, 170, 0.15)',
-          padding: '24px',
-          color: 'var(--text-primary, #fafafa)',
-          display: 'flex',
-          flexDirection: 'column',
-          gap: '20px'
-        }}
-        onClick={(e) => e.stopPropagation()}
-      >
-        {/* Header */}
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', borderBottom: '1px solid var(--border, #232326)', paddingBottom: '16px' }}>
-          <div>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '4px' }}>
-              <span style={{ fontSize: '14px', color: '#a1a1aa' }}>✦</span>
-              <span style={{ fontSize: '11px', fontWeight: 800, textTransform: 'uppercase', letterSpacing: '0.08em', color: '#a1a1aa' }}>
-                Explainability Engine
-              </span>
-              <EvidenceBadge status={provenance.profile_status || 'OBSERVED'} confidence={confidence} />
-            </div>
-            <h2 style={{ fontSize: '20px', fontWeight: 800, margin: 0, color: 'var(--text-primary)' }}>
-              Why was {candidate_name} ranked here?
-            </h2>
-          </div>
-          <button
-            onClick={onClose}
-            style={{
-              background: 'transparent',
-              border: 'none',
-              color: 'var(--text-secondary, #a1a1aa)',
-              fontSize: '20px',
-              cursor: 'pointer',
-              padding: '4px 8px',
-              borderRadius: '6px'
-            }}
-          >
-            ✕
-          </button>
-        </div>
-
-        {/* Overall Score Badge */}
+      <div style={{ display: 'flex', flexDirection: 'column', gap: 18 }}>
         <div
           style={{
             display: 'flex',
             alignItems: 'center',
             justifyContent: 'space-between',
-            background: 'linear-gradient(135deg, rgba(161, 161, 170, 0.08), rgba(228, 228, 231, 0.05))',
-            border: '1px solid rgba(161, 161, 170, 0.2)',
-            borderRadius: '10px',
-            padding: '16px 20px'
+            background: 'var(--tone-lime-bg)',
+            border: '1px solid color-mix(in srgb, var(--accent) 35%, transparent)',
+            borderRadius: 'var(--radius-sm)',
+            padding: '14px 18px',
           }}
         >
           <div>
-            <div style={{ fontSize: '12px', color: 'var(--text-secondary)', fontWeight: 600, textTransform: 'uppercase' }}>
+            <div style={{ fontSize: 11.5, color: 'var(--text-secondary)', fontWeight: 600, textTransform: 'uppercase' }}>
               Overall Calibrated Match Score
             </div>
-            <div style={{ fontSize: '28px', fontWeight: 900, color: '#e4e4e7', marginTop: '2px' }}>
-              {overall_score}<span style={{ fontSize: '16px', color: 'var(--text-secondary)' }}>/100</span>
+            <div style={{ fontSize: 28, fontWeight: 700, color: 'var(--text-primary)', marginTop: 2 }}>
+              {overall_score}<span style={{ fontSize: 15, color: 'var(--text-muted)' }}>/100</span>
             </div>
           </div>
           <div style={{ textAlign: 'right' }}>
-            <div style={{ fontSize: '11px', color: 'var(--text-secondary)', fontWeight: 600, textTransform: 'uppercase' }}>
+            <div style={{ fontSize: 11, color: 'var(--text-secondary)', fontWeight: 600, textTransform: 'uppercase' }}>
               Confidence Tier
             </div>
-            <div style={{ fontSize: '16px', fontWeight: 800, color: '#ffffff', marginTop: '2px' }}>
+            <div style={{ fontSize: 15, fontWeight: 700, color: 'var(--tone-lime-ink)', marginTop: 2 }}>
               {confidence_tier} ({Math.round(confidence * 100)}%)
             </div>
           </div>
         </div>
 
-        {/* Multidimensional Factor Decomposition */}
         <div>
-          <div style={{ fontSize: '12px', fontWeight: 800, textTransform: 'uppercase', letterSpacing: '0.06em', color: 'var(--text-secondary)', marginBottom: '12px' }}>
+          <div style={{ fontSize: 11.5, fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.06em', color: 'var(--text-muted)', marginBottom: 10 }}>
             Multidimensional Score Decomposition
           </div>
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
             {Object.entries(breakdown).map(([key, item]) => (
-              <div key={key} style={{ display: 'grid', gridTemplateColumns: '180px 1fr 45px', alignItems: 'center', gap: '12px', fontSize: '13px' }}>
+              <div key={key} style={{ display: 'grid', gridTemplateColumns: 'minmax(130px, 180px) 1fr 44px', alignItems: 'center', gap: 12, fontSize: 12.5 }}>
                 <div style={{ display: 'flex', flexDirection: 'column' }}>
                   <span style={{ fontWeight: 600, color: 'var(--text-primary)' }}>{item.label}</span>
-                  <span style={{ fontSize: '10px', color: 'var(--text-secondary)' }}>Weight: {item.weight}</span>
+                  <span style={{ fontSize: 10.5, color: 'var(--text-muted)' }}>Weight: {item.weight}</span>
                 </div>
-                <div style={{ height: '8px', backgroundColor: 'var(--border, #232326)', borderRadius: '4px', overflow: 'hidden' }}>
+                <div style={{ height: 8, background: 'var(--pill-bg)', borderRadius: 999, overflow: 'hidden' }}>
                   <div
                     style={{
                       height: '100%',
                       width: `${item.score}%`,
-                      background: item.score >= 90 ? 'linear-gradient(90deg, #e4e4e7, #a1a1aa)' : 'linear-gradient(90deg, #a1a1aa, #a1a1aa)',
-                      borderRadius: '4px',
-                      transition: 'width 0.6s ease'
+                      background: item.score >= 90 ? 'var(--accent)' : 'var(--sky)',
+                      borderRadius: 999,
+                      transition: 'width 0.5s ease',
                     }}
                   />
                 </div>
-                <div style={{ textAlign: 'right', fontWeight: 700, color: '#e4e4e7' }}>
+                <div style={{ textAlign: 'right', fontWeight: 700, color: 'var(--text-primary)' }}>
                   {item.score}%
                 </div>
               </div>
@@ -175,120 +121,78 @@ export default function AIExplainabilityModal({ isOpen, onClose, explanationData
           </div>
         </div>
 
-        {/* Evidence & Grounding Trail */}
         <div>
-          <div style={{ fontSize: '12px', fontWeight: 800, textTransform: 'uppercase', letterSpacing: '0.06em', color: 'var(--text-secondary)', marginBottom: '10px' }}>
+          <div style={{ fontSize: 11.5, fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.06em', color: 'var(--text-muted)', marginBottom: 8 }}>
             Concrete Corroborating Evidence
           </div>
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
             {evidence.map((fact, idx) => (
               <div
                 key={idx}
                 style={{
                   display: 'flex',
                   alignItems: 'flex-start',
-                  gap: '8px',
-                  fontSize: '12px',
-                  lineHeight: '1.5',
-                  backgroundColor: 'rgba(255, 255, 255, 0.02)',
-                  border: '1px solid var(--border, #232326)',
-                  borderRadius: '6px',
-                  padding: '8px 12px'
+                  gap: 8,
+                  fontSize: 12.5,
+                  lineHeight: 1.5,
+                  background: 'var(--bg-elevated)',
+                  border: '1px solid var(--card-border)',
+                  borderRadius: 'var(--radius-sm)',
+                  padding: '8px 12px',
                 }}
               >
-                <span style={{ color: '#e4e4e7', fontWeight: 800 }}>✓</span>
+                <Check size={14} style={{ color: 'var(--tone-lime-ink)', flexShrink: 0, marginTop: 2 }} />
                 <span style={{ color: 'var(--text-secondary)' }}>{fact}</span>
               </div>
             ))}
           </div>
         </div>
 
-        {/* Provenance & Calibrated Data Badges */}
-        <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap', alignItems: 'center' }}>
-          <span style={{ fontSize: '11px', fontWeight: 700, color: 'var(--text-secondary)' }}>Attribution:</span>
+        <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
+          <span style={{ fontSize: 11.5, fontWeight: 600, color: 'var(--text-muted)' }}>Attribution:</span>
           <EvidenceBadge status={provenance.email_status || 'VERIFIED'} size="sm" />
           <EvidenceBadge status={provenance.phone_status || 'INFERRED'} size="sm" />
-          <span style={{ fontSize: '11px', color: 'var(--text-secondary)', marginLeft: 'auto' }}>
+          <span style={{ fontSize: 11.5, color: 'var(--text-muted)', marginLeft: 'auto' }}>
             Source: {provenance.source || 'TalentOps Scout Fusion'}
           </span>
         </div>
 
-        {/* Human Recruiter Feedback Loop */}
-        <div
-          style={{
-            borderTop: '1px solid var(--border, #232326)',
-            paddingTop: '16px',
-            display: 'flex',
-            flexDirection: 'column',
-            gap: '10px'
-          }}
-        >
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-            <span style={{ fontSize: '12px', fontWeight: 700, color: 'var(--text-secondary)' }}>
+        <div style={{ borderTop: '1px solid var(--card-border)', paddingTop: 14, display: 'flex', flexDirection: 'column', gap: 10 }}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 8 }}>
+            <span style={{ fontSize: 12.5, fontWeight: 600, color: 'var(--text-secondary)' }}>
               Is this score evaluation accurate?
             </span>
             {feedbackSent ? (
-              <span style={{ fontSize: '12px', color: '#ffffff', fontWeight: 700 }}>
-                ✓ Thank you! Evaluation recorded.
+              <span style={{ fontSize: 12.5, color: 'var(--tone-lime-ink)', fontWeight: 700, display: 'inline-flex', alignItems: 'center', gap: 5 }}>
+                <Check size={14} /> Evaluation recorded.
               </span>
             ) : (
-              <div style={{ display: 'flex', gap: '8px' }}>
-                <button
-                  disabled={submitting}
-                  onClick={() => handleFeedback(true)}
-                  style={{
-                    display: 'flex',
-                    alignItems: 'center',
-                    gap: '5px',
-                    padding: '6px 14px',
-                    fontSize: '12px',
-                    fontWeight: 700,
-                    borderRadius: '6px',
-                    border: '1px solid rgba(255, 255, 255, 0.08)',
-                    backgroundColor: 'rgba(255, 255, 255, 0.08)',
-                    color: '#ffffff',
-                    cursor: 'pointer'
-                  }}
-                >
-                  👍 Useful
-                </button>
-                <button
-                  disabled={submitting}
-                  onClick={() => handleFeedback(false)}
-                  style={{
-                    display: 'flex',
-                    alignItems: 'center',
-                    gap: '5px',
-                    padding: '6px 14px',
-                    fontSize: '12px',
-                    fontWeight: 700,
-                    borderRadius: '6px',
-                    border: '1px solid rgba(228, 25, 55, 0.35)',
-                    backgroundColor: 'rgba(239, 68, 68, 0.1)',
-                    color: '#e41937',
-                    cursor: 'pointer'
-                  }}
-                >
-                  👎 Needs Correction
-                </button>
+              <div style={{ display: 'flex', gap: 8 }}>
+                <SylvaButton type="button" variant="glass" size="sm" disabled={submitting} onClick={() => handleFeedback(true)} icon={ThumbsUp}>
+                  Useful
+                </SylvaButton>
+                <SylvaButton type="button" variant="danger" size="sm" disabled={submitting} onClick={() => handleFeedback(false)} icon={ThumbsDown}>
+                  Needs Correction
+                </SylvaButton>
               </div>
             )}
           </div>
 
           {!feedbackSent && (
-            <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap', marginTop: '4px' }}>
+            <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
               {['Wrong Seniority', 'Wrong Company', 'Outdated Profile', 'Missing Skills', 'Location Mismatch'].map((reason) => (
                 <button
                   key={reason}
+                  type="button"
                   onClick={() => setFeedbackCategory(reason)}
                   style={{
-                    padding: '3px 8px',
-                    fontSize: '10px',
-                    borderRadius: '4px',
-                    border: feedbackCategory === reason ? '1px solid #a1a1aa' : '1px solid var(--border, #232326)',
-                    backgroundColor: feedbackCategory === reason ? 'rgba(161, 161, 170, 0.2)' : 'transparent',
-                    color: feedbackCategory === reason ? '#a1a1aa' : 'var(--text-secondary)',
-                    cursor: 'pointer'
+                    padding: '4px 10px',
+                    fontSize: 11,
+                    borderRadius: 999,
+                    border: feedbackCategory === reason ? '1px solid var(--accent)' : '1px solid var(--card-border)',
+                    background: feedbackCategory === reason ? 'var(--tone-lime-bg)' : 'transparent',
+                    color: feedbackCategory === reason ? 'var(--tone-lime-ink)' : 'var(--text-secondary)',
+                    cursor: 'pointer',
                   }}
                 >
                   {reason}
@@ -298,6 +202,6 @@ export default function AIExplainabilityModal({ isOpen, onClose, explanationData
           )}
         </div>
       </div>
-    </div>
+    </SylvaDialog>
   )
 }

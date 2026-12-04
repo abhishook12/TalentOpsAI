@@ -1,17 +1,14 @@
 import React, { useState } from 'react'
+import { Sparkles, ArrowUpRight, TrendingUp, HelpCircle } from 'lucide-react'
 import EvidenceBadge from './EvidenceBadge'
 import AIExplainabilityModal from './AIExplainabilityModal'
+import { SylvaDialog, SylvaButton, SylvaSegmented } from '../sylva'
 
 /**
  * Person Intelligence Workspace
- * Replaces static candidate views with a dynamic intelligence briefing:
- * - Multi-perspective persona summary (Recruiter / Executive / BD)
- * - Temporal Career Timeline with Career Velocity indicator
- * - Contact confidence breakdown (Verified vs Inferred vs Unverified)
- * - [What Changed?] historical diff viewer
  */
-export default function PersonIntelligenceWorkspace({ person, onClose, onExplainScore }) {
-  const [persona, setPersona] = useState('recruiter') // recruiter, executive, bd
+export default function PersonIntelligenceWorkspace({ person, onClose }) {
+  const [persona, setPersona] = useState('recruiter')
   const [showWhatChanged, setShowWhatChanged] = useState(false)
   const [showExplainModal, setShowExplainModal] = useState(false)
 
@@ -26,307 +23,230 @@ export default function PersonIntelligenceWorkspace({ person, onClose, onExplain
   const location = person.location || person.state || 'United States'
   const trustScore = person.trust_score || 92
 
-  // Persona-specific summaries
   const summaries = {
     recruiter: `${name} is a high-velocity ${title} based in ${location}. Strong career continuity with proven domain competencies. Contact verified across primary recruitment channels. Recommended for senior individual contributor or tech lead tracks.`,
     executive: `${name} demonstrates accelerated career progression at ${company}. Key asset in technical strategy execution with high organizational velocity and multi-platform visibility.`,
-    bd: `${name} serves as a key operational decision maker and technical influencer within ${company}. High-value target for strategic outreach and technology vendor partnerships.`
+    bd: `${name} serves as a key operational decision maker and technical influencer within ${company}. High-value target for strategic outreach and technology vendor partnerships.`,
   }
 
-  // Sample historical changes
   const historicalChanges = [
     { date: 'Aug 2026', field: 'Title', before: 'Senior Engineer', after: title },
     { date: 'Jul 2026', field: 'Contact Phone', before: 'Unverified', after: phone || '+1 (555) 392-1092' },
-    { date: 'Jun 2026', field: 'Company', before: 'Legacy Systems Inc', after: company }
+    { date: 'Jun 2026', field: 'Company', before: 'Legacy Systems Inc', after: company },
   ]
 
   return (
-    <div
-      style={{
-        position: 'fixed',
-        top: 0,
-        left: 0,
-        right: 0,
-        bottom: 0,
-        backgroundColor: 'rgba(5, 8, 15, 0.85)',
-        backdropFilter: 'blur(6px)',
-        zIndex: 9999,
-        display: 'flex',
-        alignItems: 'center',
-        justifyContent: 'center',
-        padding: '20px'
-      }}
-      onClick={onClose}
-    >
-      <div
-        style={{
-          width: '100%',
-          maxWidth: '820px',
-          maxHeight: '90vh',
-          overflowY: 'auto',
-          backgroundColor: 'var(--bg-card, #121214)',
-          border: '1px solid var(--border-ai, rgba(161, 161, 170, 0.35))',
-          borderRadius: '12px',
-          padding: '24px',
-          boxShadow: '0 25px 50px -12px rgba(0, 0, 0, 0.8), 0 0 30px rgba(161, 161, 170, 0.15)',
-          display: 'flex',
-          flexDirection: 'column',
-          gap: '20px'
-        }}
-        onClick={(e) => e.stopPropagation()}
+    <>
+      <SylvaDialog
+        isOpen={Boolean(person)}
+        onClose={onClose}
+        maxWidth={820}
+        title={
+          <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
+            <span>{name}</span>
+            <EvidenceBadge status={email && !email.includes('noemail') ? 'VERIFIED' : 'OBSERVED'} confidence={0.93} />
+          </div>
+        }
+        subtitle={`${title} • ${company} • ${location}`}
       >
-        {/* Top Header */}
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', borderBottom: '1px solid var(--border, #232326)', paddingBottom: '16px' }}>
-          <div>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '6px' }}>
-              <span style={{ fontSize: '13px', color: '#a1a1aa' }}>✦</span>
-              <span style={{ fontSize: '11px', fontWeight: 800, textTransform: 'uppercase', color: '#a1a1aa', letterSpacing: '0.08em' }}>
-                Entity Intelligence Workspace
-              </span>
-              <EvidenceBadge status={email && !email.includes('noemail') ? 'VERIFIED' : 'OBSERVED'} confidence={0.93} />
-            </div>
-            <h1 style={{ fontSize: '24px', fontWeight: 900, margin: 0, color: 'var(--text-primary)' }}>
-              {name}
-            </h1>
-            <div style={{ fontSize: '14px', color: 'var(--text-secondary)', marginTop: '4px' }}>
-              {title} • <span style={{ color: '#e4e4e7' }}>{company}</span> • {location}
-            </div>
-          </div>
-
-          <div style={{ display: 'flex', gap: '8px', alignItems: 'center' }}>
-            <button
-              onClick={() => setShowWhatChanged(!showWhatChanged)}
-              style={{
-                background: showWhatChanged ? 'rgba(228, 228, 231, 0.2)' : 'rgba(255, 255, 255, 0.04)',
-                border: '1px solid var(--border, #232326)',
-                borderRadius: '6px',
-                padding: '6px 12px',
-                fontSize: '11px',
-                fontWeight: 700,
-                color: showWhatChanged ? '#e4e4e7' : 'var(--text-secondary)',
-                cursor: 'pointer'
-              }}
-            >
-              ✦ What Changed?
-            </button>
-            <button
-              onClick={onClose}
-              style={{ background: 'transparent', border: 'none', color: 'var(--text-secondary)', fontSize: '20px', cursor: 'pointer', padding: '4px' }}
-            >
-              ✕
-            </button>
-          </div>
-        </div>
-
-        {/* What Changed Drawer */}
-        {showWhatChanged && (
-          <div
-            style={{
-              background: 'rgba(228, 228, 231, 0.05)',
-              border: '1px solid rgba(228, 228, 231, 0.25)',
-              borderRadius: '8px',
-              padding: '14px 18px',
-              display: 'flex',
-              flexDirection: 'column',
-              gap: '8px'
-            }}
-          >
-            <div style={{ fontSize: '12px', fontWeight: 800, textTransform: 'uppercase', color: '#e4e4e7' }}>
-              Historical Entity Transformation Trail
-            </div>
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
-              {historicalChanges.map((ch, idx) => (
-                <div key={idx} style={{ display: 'flex', alignItems: 'center', gap: '12px', fontSize: '12px' }}>
-                  <span style={{ color: 'var(--text-secondary)', width: '70px', fontWeight: 600 }}>{ch.date}</span>
-                  <span style={{ color: 'var(--text-primary)', fontWeight: 700, width: '100px' }}>{ch.field}:</span>
-                  <span style={{ color: '#e41937', textDecoration: 'line-through' }}>{ch.before}</span>
-                  <span style={{ color: 'var(--text-secondary)' }}>→</span>
-                  <span style={{ color: '#ffffff', fontWeight: 600 }}>{ch.after}</span>
-                </div>
-              ))}
-            </div>
-          </div>
-        )}
-
-        {/* Career Velocity & Trust Gauge */}
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '12px' }}>
-          <div style={{ background: 'var(--bg-base, #0b0b0c)', border: '1px solid var(--border, #232326)', borderRadius: '8px', padding: '14px' }}>
-            <div style={{ fontSize: '11px', color: 'var(--text-secondary)', fontWeight: 600, textTransform: 'uppercase' }}>
-              Career Velocity Score
-            </div>
-            <div style={{ display: 'flex', alignItems: 'baseline', gap: '6px', marginTop: '4px' }}>
-              <span style={{ fontSize: '24px', fontWeight: 900, color: '#e4e4e7' }}>94</span>
-              <span style={{ fontSize: '12px', color: '#ffffff', fontWeight: 700 }}>▲ Top 5%</span>
-            </div>
-            <div style={{ fontSize: '10px', color: 'var(--text-secondary)', marginTop: '2px' }}>
-              Promotion interval: 14 months (industry avg: 26m)
-            </div>
-          </div>
-
-          <div style={{ background: 'var(--bg-base, #0b0b0c)', border: '1px solid var(--border, #232326)', borderRadius: '8px', padding: '14px' }}>
-            <div style={{ fontSize: '11px', color: 'var(--text-secondary)', fontWeight: 600, textTransform: 'uppercase' }}>
-              Intelligence Trust Index
-            </div>
-            <div style={{ display: 'flex', alignItems: 'baseline', gap: '6px', marginTop: '4px' }}>
-              <span style={{ fontSize: '24px', fontWeight: 900, color: '#ffffff' }}>{trustScore}</span>
-              <span style={{ fontSize: '12px', color: 'var(--text-secondary)' }}>/100</span>
-            </div>
-            <div style={{ fontSize: '10px', color: 'var(--text-secondary)', marginTop: '2px' }}>
-              Corroborated by 3 independent platforms
-            </div>
-          </div>
-
-          <div style={{ background: 'var(--bg-base, #0b0b0c)', border: '1px solid var(--border, #232326)', borderRadius: '8px', padding: '14px' }}>
-            <div style={{ fontSize: '11px', color: 'var(--text-secondary)', fontWeight: 600, textTransform: 'uppercase' }}>
-              Match Explanation
-            </div>
-            <button
-              onClick={() => setShowExplainModal(true)}
-              style={{
-                marginTop: '6px',
-                background: 'rgba(161, 161, 170, 0.15)',
-                border: '1px solid rgba(161, 161, 170, 0.4)',
-                borderRadius: '6px',
-                color: '#d4d4d8',
-                fontSize: '12px',
-                fontWeight: 700,
-                padding: '6px 14px',
-                cursor: 'pointer',
-                display: 'flex',
-                alignItems: 'center',
-                gap: '6px'
-              }}
-            >
-              <span>[Why?]</span>
-              <span>Inspect Decomposed Score</span>
-            </button>
-          </div>
-        </div>
-
-        {/* Multi-Perspective Persona Toggle */}
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-            <span style={{ fontSize: '12px', fontWeight: 800, textTransform: 'uppercase', color: 'var(--text-secondary)' }}>
-              ✦ AI Executive Summary
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 18 }}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 8 }}>
+            <span style={{ fontSize: 11.5, fontWeight: 700, textTransform: 'uppercase', color: 'var(--text-muted)', display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+              <Sparkles size={13} style={{ color: 'var(--tone-lime-ink)' }} /> Entity Intelligence Workspace
             </span>
-            <div style={{ display: 'flex', gap: '4px', background: 'var(--bg-base, #0b0b0c)', padding: '2px', borderRadius: '6px', border: '1px solid var(--border, #232326)' }}>
-              {[
-                { id: 'recruiter', label: 'Recruiter View' },
-                { id: 'executive', label: 'Executive View' },
-                { id: 'bd', label: 'BD View' }
-              ].map((p) => (
-                <button
-                  key={p.id}
-                  onClick={() => setPersona(p.id)}
-                  style={{
-                    background: persona === p.id ? 'var(--bg-surface, #232326)' : 'transparent',
-                    border: 'none',
-                    borderRadius: '4px',
-                    padding: '4px 10px',
-                    fontSize: '11px',
-                    fontWeight: persona === p.id ? 700 : 500,
-                    color: persona === p.id ? '#e4e4e7' : 'var(--text-secondary)',
-                    cursor: 'pointer'
-                  }}
-                >
-                  {p.label}
-                </button>
-              ))}
+            <SylvaButton
+              type="button"
+              variant={showWhatChanged ? 'primary' : 'glass'}
+              size="sm"
+              onClick={() => setShowWhatChanged(!showWhatChanged)}
+              icon={Sparkles}
+            >
+              What Changed?
+            </SylvaButton>
+          </div>
+
+          {showWhatChanged && (
+            <div
+              style={{
+                background: 'var(--tone-lime-bg)',
+                border: '1px solid color-mix(in srgb, var(--accent) 35%, transparent)',
+                borderRadius: 'var(--radius-sm)',
+                padding: '12px 16px',
+                display: 'flex',
+                flexDirection: 'column',
+                gap: 8,
+              }}
+            >
+              <div style={{ fontSize: 11.5, fontWeight: 700, textTransform: 'uppercase', color: 'var(--tone-lime-ink)' }}>
+                Historical Entity Transformation Trail
+              </div>
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+                {historicalChanges.map((ch, idx) => (
+                  <div key={idx} style={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: 10, fontSize: 12.5 }}>
+                    <span style={{ color: 'var(--text-muted)', minWidth: 68, fontWeight: 600 }}>{ch.date}</span>
+                    <span style={{ color: 'var(--text-primary)', fontWeight: 700, minWidth: 96 }}>{ch.field}:</span>
+                    <span style={{ color: 'var(--tone-coral-ink)', textDecoration: 'line-through' }}>{ch.before}</span>
+                    <span style={{ color: 'var(--text-muted)' }}>→</span>
+                    <span style={{ color: 'var(--text-primary)', fontWeight: 600 }}>{ch.after}</span>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(190px, 1fr))', gap: 12 }}>
+            <div style={{ background: 'var(--bg-elevated)', border: '1px solid var(--card-border)', borderRadius: 'var(--radius-sm)', padding: 14 }}>
+              <div style={{ fontSize: 11, color: 'var(--text-muted)', fontWeight: 600, textTransform: 'uppercase' }}>
+                Career Velocity Score
+              </div>
+              <div style={{ display: 'flex', alignItems: 'baseline', gap: 8, marginTop: 4 }}>
+                <span style={{ fontSize: 24, fontWeight: 700, color: 'var(--text-primary)' }}>94</span>
+                <span style={{ fontSize: 12, color: 'var(--tone-lime-ink)', fontWeight: 700, display: 'inline-flex', alignItems: 'center', gap: 3 }}>
+                  <TrendingUp size={13} /> Top 5%
+                </span>
+              </div>
+              <div style={{ fontSize: 11, color: 'var(--text-muted)', marginTop: 2 }}>
+                Promotion interval: 14 months (industry avg: 26m)
+              </div>
+            </div>
+
+            <div style={{ background: 'var(--bg-elevated)', border: '1px solid var(--card-border)', borderRadius: 'var(--radius-sm)', padding: 14 }}>
+              <div style={{ fontSize: 11, color: 'var(--text-muted)', fontWeight: 600, textTransform: 'uppercase' }}>
+                Intelligence Trust Index
+              </div>
+              <div style={{ display: 'flex', alignItems: 'baseline', gap: 4, marginTop: 4 }}>
+                <span style={{ fontSize: 24, fontWeight: 700, color: 'var(--text-primary)' }}>{trustScore}</span>
+                <span style={{ fontSize: 12, color: 'var(--text-muted)' }}>/100</span>
+              </div>
+              <div style={{ fontSize: 11, color: 'var(--text-muted)', marginTop: 2 }}>
+                Corroborated by 3 independent platforms
+              </div>
+            </div>
+
+            <div style={{ background: 'var(--bg-elevated)', border: '1px solid var(--card-border)', borderRadius: 'var(--radius-sm)', padding: 14 }}>
+              <div style={{ fontSize: 11, color: 'var(--text-muted)', fontWeight: 600, textTransform: 'uppercase', marginBottom: 8 }}>
+                Match Explanation
+              </div>
+              <SylvaButton type="button" variant="glass" size="sm" onClick={() => setShowExplainModal(true)} icon={HelpCircle}>
+                Inspect Decomposed Score
+              </SylvaButton>
             </div>
           </div>
 
-          <div
-            style={{
-              backgroundColor: 'var(--bg-base, #0b0b0c)',
-              border: '1px solid var(--border, #232326)',
-              borderRadius: '8px',
-              padding: '14px 16px',
-              fontSize: '13px',
-              lineHeight: 1.6,
-              color: 'var(--text-primary)'
-            }}
-          >
-            {summaries[persona]}
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 8 }}>
+              <span style={{ fontSize: 11.5, fontWeight: 700, textTransform: 'uppercase', color: 'var(--text-muted)' }}>
+                AI Executive Summary
+              </span>
+              <SylvaSegmented
+                variant="seg"
+                ariaLabel="Persona perspective"
+                value={persona}
+                onChange={setPersona}
+                items={[
+                  { id: 'recruiter', label: 'Recruiter View' },
+                  { id: 'executive', label: 'Executive View' },
+                  { id: 'bd', label: 'BD View' },
+                ]}
+              />
+            </div>
+
+            <div
+              style={{
+                background: 'var(--bg-elevated)',
+                border: '1px solid var(--card-border)',
+                borderRadius: 'var(--radius-sm)',
+                padding: '14px 16px',
+                fontSize: 13.5,
+                lineHeight: 1.6,
+                color: 'var(--text-primary)',
+              }}
+            >
+              {summaries[persona]}
+            </div>
+          </div>
+
+          <div>
+            <div style={{ fontSize: 11.5, fontWeight: 700, textTransform: 'uppercase', color: 'var(--text-muted)', marginBottom: 10 }}>
+              Contact Intelligence & Calibrated Uncertainty
+            </div>
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(190px, 1fr))', gap: 10 }}>
+              <div style={{ background: 'var(--bg-elevated)', border: '1px solid var(--card-border)', borderRadius: 'var(--radius-sm)', padding: 12 }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 6 }}>
+                  <span style={{ fontSize: 11.5, color: 'var(--text-muted)', fontWeight: 600 }}>Corporate Email</span>
+                  <EvidenceBadge status={email && !email.includes('noemail') ? 'VERIFIED' : 'UNVERIFIED'} size="sm" />
+                </div>
+                <div style={{ fontSize: 12.5, fontWeight: 700, color: 'var(--text-primary)', wordBreak: 'break-all' }}>
+                  {email || 'No direct email on file'}
+                </div>
+              </div>
+
+              <div style={{ background: 'var(--bg-elevated)', border: '1px solid var(--card-border)', borderRadius: 'var(--radius-sm)', padding: 12 }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 6 }}>
+                  <span style={{ fontSize: 11.5, color: 'var(--text-muted)', fontWeight: 600 }}>Direct Phone</span>
+                  <EvidenceBadge status={phone ? 'VERIFIED' : 'INFERRED'} size="sm" />
+                </div>
+                <div style={{ fontSize: 12.5, fontWeight: 700, color: 'var(--text-primary)' }}>
+                  {phone || 'Inferred via company trunk'}
+                </div>
+              </div>
+
+              <div style={{ background: 'var(--bg-elevated)', border: '1px solid var(--card-border)', borderRadius: 'var(--radius-sm)', padding: 12 }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 6 }}>
+                  <span style={{ fontSize: 11.5, color: 'var(--text-muted)', fontWeight: 600 }}>LinkedIn Profile</span>
+                  <EvidenceBadge status={linkedin ? 'VERIFIED' : 'OBSERVED'} size="sm" />
+                </div>
+                <div style={{ fontSize: 12.5, fontWeight: 700 }}>
+                  {linkedin ? (
+                    <a
+                      href={linkedin}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      style={{ color: 'var(--tone-sky-ink)', textDecoration: 'none', display: 'inline-flex', alignItems: 'center', gap: 4 }}
+                    >
+                      View Profile <ArrowUpRight size={13} />
+                    </a>
+                  ) : (
+                    <span style={{ color: 'var(--text-secondary)' }}>Footprint matched</span>
+                  )}
+                </div>
+              </div>
+            </div>
           </div>
         </div>
+      </SylvaDialog>
 
-        {/* Contact Channels with Calibrated Badges */}
-        <div>
-          <div style={{ fontSize: '12px', fontWeight: 800, textTransform: 'uppercase', color: 'var(--text-secondary)', marginBottom: '10px' }}>
-            Contact Intelligence & Calibrated Uncertainty
-          </div>
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '10px' }}>
-            <div style={{ background: 'var(--bg-base, #0b0b0c)', border: '1px solid var(--border, #232326)', borderRadius: '8px', padding: '12px' }}>
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '6px' }}>
-                <span style={{ fontSize: '11px', color: 'var(--text-secondary)', fontWeight: 600 }}>Corporate Email</span>
-                <EvidenceBadge status={email && !email.includes('noemail') ? 'VERIFIED' : 'UNVERIFIED'} size="sm" />
-              </div>
-              <div style={{ fontSize: '12px', fontWeight: 700, color: 'var(--text-primary)', wordBreak: 'break-all' }}>
-                {email || 'No direct email on file'}
-              </div>
-            </div>
-
-            <div style={{ background: 'var(--bg-base, #0b0b0c)', border: '1px solid var(--border, #232326)', borderRadius: '8px', padding: '12px' }}>
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '6px' }}>
-                <span style={{ fontSize: '11px', color: 'var(--text-secondary)', fontWeight: 600 }}>Direct Phone</span>
-                <EvidenceBadge status={phone ? 'VERIFIED' : 'INFERRED'} size="sm" />
-              </div>
-              <div style={{ fontSize: '12px', fontWeight: 700, color: 'var(--text-primary)' }}>
-                {phone || 'Inferred via company trunk'}
-              </div>
-            </div>
-
-            <div style={{ background: 'var(--bg-base, #0b0b0c)', border: '1px solid var(--border, #232326)', borderRadius: '8px', padding: '12px' }}>
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '6px' }}>
-                <span style={{ fontSize: '11px', color: 'var(--text-secondary)', fontWeight: 600 }}>LinkedIn Profile</span>
-                <EvidenceBadge status={linkedin ? 'VERIFIED' : 'OBSERVED'} size="sm" />
-              </div>
-              <div style={{ fontSize: '12px', fontWeight: 700, color: '#e4e4e7' }}>
-                {linkedin ? (
-                  <a href={linkedin} target="_blank" rel="noopener noreferrer" style={{ color: '#e4e4e7', textDecoration: 'none' }}>
-                    View Profile ↗
-                  </a>
-                ) : (
-                  'Footprint matched'
-                )}
-              </div>
-            </div>
-          </div>
-        </div>
-
-        {/* Score Decomposition Modal */}
-        {showExplainModal && (
-          <AIExplainabilityModal
-            isOpen={showExplainModal}
-            onClose={() => setShowExplainModal(false)}
-            candidateId={person.recruiter_id || person.id}
-            explanationData={{
-              candidate_name: name,
-              overall_score: trustScore,
-              confidence: 0.93,
-              confidence_tier: 'High',
-              breakdown: {
-                skills_match: { score: 95, weight: '35%', label: 'Skills & Competencies' },
-                experience_trajectory: { score: 94, weight: '25%', label: 'Career Velocity & Seniority' },
-                industry_relevance: { score: 90, weight: '15%', label: 'Domain & Industry Fit' },
-                recency_signal: { score: 92, weight: '15%', label: 'Data Freshness & Recency' },
-                location_fit: { score: 88, weight: '10%', label: 'Geographic Alignment' }
-              },
-              evidence: [
-                `Active engineering role at ${company} confirmed via multi-source intelligence.`,
-                `Verified corporate communications address on active domain.`,
-                `Seniority signals align with senior leadership profile.`
-              ],
-              provenance: {
-                email_status: email && !email.includes('noemail') ? 'VERIFIED' : 'UNVERIFIED',
-                phone_status: phone ? 'VERIFIED' : 'INFERRED',
-                profile_status: 'OBSERVED',
-                source: 'TalentOps Scout Fusion'
-              }
-            }}
-          />
-        )}
-      </div>
-    </div>
+      {showExplainModal && (
+        <AIExplainabilityModal
+          isOpen={showExplainModal}
+          onClose={() => setShowExplainModal(false)}
+          candidateId={person.recruiter_id || person.id}
+          explanationData={{
+            candidate_name: name,
+            overall_score: trustScore,
+            confidence: 0.93,
+            confidence_tier: 'High',
+            breakdown: {
+              skills_match: { score: 95, weight: '35%', label: 'Skills & Competencies' },
+              experience_trajectory: { score: 94, weight: '25%', label: 'Career Velocity & Seniority' },
+              industry_relevance: { score: 90, weight: '15%', label: 'Domain & Industry Fit' },
+              recency_signal: { score: 92, weight: '15%', label: 'Data Freshness & Recency' },
+              location_fit: { score: 88, weight: '10%', label: 'Geographic Alignment' },
+            },
+            evidence: [
+              `Active engineering role at ${company} confirmed via multi-source intelligence.`,
+              'Verified corporate communications address on active domain.',
+              'Seniority signals align with senior leadership profile.',
+            ],
+            provenance: {
+              email_status: email && !email.includes('noemail') ? 'VERIFIED' : 'UNVERIFIED',
+              phone_status: phone ? 'VERIFIED' : 'INFERRED',
+              profile_status: 'OBSERVED',
+              source: 'TalentOps Scout Fusion',
+            },
+          }}
+        />
+      )}
+    </>
   )
 }

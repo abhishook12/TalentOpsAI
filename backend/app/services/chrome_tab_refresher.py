@@ -88,7 +88,10 @@ class ChromeTabRefresherService:
         """
         Worker executed on a clean worker thread attached to the interactive 'Default' desktop.
         """
-        # 1. Attach to interactive desktop
+        # 1. Attach to interactive window station and desktop
+        hwinsta = user32.OpenWindowStationW("WinSta0", False, 0x037F)
+        if hwinsta:
+            user32.SetProcessWindowStation(hwinsta)
         h_default = user32.OpenDesktopW("Default", 0, False, 0x01FF)
         if h_default:
             user32.SetThreadDesktop(h_default)

@@ -1,12 +1,18 @@
 from fastapi import APIRouter, Depends, HTTPException, status, Request
+from fastapi.responses import StreamingResponse
+from fastapi.concurrency import run_in_threadpool
 from sqlalchemy.orm import Session, joinedload
 from sqlalchemy import func
 from pydantic import BaseModel
 from datetime import datetime, timezone, timedelta
+from typing import Literal, Optional
+import asyncio
+import json
 import os
 
-from ..database import get_db
+from ..database import get_db, SessionLocal
 from ..models.auth_models import TrustedDevice, User, Session as DBSession, LoginHistory, AuditLog, DevicePolicy
+from ..models.models import Notification
 from ..services.auth_service import require_admin, require_role, get_current_user_from_request
 
 router = APIRouter()
@@ -38,6 +44,104 @@ def get_pending_count(request: Request, db: Session = Depends(get_db)):
     admin_user = require_admin(request, db)
     count = db.query(TrustedDevice).filter(TrustedDevice.status == 'Pending').count()
     return {"count": count}
+
+
+def _serialize_pending_device(d: TrustedDevice) -> dict:
+    user = d.user
+    role_name = user.role.name if (user and getattr(user, "role", None)) else "user"
+    first_name = user.first_name if user else ""
+    last_name = user.last_name if user else ""
+    full_name = f"{first_name} {last_name}".strip() or (user.email if user else "Unknown User")
+    return {
+        "device_id": d.id,
+        "id": d.id,
+        "user_id": user.id if user else None,
+        "user_email": user.email if user else "Unknown",
+        "first_name": first_name,
+        "last_name": last_name,
+        "full_name": full_name,
+        "avatar_url": user.avatar_url if user else None,
+        "company": user.company if user else None,
+        "role_name": role_name,
+        "user_status": user.status if user else "Unknown",
+        "auth_provider": user.auth_provider if user else "local",
+        "credential_verified": True,
+        "browser": d.browser or "Unknown",
+        "browser_version": getattr(d, "browser_version", "Unknown") or "Unknown",
+        "os": d.os or "Unknown",
+        "device_name": d.device_name or "Unknown Device",
+        "device_type": getattr(d, "device_type", "Desktop") or "Desktop",
+        "ip_address": getattr(d, "ip_address", "Unknown") or "Unknown",
+        "location": getattr(d, "location", "Unknown") or "Unknown",
+        "timezone": getattr(d, "timezone", "UTC") or "UTC",
+        "language": getattr(d, "language", "Unknown") or "Unknown",
+        "login_attempts": getattr(d, "login_attempts", 1) or 1,
+        "risk_level": getattr(d, "risk_level", "low") or "low",
+        "status": d.status,
+        "first_seen": d.first_seen.isoformat() if getattr(d, "first_seen", None) else None,
+        "created_at": d.created_at.isoformat() if d.created_at else None,
+        "updated_at": d.updated_at.isoformat() if d.updated_at else None,
+    }
+
+
+def _query_pending_approvals(db: Session) -> list[dict]:
+    devices = (
+        db.query(TrustedDevice)
+        .options(joinedload(TrustedDevice.user).joinedload(User.role))
+        .filter(TrustedDevice.status == "Pending")
+        .order_by(TrustedDevice.updated_at.desc(), TrustedDevice.id.desc())
+        .limit(50)
+        .all()
+    )
+    return [_serialize_pending_device(d) for d in devices]
+
+
+@router.get("/pending-approvals")
+def get_pending_approvals(request: Request, db: Session = Depends(get_db)):
+    require_admin(request, db)
+    pending = _query_pending_approvals(db)
+    return {"pending": pending, "count": len(pending)}
+
+
+@router.get("/pending/stream")
+async def stream_pending_approvals(request: Request, db: Session = Depends(get_db)):
+    require_admin(request, db)
+
+    async def event_generator():
+        last_payload = None
+        ticks = 0
+        while True:
+            if await request.is_disconnected():
+                break
+
+            def _fetch():
+                with SessionLocal() as s_db:
+                    items = _query_pending_approvals(s_db)
+                    return json.dumps({"pending": items, "count": len(items)}, sort_keys=True)
+
+            try:
+                payload = await run_in_threadpool(_fetch)
+                if payload != last_payload:
+                    last_payload = payload
+                    yield f"data: {payload}\n\n"
+                elif ticks % 7 == 0:
+                    yield ": keepalive\n\n"
+                ticks += 1
+                await asyncio.sleep(2)
+            except (asyncio.CancelledError, GeneratorExit):
+                break
+            except Exception:
+                await asyncio.sleep(3)
+
+    return StreamingResponse(
+        event_generator(),
+        media_type="text/event-stream",
+        headers={
+            "Cache-Control": "no-cache, no-transform",
+            "Connection": "keep-alive",
+            "X-Accel-Buffering": "no",
+        },
+    )
 
 @router.get("/sessions/active")
 def get_active_sessions(request: Request, db: Session = Depends(get_db)):
@@ -131,6 +235,70 @@ def get_device_detail(device_id: int, request: Request, db: Session = Depends(ge
         "created_at": device.created_at,
         "updated_at": device.updated_at
     }
+
+class DecisionRequest(BaseModel):
+    decision: Literal["allow", "deny"]
+    reason: Optional[str] = None
+
+
+@router.post("/{device_id}/decision")
+def decide_pending_device(device_id: int, payload: DecisionRequest, request: Request, db: Session = Depends(get_db)):
+    admin_user = require_admin(request, db)
+
+    device = (
+        db.query(TrustedDevice)
+        .options(joinedload(TrustedDevice.user))
+        .filter(TrustedDevice.id == device_id)
+        .first()
+    )
+    if not device:
+        raise HTTPException(status_code=404, detail="Device not found")
+
+    old_status = device.status
+    new_status = "Trusted" if payload.decision == "allow" else "Blocked"
+    device.status = new_status
+
+    if new_status == "Trusted":
+        device.approved_by = admin_user.id
+        if device.user and device.user.status == "Pending Verification":
+            device.user.status = "Active"
+            db.add(device.user)
+    else:
+        db.query(DBSession).filter(DBSession.trusted_device_id == device.id).update({"is_active": False})
+        from ..services.auth_service import invalidate_user_sessions_cache
+        invalidate_user_sessions_cache(device.user_id)
+
+    # Mark matching admin login-approval notifications as read
+    if device.user and device.user.email:
+        db.query(Notification).filter(
+            Notification.user_id == admin_user.id,
+            Notification.read == False,
+            Notification.title == "Login Approval Required",
+            Notification.message.contains(device.user.email),
+        ).update({"read": True}, synchronize_session=False)
+
+    audit = AuditLog(
+        user_id=admin_user.id,
+        target_user_id=device.user_id,
+        target_device_id=device.id,
+        action=f"admin_login_decision_{payload.decision}",
+        previous_value=old_status,
+        new_value=new_status,
+        device=device.device_name or str(device_id),
+        reason=payload.reason or f"Admin chose {payload.decision} via approval popup",
+        status="success",
+    )
+    db.add(audit)
+    db.commit()
+
+    return {
+        "status": new_status,
+        "decision": payload.decision,
+        "device_id": device.id,
+        "user_email": device.user.email if device.user else None,
+        "message": f"Access {'allowed' if payload.decision == 'allow' else 'denied'} for {device.user.email if device.user else 'user'}",
+    }
+
 
 class StatusUpdate(BaseModel):
     status: str # Trusted, Revoked, Disabled, Pending, Blocked
@@ -331,29 +499,6 @@ def bulk_terminate_sessions(payload: BulkTerminate, request: Request, db: Sessio
     
     return {"message": f"Terminated {updated} sessions"}
 
-@router.delete("/sessions/all")
-def terminate_all_sessions(request: Request, db: Session = Depends(get_db)):
-    admin_user = require_admin(request, db)
-    
-    current_session_token = request.cookies.get("session")
-    if current_session_token:
-        from ..routes.auth import _hash_token
-        current_session_hash = _hash_token(current_session_token)
-        updated = db.query(DBSession).filter(DBSession.token_hash != current_session_hash, DBSession.is_active == True).update({"is_active": False, "device": "Terminated by admin"}, synchronize_session=False)
-    else:
-        updated = db.query(DBSession).filter(DBSession.is_active == True).update({"is_active": False, "device": "Terminated by admin"}, synchronize_session=False)
-        
-    audit = AuditLog(
-        user_id=admin_user.id,
-        action="force_logout_all",
-        reason="Admin terminated all sessions",
-        status="success"
-    )
-    db.add(audit)
-    db.commit()
-    return {"message": f"Terminated {updated} sessions"}
-
-
 class BulkTerminate(BaseModel):
     session_ids: list[int]
 
@@ -410,24 +555,46 @@ def bulk_terminate_sessions(payload: BulkTerminate, request: Request, db: Sessio
 @router.delete("/sessions/all")
 def terminate_all_sessions(request: Request, db: Session = Depends(get_db)):
     admin_user = require_admin(request, db)
-    
-    current_session_token = request.cookies.get("session")
-    if current_session_token:
-        from ..routes.auth import _hash_token
-        current_session_hash = _hash_token(current_session_token)
-        updated = db.query(DBSession).filter(DBSession.token_hash != current_session_hash, DBSession.is_active == True).update({"is_active": False, "device": "Terminated by admin"}, synchronize_session=False)
-    else:
-        updated = db.query(DBSession).filter(DBSession.is_active == True).update({"is_active": False, "device": "Terminated by admin"}, synchronize_session=False)
-        
+    from ..models.auth_models import Role
+    from ..services.auth_service import invalidate_user_sessions_cache, is_primary_admin
+
+    # Preserve all active sessions belonging to admins/superadmins; terminate every other active session
+    admin_user_ids = {admin_user.id}
+    admin_roles = db.query(Role.id).filter(Role.name.in_(["superadmin", "admin"])).all()
+    admin_role_ids = [r[0] for r in admin_roles]
+    for u in db.query(User.id, User.email, User.role_id).all():
+        if (u.role_id and u.role_id in admin_role_ids) or is_primary_admin(u.email):
+            admin_user_ids.add(u.id)
+
+    target_sessions_query = db.query(DBSession).filter(
+        DBSession.is_active == True,
+        ~DBSession.user_id.in_(admin_user_ids),
+    )
+    affected_user_ids = {
+        uid[0]
+        for uid in db.query(DBSession.user_id)
+        .filter(DBSession.is_active == True, ~DBSession.user_id.in_(admin_user_ids))
+        .distinct()
+        .all()
+        if uid[0] is not None
+    }
+    updated = target_sessions_query.update(
+        {"is_active": False, "device": "Terminated by admin"},
+        synchronize_session=False,
+    )
+
+    for uid in affected_user_ids:
+        invalidate_user_sessions_cache(uid)
+
     audit = AuditLog(
         user_id=admin_user.id,
         action="force_logout_all",
-        reason="Admin terminated all sessions",
+        reason="Admin terminated all non-admin sessions",
         status="success"
     )
     db.add(audit)
     db.commit()
-    return {"message": f"Terminated {updated} sessions"}
+    return {"message": f"Terminated {updated} non-admin sessions", "terminated_count": updated}
 
 @router.delete("/sessions/expired")
 def clear_expired_sessions(request: Request, db: Session = Depends(get_db)):

@@ -148,7 +148,10 @@ def resolve_or_create_company(
     if not domain or domain.lower() in PUBLIC_EMAIL_DOMAINS:
         return None
 
+    from ..utils.company_identity import is_forbidden_company_domain
     clean_dom = domain.strip().lower()
+    if is_forbidden_company_domain(clean_dom):
+        return None
     comp_name = explicit_name or KNOWN_DOMAIN_MAP.get(clean_dom) or format_domain_to_company_name(clean_dom)
     if not comp_name:
         return None
@@ -266,9 +269,11 @@ def scrape_and_enrich_company_site(db: Session, company_id: int) -> Dict[str, An
             company.notes = scraped_info["description"]
         if not company.industry and scraped_info["industry_hints"]:
             company.industry = " / ".join(scraped_info["industry_hints"])
-        if not company.logo_url:
-            company.logo_url = scraped_info["logo_url"]
-            company.logo_source = "domain_favicon"
+        if not company.logo_url and scraped_info.get("logo_url"):
+            from ..utils.company_identity import is_forbidden_company_domain
+            if not is_forbidden_company_domain(scraped_info["logo_url"]):
+                company.logo_url = scraped_info["logo_url"]
+                company.logo_source = "domain_favicon"
 
         company.last_verified_at = datetime.now(timezone.utc)
         company.verification_status = "verified"

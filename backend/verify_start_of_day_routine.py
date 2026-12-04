@@ -206,7 +206,7 @@ def run_pass_3():
         cfg_ver = json.load(f).get("version")
     with open(os.path.join(WORKSPACE_DIR, "frontend", "src", "components", "Sidebar.jsx"), "r") as f:
         side_text = f.read()
-    side_ver = "2.14.1" if "v2.14.1" in side_text else "mismatch"
+    side_ver = "2.14.7" if "v2.14.7" in side_text else "mismatch"
     results["scout_dual_sync"] = {
         "desktop_config": cfg_ver,
         "backend": b_ver,

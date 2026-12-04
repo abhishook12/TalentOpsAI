@@ -45,56 +45,55 @@ export default function ApprovalProgress({ deviceId, onApproved }) {
   }, [deviceId, onApproved]);
 
   return (
-    <div style={{
-      background: 'var(--panel-bg)',
-      border: '1px solid var(--card-border)',
-      borderRadius: '6px',
+    <div className="sylva-card" style={{
+      background: 'var(--float)',
+      border: '1px solid var(--line)',
       padding: '32px 24px',
       display: 'flex',
       flexDirection: 'column',
-      gap: '24px',
+      gap: 24,
       width: '100%',
-      maxWidth: '400px',
+      maxWidth: 400,
       margin: '0 auto'
     }}>
       <div style={{ textAlign: 'center' }}>
-        <h2 style={{ fontSize: '20px', fontWeight: 800, marginBottom: '8px' }}>Authenticating</h2>
-        <p style={{ color: 'var(--text-muted)', fontSize: '14px', lineHeight: 1.5 }}>
+        <h2 style={{ fontSize: 20, fontWeight: 750, marginBottom: 8, color: 'var(--text)' }}>Authenticating</h2>
+        <p style={{ color: 'var(--muted)', fontSize: 14, lineHeight: 1.5 }}>
           Your identity has been verified. We are now synchronizing your secure session.
         </p>
       </div>
 
-      <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
+      <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
         
         {/* Step 1: Identity */}
-        <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
-          <CheckCircle2 size={20} color="var(--success, #ffffff)" />
-          <span style={{ fontSize: '14px', fontWeight: 500, color: 'var(--text-primary)' }}>Google account verified</span>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
+          <CheckCircle2 size={20} style={{ color: 'var(--good)' }} />
+          <span style={{ fontSize: 14, fontWeight: 550, color: 'var(--text)' }}>Google account verified</span>
         </div>
 
-        <div style={{ width: '2px', height: '16px', background: 'var(--card-border)', marginLeft: '9px', marginTop: '-8px', marginBottom: '-8px' }} />
+        <div style={{ width: 2, height: 16, background: 'var(--line)', marginLeft: 9, marginTop: -8, marginBottom: -8 }} />
 
         {/* Step 2: Synchronization */}
-        <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
-          <CheckCircle2 size={20} color="var(--success, #ffffff)" />
-          <span style={{ fontSize: '14px', fontWeight: 500, color: 'var(--text-primary)' }}>Identity synchronized</span>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
+          <CheckCircle2 size={20} style={{ color: 'var(--good)' }} />
+          <span style={{ fontSize: 14, fontWeight: 550, color: 'var(--text)' }}>Identity synchronized</span>
         </div>
 
-        <div style={{ width: '2px', height: '16px', background: 'var(--card-border)', marginLeft: '9px', marginTop: '-8px', marginBottom: '-8px' }} />
+        <div style={{ width: 2, height: 16, background: 'var(--line)', marginLeft: 9, marginTop: -8, marginBottom: -8 }} />
 
         {/* Step 3: Admin Approval */}
-        <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
           {status === 'pending' ? (
-            <Loader2 size={20} color="var(--brand, #ffffff)" className="animate-spin" />
+            <Loader2 size={20} style={{ color: 'var(--brand)' }} className="animate-spin" />
           ) : status === 'approved' ? (
-            <CheckCircle2 size={20} color="var(--success, #ffffff)" />
+            <CheckCircle2 size={20} style={{ color: 'var(--good)' }} />
           ) : (
-            <XCircle size={20} color="var(--danger, #e41937)" />
+            <XCircle size={20} style={{ color: 'var(--bad)' }} />
           )}
           <span style={{ 
-            fontSize: '14px', 
-            fontWeight: 500, 
-            color: status === 'pending' ? 'var(--text-muted, #a1a1aa)' : status === 'rejected' ? 'var(--danger, #e41937)' : 'var(--text-primary)'
+            fontSize: 14, 
+            fontWeight: 550, 
+            color: status === 'pending' ? 'var(--muted)' : status === 'rejected' ? 'var(--bad)' : 'var(--text)'
           }}>
             {status === 'pending' ? 'Waiting for administrator approval...' : status === 'approved' ? 'Device approved' : 'Access denied by administrator'}
           </span>
@@ -102,10 +101,10 @@ export default function ApprovalProgress({ deviceId, onApproved }) {
 
         {status === 'approved' && (
           <>
-            <div style={{ width: '2px', height: '16px', background: 'var(--card-border)', marginLeft: '9px', marginTop: '-8px', marginBottom: '-8px' }} />
-            <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
-              <Loader2 size={20} color="var(--success, #ffffff)" className="animate-spin" />
-              <span style={{ fontSize: '14px', fontWeight: 500, color: 'var(--text-primary)' }}>Loading your workspace...</span>
+            <div style={{ width: 2, height: 16, background: 'var(--line)', marginLeft: 9, marginTop: -8, marginBottom: -8 }} />
+            <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
+              <Loader2 size={20} style={{ color: 'var(--good)' }} className="animate-spin" />
+              <span style={{ fontSize: 14, fontWeight: 550, color: 'var(--text)' }}>Loading your workspace...</span>
             </div>
           </>
         )}
@@ -114,25 +113,25 @@ export default function ApprovalProgress({ deviceId, onApproved }) {
 
       {status === 'rejected' && (
         <div style={{ 
-          marginTop: '12px',
-          padding: '12px', 
-          background: 'rgba(239, 68, 68, 0.1)', 
-          border: '1px solid rgba(239, 68, 68, 0.2)', 
-          borderRadius: '8px',
+          marginTop: 12,
+          padding: 12, 
+          background: 'color-mix(in srgb, var(--bad) 10%, transparent)', 
+          border: '1px solid color-mix(in srgb, var(--bad) 26%, transparent)', 
+          borderRadius: 10,
           display: 'flex',
           alignItems: 'flex-start',
-          gap: '10px',
-          color: '#e41937',
-          fontSize: '13px',
+          gap: 10,
+          color: 'var(--bad)',
+          fontSize: 13,
           lineHeight: 1.5
         }}>
-          <ShieldAlert size={16} style={{ marginTop: '2px', flexShrink: 0 }} />
+          <ShieldAlert size={16} style={{ marginTop: 2, flexShrink: 0 }} />
           Your account or device has been rejected by an administrator. Please contact IT support for further assistance.
         </div>
       )}
 
       {status === 'error' && (
-        <div style={{ color: 'var(--danger)', fontSize: '13px', textAlign: 'center' }}>
+        <div style={{ color: 'var(--bad)', fontSize: 13, textAlign: 'center' }}>
           {errorMessage}
         </div>
       )}

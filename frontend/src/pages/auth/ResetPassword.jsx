@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { useAuth } from '../../context/AuthContext';
 import { useNavigate, useSearch, Link } from '@tanstack/react-router';
+import { AlertCircle, Check, Circle, Eye, EyeOff, Loader2 } from 'lucide-react';
 import AuthFrame from './AuthFrame';
 
 export default function ResetPassword() {
@@ -10,7 +11,7 @@ export default function ResetPassword() {
   const [error, setError] = useState('');
   const [status, setStatus] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
-  
+
   const { resetPassword } = useAuth();
   const navigate = useNavigate();
   const search = useSearch({ strict: false });
@@ -26,68 +27,102 @@ export default function ResetPassword() {
   };
 
   const strength = getPasswordStrength();
-  const strengthColors = ['#e41937', '#e41937', '#d4d4d8', '#ffffff', '#ffffff'];
-  const strengthLabels = ['Weak', 'Weak', 'Fair', 'Good', 'Strong'];
 
   const handleSubmit = async (e) => {
     e.preventDefault();
     setError('');
     setStatus('');
-    
+
     if (!token) {
       setError('Invalid or missing reset token.');
       return;
     }
-
     if (strength < 4) {
       setError('Please meet all password requirements.');
       return;
     }
-
     if (password !== confirmPassword) {
       setError('Passwords do not match.');
       return;
     }
 
     setIsSubmitting(true);
-    
     try {
       await resetPassword(token, password);
       setStatus('Password reset successful. Redirecting to login...');
-      setTimeout(() => {
-        navigate({ to: '/login' });
-      }, 2000);
+      setTimeout(() => navigate({ to: '/login' }), 2000);
     } catch (err) {
       setError(err?.response?.data?.detail || 'Failed to reset password.');
       setIsSubmitting(false);
     }
   };
 
+  const rules = [
+    { ok: password.length >= 8, label: 'At least 8 characters' },
+    { ok: /[A-Z]/.test(password), label: 'At least 1 uppercase letter' },
+    { ok: /[0-9]/.test(password), label: 'At least 1 number' },
+    { ok: /[^A-Za-z0-9]/.test(password), label: 'At least 1 special character' },
+  ];
+
   return (
     <AuthFrame isAuthenticating={false}>
-      <div className="mb-6 text-left">
-        <h1 className="text-2xl font-bold text-white m-0 mb-2 tracking-tight">New Password</h1>
-        <p className="text-sm text-[#a0a0a0] m-0 leading-relaxed">Create a new secure password for your account</p>
+      <div style={{ marginBottom: 20 }}>
+        <h1 style={{ fontFamily: 'var(--font-display)', fontSize: 25, fontWeight: 700, color: 'var(--text)', margin: '0 0 6px' }}>
+          New Password
+        </h1>
+        <p style={{ fontSize: 13.5, color: 'var(--muted)', margin: 0 }}>
+          Create a new secure password for your account
+        </p>
       </div>
 
       {error && (
-        <div className="bg-red-500/10 border border-red-500/20 text-red-400 p-3 rounded-lg text-sm mb-4 flex items-center gap-2">
-          <i className="ti ti-alert-circle text-base" />
+        <div
+          role="alert"
+          style={{
+            background: 'color-mix(in oklab, var(--coral) 16%, transparent)',
+            border: '1px solid color-mix(in oklab, var(--coral) 35%, transparent)',
+            color: 'var(--bad)',
+            padding: '10px 14px',
+            borderRadius: 14,
+            marginBottom: 14,
+            fontSize: 13,
+            display: 'flex',
+            alignItems: 'center',
+            gap: 8,
+          }}
+        >
+          <AlertCircle size={15} />
           <span>{error}</span>
         </div>
       )}
 
       {status && (
-        <div className="bg-white/10 border border-white/20 text-white p-3 rounded-lg text-sm mb-4 flex items-center gap-2">
-          <i className="ti ti-check text-base" />
+        <div
+          role="status"
+          style={{
+            background: 'var(--brand-bg)',
+            border: '1px solid var(--brand-border)',
+            color: 'var(--good)',
+            padding: '10px 14px',
+            borderRadius: 14,
+            marginBottom: 14,
+            fontSize: 13,
+            display: 'flex',
+            alignItems: 'center',
+            gap: 8,
+          }}
+        >
+          <Check size={15} />
           <span>{status}</span>
         </div>
       )}
 
-      <form onSubmit={handleSubmit} className="w-full flex flex-col gap-4">
-        <div className="flex flex-col gap-1.5">
-          <label className="text-[13px] text-[#a0a0a0]" htmlFor="new-password">New Password</label>
-          <div className="relative flex items-center">
+      <form onSubmit={handleSubmit} style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+        <div className="sylva-field">
+          <label className="sylva-field__label" htmlFor="new-password">
+            New Password
+          </label>
+          <div style={{ position: 'relative', display: 'flex', alignItems: 'center' }}>
             <input
               id="new-password"
               type={showPassword ? 'text' : 'password'}
@@ -95,40 +130,32 @@ export default function ResetPassword() {
               value={password}
               onChange={(e) => setPassword(e.target.value)}
               placeholder="Create a strong password"
-              className="pr-10"
+              style={{ width: '100%', paddingRight: 42 }}
             />
             <button
               type="button"
               onClick={() => setShowPassword(!showPassword)}
-              className="absolute right-3.5 bg-transparent border-none text-[#666] cursor-pointer p-1 flex items-center justify-center text-base transition-colors hover:text-white"
               aria-label="Toggle password visibility"
+              style={{ position: 'absolute', right: 12, background: 'transparent', color: 'var(--faint)', cursor: 'pointer', display: 'grid', placeItems: 'center' }}
             >
-              <i className={`ti ${showPassword ? 'ti-eye-off' : 'ti-eye'}`} />
+              {showPassword ? <EyeOff size={16} /> : <Eye size={16} />}
             </button>
           </div>
 
-          <div className="mt-2 text-[12px] flex flex-col gap-1 text-[#888]">
-            <div style={{ color: password.length >= 8 ? '#ffffff' : '#888' }}>
-              <i className={`ti ${password.length >= 8 ? 'ti-check' : 'ti-circle'} mr-1.5`} />
-              At least 8 characters
-            </div>
-            <div style={{ color: /[A-Z]/.test(password) ? '#ffffff' : '#888' }}>
-              <i className={`ti ${/[A-Z]/.test(password) ? 'ti-check' : 'ti-circle'} mr-1.5`} />
-              At least 1 uppercase letter
-            </div>
-            <div style={{ color: /[0-9]/.test(password) ? '#ffffff' : '#888' }}>
-              <i className={`ti ${/[0-9]/.test(password) ? 'ti-check' : 'ti-circle'} mr-1.5`} />
-              At least 1 number
-            </div>
-            <div style={{ color: /[^A-Za-z0-9]/.test(password) ? '#ffffff' : '#888' }}>
-              <i className={`ti ${/[^A-Za-z0-9]/.test(password) ? 'ti-check' : 'ti-circle'} mr-1.5`} />
-              At least 1 special character
-            </div>
+          <div style={{ display: 'grid', gap: 4, marginTop: 6, fontSize: 12 }}>
+            {rules.map((r) => (
+              <div key={r.label} style={{ display: 'flex', alignItems: 'center', gap: 6, color: r.ok ? 'var(--good)' : 'var(--faint)' }}>
+                {r.ok ? <Check size={13} /> : <Circle size={11} />}
+                <span>{r.label}</span>
+              </div>
+            ))}
           </div>
         </div>
 
-        <div className="flex flex-col gap-1.5">
-          <label className="text-[13px] text-[#a0a0a0]" htmlFor="confirm-password">Confirm Password</label>
+        <div className="sylva-field">
+          <label className="sylva-field__label" htmlFor="confirm-password">
+            Confirm Password
+          </label>
           <input
             id="confirm-password"
             type={showPassword ? 'text' : 'password'}
@@ -142,26 +169,25 @@ export default function ResetPassword() {
         <button
           type="submit"
           disabled={isSubmitting || strength < 4 || password !== confirmPassword}
-          className="w-full h-11 border-none rounded-lg bg-white text-zinc-950 text-sm font-semibold cursor-pointer transition-all flex items-center justify-center hover:not-disabled:bg-zinc-200 disabled:opacity-50 disabled:cursor-not-allowed shadow-sm mt-2"
+          className="sylva-btn sylva-btn--primary"
+          style={{ width: '100%', height: 44 }}
         >
           {isSubmitting ? (
-            <div className="flex items-center gap-2 text-zinc-950">
-              <i className="ti ti-loader animate-spin" />
+            <>
+              <Loader2 size={16} className="animate-spin" />
               <span>Resetting...</span>
-            </div>
+            </>
           ) : (
             <span>Reset Password</span>
           )}
         </button>
       </form>
 
-      <div className="mt-8 flex flex-col items-center gap-4">
-        <div className="flex gap-1.5 text-[13px]">
-          <span className="text-[#888]">Back to</span>
-          <Link to="/login" className="text-white no-underline transition-colors hover:underline font-medium">
-            Sign in
-          </Link>
-        </div>
+      <div style={{ marginTop: 22, textAlign: 'center', fontSize: 13, color: 'var(--muted)' }}>
+        Back to{' '}
+        <Link to="/login" style={{ color: 'var(--brand)', fontWeight: 650 }}>
+          Sign in
+        </Link>
       </div>
     </AuthFrame>
   );

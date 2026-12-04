@@ -371,3 +371,24 @@ def normalize_seniority_query_param(val: Optional[str]) -> Optional[str]:
         return None
     cleaned = val.strip().lower().replace(" ", "_").replace("-", "_")
     return LEGACY_TO_SENIORITY_MAP.get(cleaned, val.strip())
+
+
+_TAXONOMY_CATEGORY_RULES = [
+    (re.compile(r"\b(tech|technical|engineering|it|software|developer|cyber|cloud|data)\s*(recruiter|talent|sourcer|specialist)\b", re.I), "Technical Recruiting"),
+    (re.compile(r"\b(executive|vp|director|principal|head|officer|partner)\s*(search|talent|recruiter)\b", re.I), "Executive Search"),
+    (re.compile(r"\b(health|healthcare|medical|nurse|clinical)\s*(recruiter|talent|staffing)\b", re.I), "Healthcare Staffing"),
+    (re.compile(r"\b(account\s*manager|client\s*manager|business\s*development|sales)\b", re.I), "Account Management & Sales"),
+    (re.compile(r"\b(sourcer|sourcing|talent\s*sourcer)\b", re.I), "Talent Sourcing"),
+    (re.compile(r"\b(hr|human\s*resources|people\s*operations)\b", re.I), "HR & People Operations"),
+    (re.compile(r"\b(recruiter|recruiting|talent\s*acquisition|staffing)\b", re.I), "General Talent Acquisition"),
+]
+
+
+def classify_taxonomy_category(title: Optional[str], specialization: Optional[str] = None) -> str:
+    """Assigns a standardized recruiter taxonomy_category from title and specialization."""
+    combined = f"{title or ''} {specialization or ''}".strip()
+    if combined:
+        for pattern, category in _TAXONOMY_CATEGORY_RULES:
+            if pattern.search(combined):
+                return category
+    return "General Talent Acquisition"

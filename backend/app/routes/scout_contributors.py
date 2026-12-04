@@ -22,6 +22,7 @@ from ..models.auth_models import User
 from ..models.extension_models import ExtensionDevice, ExtensionActivationCode
 from ..models.update_models import ScoutInstallation
 from ..services.auth_service import get_current_user_from_request, get_optional_current_user
+from ..config import is_primary_admin
 from ..services.scout_contributor_service import (
     get_all_scout_users_intelligence,
     get_detailed_scout_user_profile,
@@ -164,7 +165,7 @@ def _require_admin(current_user: Optional[User]):
     if not current_user:
         raise HTTPException(status_code=401, detail="Authentication required")
     is_admin = (
-        (current_user.email or "").lower().strip() == "abhishekjadon824@gmail.com"
+        is_primary_admin(current_user.email)
         or getattr(current_user, "is_superadmin", False)
         or (hasattr(current_user, "role") and current_user.role and getattr(current_user.role, "name", "").lower() in ("admin", "superadmin"))
     )
@@ -176,7 +177,7 @@ def _check_user_access(current_user: Optional[User], user_id: int):
     if not current_user:
         raise HTTPException(status_code=401, detail="Authentication required")
     is_admin = (
-        (current_user.email or "").lower().strip() == "abhishekjadon824@gmail.com"
+        is_primary_admin(current_user.email)
         or getattr(current_user, "is_superadmin", False)
         or (hasattr(current_user, "role") and current_user.role and getattr(current_user.role, "name", "").lower() in ("admin", "superadmin"))
     )

@@ -181,7 +181,7 @@ export default function TrustedDevices() {
       }))
       
       // Reload devices from backend to reflect exact state
-      await loadDevices();
+      await fetchData(true);
       
       toast.success(`Successfully updated ${actionTargets.length} device${actionTargets.length > 1 ? 's' : ''}`)
       setSelectedIds(new Set())
@@ -276,6 +276,22 @@ export default function TrustedDevices() {
           </button>
           <button className="td-btn td-btn-outline" onClick={() => exportToCSV(filteredDevices)}>
             <Download size={16} /> Export CSV
+          </button>
+          <button
+            className="td-btn td-btn-outline"
+            style={{ borderColor: 'rgba(239, 68, 68, 0.45)', color: '#f87171' }}
+            onClick={async () => {
+              if (!window.confirm('Terminate all non-admin active sessions? Only admin sessions will remain running.')) return
+              try {
+                const res = await api.delete('/admin/devices/sessions/all')
+                toast.success(res.data?.message || 'Terminated all non-admin sessions')
+                await fetchData(true)
+              } catch {
+                toast.error('Failed to terminate non-admin sessions')
+              }
+            }}
+          >
+            <ShieldX size={16} /> Terminate Non-Admin Sessions
           </button>
           <button className="td-btn td-btn-primary" onClick={() => setPolicyOpen(true)}>
             <Settings size={16} /> Access Policy

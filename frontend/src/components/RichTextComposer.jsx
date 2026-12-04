@@ -1,4 +1,5 @@
 import React, { useEffect, useCallback } from 'react';
+import { sanitizeHtml } from '../utils/sanitize';
 import { useEditor, EditorContent } from '@tiptap/react';
 import { StarterKit } from '@tiptap/starter-kit';
 import { Link } from '@tiptap/extension-link';
@@ -324,7 +325,7 @@ export default function RichTextComposer({
             <div style={{ fontSize: '12px', color: 'var(--text-muted)', marginBottom: '8px', textTransform: 'uppercase', letterSpacing: '0.05em' }}>
               Appended Signature
             </div>
-            <div dangerouslySetInnerHTML={{ __html: signature }} style={{ fontSize: '13px', fontFamily: 'var(--mono)' }} />
+            <div dangerouslySetInnerHTML={{ __html: sanitizeHtml(signature) }} style={{ fontSize: '13px', fontFamily: 'var(--mono)' }} />
           </div>
         )}
       </div>

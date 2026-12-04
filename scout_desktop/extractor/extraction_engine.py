@@ -87,6 +87,7 @@ class CanonicalCandidate:
             "raw_company": self.current_company,
             "location": self.location,
             "raw_location": self.location,
+            "education": getattr(self.raw_cluster, "education", None),
             "linkedin_url": self.canonical_profile_url,
             "raw_linkedin": self.canonical_profile_url,
             "confidence": int(self.overall_confidence * 100),
@@ -208,7 +209,8 @@ class ScoutExtractionEngine:
         )
 
         # Fallback/Enrich with Modular Platform Parser if generic header missed name
-        if (not name or name_conf < 0.75) and modular_res and modular_res.get("recruiter_name"):
+        header_fields = (modular_res or {}).get("header_fields", {})
+        if (header_fields or not name or name_conf < 0.75) and modular_res and modular_res.get("recruiter_name"):
             name = modular_res["recruiter_name"]
             name_conf = 0.90
             name_ev = "Modular Parser Header Extraction"
@@ -254,10 +256,10 @@ class ScoutExtractionEngine:
             layout.headline_candidates, layout.header_lines, layout.experience_lines
         )
         if modular_res:
-            if not title and modular_res.get("title"):
+            if (header_fields.get("title") or not title) and modular_res.get("title"):
                 title = modular_res["title"]
                 title_conf = 0.85
-            if not company and modular_res.get("company_name"):
+            if (header_fields.get("company") or not company) and modular_res.get("company_name"):
                 company = modular_res["company_name"]
                 company_conf = 0.85
 
@@ -277,7 +279,7 @@ class ScoutExtractionEngine:
                 title = repaired_title
                 title_conf = max(title_conf, rep_conf)
 
-        if company and not is_valid_company_name(company) and (not uia_candidate or not uia_candidate.get("company")):
+        if company and company != header_fields.get("company") and not is_valid_company_name(company) and (not uia_candidate or not uia_candidate.get("company")):
             from .neural_lexicon_repair import lexicon_repair
             repaired_company, _ = lexicon_repair.repair_company_name(company)
             if repaired_company:
@@ -395,7 +397,10 @@ class ScoutExtractionEngine:
         cluster.current_company = company
         cluster.location = clean_location
         cluster.linkedin_url = canonical_url
+        cluster.header_fields = header_fields
         if modular_res:
+            if modular_res.get("education") and modular_res.get("canonical_name") == name:
+                cluster.education = modular_res["education"]
             if modular_res.get("email"):
                 cluster.email = modular_res["email"]
             if modular_res.get("phone"):
@@ -405,6 +410,7 @@ class ScoutExtractionEngine:
         from scout_desktop.extractor.candidate_gate import create_candidate_if_valid
 
         gate_res = create_candidate_if_valid({
+            "header_fields": header_fields,
             "name": name,
             "title": title,
             "company": company,

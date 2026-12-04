@@ -25,6 +25,7 @@ from .patterns import (
     QUALIFICATION_AND_REQUIREMENT_WORDS,
     CHECKMARK_AND_STATUS_SYMBOLS,
 )
+from .location_resolver import LocationResolver
 
 
 REGION_PROFILE_HEADER = "PROFILE_HEADER"
@@ -103,11 +104,20 @@ class LayoutDetector:
             # Check for inline UI action buttons, browser chrome, bookmarks, and qualification items
             line_low = line.lower()
 
+            # Reject social-proof and connection count lines from profile header
+            if (
+                re.search(r"\b(?:followed\s+by|mutual\s+connections?|\d+\s*connections?|connections?\s+in\s+common|people\s+you\s+may)\b", line_low)
+                or re.match(r"^\d+\+?\s*(?:connections?|followers?)$", line_low)
+            ):
+                zones[REGION_UI_ACTIONS].append(line)
+                continue
+
             # Pre-clean: Strip trailing "· Contact info" / bullet separators from lines before
             # checking for CHECKMARK_AND_STATUS_SYMBOLS, so location lines like
             # "New York, United States · Contact info" aren't killed by the middle dot.
-            line_for_check = re.sub(r"\s*[·•\u00B7\u2022\u2219\u25E6\u2013\u2014|]+\s*[Cc]ontact\s*[Ii]nfo.*$", "", line).strip()
+            line_for_check = re.sub(r"\s*[-–—·•\u00B7\u2022\u2219\u25E6|,.:/\\]+\s*[Cc]ontact\s*[Ii]nfo.*$", "", line).strip()
             line_for_check = re.sub(r"\s*Contact\s*info.*$", "", line_for_check, flags=re.IGNORECASE).strip()
+            line_for_check = re.sub(r"[\s\-_–—·•|:;.,]+$", "", line_for_check).strip()
             # Strip trailing degree badges (· 2nd, • 1st, · 3rd+) which also contain middle dots
             line_for_check = re.sub(r"\s*[·•\u00B7\u2022\u2219\u25E6\u2013\u2014|]+\s*(?:1st|2nd|3rd\+?).*$", "", line_for_check, flags=re.IGNORECASE).strip()
 
@@ -162,12 +172,17 @@ class LayoutDetector:
             if any(btn in t_low for btn in ["connect", "message", "follow", "share", "more", "save"]):
                 continue
 
-            # Strip trailing "· Contact info" / "Contact info" from the line so the location part is preserved
+            # Strip trailing "· Contact info" / "Contact info" and trailing punctuation from the line so the location part is preserved
             import re as _re
-            line = _re.sub(r"\s*[·•\u00B7\u2022\u2219\u25E6\u2013\u2014|]+\s*[Cc]ontact\s*[Ii]nfo.*$", "", line).strip()
+            line = _re.sub(r"\s*[-–—·•\u00B7\u2022\u2219\u25E6|,.:/\\]+\s*[Cc]ontact\s*[Ii]nfo.*$", "", line).strip()
             line = _re.sub(r"\s*Contact\s*info.*$", "", line, flags=_re.IGNORECASE).strip()
+            line = _re.sub(r"[\s\-_–—·•|:;.,]+$", "", line).strip()
             t_low = line.lower()
             if not line:
+                continue
+
+            # Skip social-proof noise lines that might remain in header
+            if re.search(r"\b(?:followed\s+by|mutual\s+connections?|\d+\s*connections?|connections?\s+in\s+common|people\s+you\s+may)\b", t_low):
                 continue
 
             # Skip educational institutions and school lines (even if they contain a state name like "University of California")
@@ -179,17 +194,22 @@ class LayoutDetector:
                 continue
 
             # Location indicators: city, state, country, 'greater ... area'
-            is_loc = bool(re.search(
-                r"\b(?:area|greater|united\s+states|india|canada|united\s+kingdom|germany|france|australia|"
-                r"california|texas|new\s+york|florida|washington|ohio|illinois|georgia|north\s+carolina|"
-                r"massachusetts|pennsylvania|colorado|virginia|michigan|arizona|new\s+jersey|"
-                r"london|berlin|paris|sydney|singapore|bangalore|delhi|mumbai|hyderabad|pune|"
-                r"san\s+francisco|seattle|austin|chicago|boston|new\s+york\s+city)\b|"
-                r"[A-Za-z\s]+,\s*[A-Z]{2}\b|[A-Za-z\s]+,\s*[A-Za-z\s]+$",
-                line,
-                re.IGNORECASE,
-            ))
-            if is_loc and len(line) < 80:
+            loc_res = LocationResolver.resolve(line)
+            is_loc = bool(loc_res.display_name and not loc_res.is_corrupted and loc_res.confidence >= 0.70)
+            if not is_loc:
+                is_loc = bool(re.search(
+                    r"\b(?:area|greater|united\s+states|india|canada|united\s+kingdom|germany|france|australia|"
+                    r"south\s+africa|ireland|netherlands|switzerland|spain|italy|brazil|mexico|japan|poland|"
+                    r"sweden|uae|dubai|nigeria|kenya|new\s+zealand|singapore|israel|philippines|"
+                    r"california|texas|new\s+york|florida|washington|ohio|illinois|georgia|north\s+carolina|"
+                    r"massachusetts|pennsylvania|colorado|virginia|michigan|arizona|new\s+jersey|eastern\s+cape|western\s+cape|"
+                    r"london|berlin|paris|sydney|singapore|bangalore|delhi|mumbai|hyderabad|pune|"
+                    r"san\s+francisco|seattle|austin|chicago|boston|new\s+york\s+city|port\s+elizabeth|cape\s+town|johannesburg|cork)\b|"
+                    r"[A-Za-z\s]+,\s*[A-Z]{2}\b|[A-Za-z\s]+(?:,\s*[A-Za-z\s]+)+$",
+                    line,
+                    re.IGNORECASE,
+                ))
+            if is_loc and len(line) < 100:
                 layout.location_candidates.append(line)
                 continue
 

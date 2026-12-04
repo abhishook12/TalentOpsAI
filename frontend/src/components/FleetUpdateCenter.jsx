@@ -46,7 +46,7 @@ export default function FleetUpdateCenter() {
   const broadcastStatus = broadcastStatusData || { active: false, broadcast: null }
 
   const handleOpenBroadcastModal = (version) => {
-    const targetVer = version || latestVersion || '2.11.0'
+    const targetVer = version || latestVersion || '2.14.7'
     setBroadcastForm({
       target_version: targetVer,
       cohort: 'OUTDATED_ONLY',
@@ -207,7 +207,7 @@ export default function FleetUpdateCenter() {
   const circuitAlert = data?.circuit_breaker_alert
 
   // Derive latest production version dynamically from releases data
-  const latestVersion = (releases.find(r => r?.is_current)?.version) || (releases[0]?.version) || '2.11.0'
+  const latestVersion = (releases.find(r => r?.is_current)?.version) || (releases[0]?.version) || '2.14.7'
 
   const handleRolloutChange = (version, percentage) => {
     rolloutMutation.mutate({ version, rollout_percentage: percentage })
@@ -224,7 +224,7 @@ export default function FleetUpdateCenter() {
         <div>
           <div style={{ fontSize: 15, fontWeight: 800, color: 'var(--text-primary)', display: 'flex', alignItems: 'center', gap: 8 }}>
             <span>Scout Fleet Telemetry &amp; Node Operations</span>
-            <span style={{ fontSize: 10, padding: '2px 8px', borderRadius: 10, background: '#161618', color: '#ffffff', border: '1px solid #27272a', fontWeight: 700 }}>
+            <span className="sylva-badge" style={{ fontSize: 10 }}>
               v{latestVersion} QUALITY GATE
             </span>
           </div>
@@ -232,23 +232,10 @@ export default function FleetUpdateCenter() {
             Manage edge companion nodes, continuous sourcing pipelines, and enterprise device pairing.
           </div>
         </div>
-        <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
           <button
             onClick={() => handleOpenBroadcastModal(latestVersion)}
-            style={{
-              display: 'flex',
-              alignItems: 'center',
-              gap: 6,
-              background: 'linear-gradient(135deg, #ffffff 0%, #e4e4e7 100%)',
-              color: '#fff',
-              border: 'none',
-              borderRadius: 8,
-              padding: '8px 16px',
-              fontSize: 12,
-              fontWeight: 700,
-              cursor: 'pointer',
-              boxShadow: '0 2px 8px rgba(255, 255, 255, 0.1)',
-            }}
+            className="sylva-btn sylva-btn--glass sylva-btn--sm"
             title="Send real-time update notification to connected Scout Desktop nodes"
           >
             <Radio size={14} />
@@ -256,20 +243,7 @@ export default function FleetUpdateCenter() {
           </button>
           <button
             onClick={handleOpenAddDevice}
-            style={{
-              display: 'flex',
-              alignItems: 'center',
-              gap: 6,
-              background: 'linear-gradient(135deg, #ffffff 0%, #e4e4e7 100%)',
-              color: '#fff',
-              border: 'none',
-              borderRadius: 8,
-              padding: '8px 16px',
-              fontSize: 12,
-              fontWeight: 700,
-              cursor: 'pointer',
-              boxShadow: '0 2px 8px rgba(255, 255, 255, 0.1)',
-            }}
+            className="sylva-btn sylva-btn--primary sylva-btn--sm"
           >
             <Plus size={15} />
             <span>Add device</span>
@@ -279,10 +253,9 @@ export default function FleetUpdateCenter() {
 
       {/* Active Fleet Update Broadcast Banner */}
       {broadcastStatus?.active && broadcastStatus?.broadcast && (
-        <div style={{
-          background: 'linear-gradient(135deg, rgba(255, 255, 255, 0.08) 0%, rgba(255, 255, 255, 0.08) 100%)',
-          border: '1px solid #ffffff',
-          borderRadius: 12,
+        <div className="sylva-card" style={{
+          border: '1px solid var(--brand-border)',
+          background: 'var(--brand-bg)',
           padding: '16px 20px',
           display: 'flex',
           justifyContent: 'space-between',
@@ -293,34 +266,34 @@ export default function FleetUpdateCenter() {
           <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
             <div style={{
               width: 38, height: 38, borderRadius: 10,
-              background: '#ffffff', display: 'flex', alignItems: 'center', justifyContent: 'center',
-              color: '#ffffff'
+              background: 'var(--accent)', display: 'flex', alignItems: 'center', justifyContent: 'center',
+              color: 'var(--on-accent)', flexShrink: 0
             }}>
               <Radio size={20} />
             </div>
             <div>
-              <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                <span style={{ fontSize: 11, fontWeight: 800, background: '#ffffff', color: '#09090b', padding: '1px 6px', borderRadius: 4 }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+                <span style={{ fontSize: 11, fontWeight: 800, background: 'var(--accent)', color: 'var(--on-accent)', padding: '2px 7px', borderRadius: 999 }}>
                   BROADCAST ACTIVE
                 </span>
-                <span style={{ color: '#fafafa', fontWeight: 700, fontSize: 14 }}>
+                <span style={{ color: 'var(--text-primary)', fontWeight: 700, fontSize: 14 }}>
                   Broadcasting Update Notification to v{broadcastStatus.broadcast.target_version}
                 </span>
-                <span style={{ color: '#d4d4d8', fontSize: 12 }}>
+                <span style={{ color: 'var(--text-secondary)', fontSize: 12 }}>
                   ({broadcastStatus.broadcast.cohort === 'ALL_ACTIVE' ? 'All Active Nodes' : 'Outdated Nodes Only'})
                 </span>
               </div>
-              <div style={{ color: '#d4d4d8', fontSize: 12, marginTop: 3 }}>
+              <div style={{ color: 'var(--text-secondary)', fontSize: 12, marginTop: 3 }}>
                 Targeting {broadcastStatus.broadcast.targeted_count} devices • Delivered to {broadcastStatus.broadcast.delivered_count} ({broadcastStatus.broadcast.delivery_percentage}%) • Updated {broadcastStatus.broadcast.updated_count} ({broadcastStatus.broadcast.adoption_percentage}%)
               </div>
             </div>
           </div>
 
           <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
-            <div style={{ width: 140, background: 'rgba(255,255,255,0.1)', height: 8, borderRadius: 4, overflow: 'hidden' }}>
+            <div style={{ width: 140, background: 'var(--well-2)', height: 8, borderRadius: 999, overflow: 'hidden' }}>
               <div style={{
                 width: `${broadcastStatus.broadcast.delivery_percentage}%`,
-                background: '#ffffff',
+                background: 'var(--brand)',
                 height: '100%',
                 transition: 'width 0.4s ease'
               }} />
@@ -328,11 +301,7 @@ export default function FleetUpdateCenter() {
 
             <button
               onClick={handleCancelBroadcast}
-              style={{
-                padding: '6px 12px', background: 'rgba(239, 68, 68, 0.2)',
-                border: '1px solid #e41937', color: '#fca5a5', borderRadius: 6,
-                fontSize: 11, fontWeight: 700, cursor: 'pointer', display: 'flex', alignItems: 'center', gap: 4
-              }}
+              className="sylva-btn sylva-btn--danger sylva-btn--sm"
             >
               <X size={12} />
               <span>Cancel Broadcast</span>
@@ -345,24 +314,25 @@ export default function FleetUpdateCenter() {
       {circuitAlert && (
         <div 
           style={{
-            background: 'linear-gradient(90deg, rgba(239, 68, 68, 0.2) 0%, rgba(185, 28, 28, 0.1) 100%)',
-            border: '1px solid #e41937',
-            borderRadius: 10,
+            background: 'color-mix(in oklab, var(--coral) 14%, transparent)',
+            border: '1px solid color-mix(in oklab, var(--coral) 38%, transparent)',
+            borderRadius: 14,
             padding: '14px 18px',
             display: 'flex',
             alignItems: 'center',
             justifyContent: 'space-between',
+            flexWrap: 'wrap',
             gap: 16,
           }}
         >
           <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
-            <AlertOctagon size={24} color="#e41937" />
+            <AlertOctagon size={24} color="var(--bad)" />
             <div>
-              <div style={{ fontSize: 13, fontWeight: 800, color: '#e41937' }}>
+              <div style={{ fontSize: 13, fontWeight: 800, color: 'var(--bad)' }}>
                 AUTOMATIC CIRCUIT BREAKER TRIPPED — ROLLOUT AUTO-PAUSED
               </div>
 
-              <div style={{ fontSize: 12, color: '#fca5a5', marginTop: 2 }}>
+              <div style={{ fontSize: 12, color: 'var(--text-secondary)', marginTop: 2 }}>
                 {circuitAlert.message}
               </div>
             </div>
@@ -371,17 +341,7 @@ export default function FleetUpdateCenter() {
           <button
             onClick={() => handleTogglePause(circuitAlert.version, true)}
             disabled={rolloutMutation.isPending}
-            style={{
-              padding: '6px 14px',
-              background: '#e41937',
-              color: '#fff',
-              border: 'none',
-              borderRadius: 6,
-              fontSize: 12,
-              fontWeight: 700,
-              cursor: 'pointer',
-              whiteSpace: 'nowrap',
-            }}
+            className="sylva-btn sylva-btn--danger sylva-btn--sm"
           >
             Override & Resume Rollout
           </button>
@@ -389,7 +349,7 @@ export default function FleetUpdateCenter() {
       )}
 
       {/* Fleet Node Health KPI Summary */}
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(6, 1fr)', gap: 12 }}>
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))', gap: 12 }}>
         <div style={{ background: 'var(--card-bg)', border: '1px solid var(--border)', borderRadius: 10, padding: '12px 14px' }}>
           <div style={{ fontSize: 11, color: 'var(--text-secondary)', textTransform: 'uppercase', marginBottom: 2 }}>TOTAL SCOUT NODES</div>
           <div style={{ fontSize: 20, fontWeight: 800, color: 'var(--text-primary)' }}><AnimatedNumber value={totalDevices} /></div>
@@ -398,7 +358,7 @@ export default function FleetUpdateCenter() {
 
         <div style={{ background: 'var(--card-bg)', border: '1px solid var(--border)', borderRadius: 10, padding: '12px 14px' }}>
           <div style={{ fontSize: 11, color: 'var(--text-secondary)', textTransform: 'uppercase', marginBottom: 2 }}>🟢 HEALTHY</div>
-          <div style={{ fontSize: 20, fontWeight: 800, color: '#ffffff' }}><AnimatedNumber value={health.healthy} /></div>
+          <div style={{ fontSize: 20, fontWeight: 800, color: 'var(--good)' }}><AnimatedNumber value={health.healthy} /></div>
           <div style={{ fontSize: 10, color: 'var(--text-secondary)', marginTop: 2 }}>Checked in &lt; 10m</div>
         </div>
 
@@ -416,7 +376,7 @@ export default function FleetUpdateCenter() {
 
         <div style={{ background: 'var(--card-bg)', border: '1px solid var(--border)', borderRadius: 10, padding: '12px 14px' }}>
           <div style={{ fontSize: 11, color: 'var(--text-secondary)', textTransform: 'uppercase', marginBottom: 2 }}>🔴 UPDATE FAILED / ROLLBACK</div>
-          <div style={{ fontSize: 20, fontWeight: 800, color: '#e41937' }}><AnimatedNumber value={health.failed} /></div>
+          <div style={{ fontSize: 20, fontWeight: 800, color: 'var(--bad)' }}><AnimatedNumber value={health.failed} /></div>
           <div style={{ fontSize: 10, color: 'var(--text-secondary)', marginTop: 2 }}>Crash/verification failed</div>
         </div>
 
@@ -443,7 +403,7 @@ export default function FleetUpdateCenter() {
           <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
             {versionDist.map((item) => {
               const isBelow = item.is_below_minimum
-              const barColor = isBelow ? '#e41937' : (item.percentage > 50 ? '#ffffff' : '#d4d4d8')
+              const barColor = isBelow ? 'var(--bad)' : (item.percentage > 50 ? 'var(--good)' : 'var(--sky)')
 
               return (
                 <div key={item.version} style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
@@ -453,7 +413,7 @@ export default function FleetUpdateCenter() {
                         v{item.version}
                       </span>
                       {isBelow && (
-                        <span style={{ fontSize: 10, background: 'rgba(239, 68, 68, 0.15)', color: '#e41937', padding: '1px 6px', borderRadius: 4, fontWeight: 700 }}>
+                        <span style={{ fontSize: 10, background: 'color-mix(in oklab, var(--coral) 16%, transparent)', color: 'var(--bad)', padding: '1px 6px', borderRadius: 999, fontWeight: 700 }}>
                           &lt; minimum
                         </span>
                       )}
@@ -501,7 +461,7 @@ export default function FleetUpdateCenter() {
             <button
               onClick={() => refetch()}
               style={{
-                background: '#232326', border: '1px solid #27272a', color: '#a1a1aa',
+                background: 'var(--well)', border: '1px solid var(--card-border)', color: 'var(--text-secondary)',
                 borderRadius: 6, padding: '4px 8px', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: 4, fontSize: 11
               }}
             >
@@ -527,7 +487,7 @@ export default function FleetUpdateCenter() {
                 {releases.map((rel) => {
                   const isTripped = rel.status === 'CIRCUIT_TRIPPED'
                   const isPaused = rel.is_paused || isTripped
-                  const statusColor = isTripped ? '#e41937' : (isPaused ? '#d4d4d8' : (rel.channel === 'stable' ? '#ffffff' : '#e4e4e7'))
+                  const statusColor = isTripped ? 'var(--bad)' : (isPaused ? 'var(--warning)' : (rel.channel === 'stable' ? 'var(--good)' : 'var(--sky)'))
 
                   return (
                     <tr key={rel.id || rel.version} style={{ borderBottom: '1px solid rgba(255,255,255,0.05)' }}>
@@ -548,7 +508,7 @@ export default function FleetUpdateCenter() {
                         {rel.adoption_percentage}%
                       </td>
                       <td style={{ padding: '10px 6px' }}>
-                        <span style={{ color: rel.failure_rate > 3.0 ? '#e41937' : '#ffffff', fontWeight: 700 }}>
+                        <span style={{ color: rel.failure_rate > 3.0 ? 'var(--bad)' : 'var(--good)', fontWeight: 700 }}>
                           {rel.failure_rate}%
                         </span>
                       </td>
@@ -564,9 +524,9 @@ export default function FleetUpdateCenter() {
                                 fontSize: 10,
                                 fontWeight: 700,
                                 borderRadius: 4,
-                                border: rel.rollout_percentage === pct ? '1px solid #d4d4d8' : '1px solid #27272a',
-                                background: rel.rollout_percentage === pct ? '#e4e4e7' : '#0b1120',
-                                color: rel.rollout_percentage === pct ? '#fff' : '#a1a1aa',
+                                border: rel.rollout_percentage === pct ? '1px solid var(--brand-border)' : '1px solid var(--card-border)',
+                                background: rel.rollout_percentage === pct ? 'var(--accent)' : 'transparent',
+                                color: rel.rollout_percentage === pct ? 'var(--on-accent)' : 'var(--text-muted)',
                                 cursor: 'pointer',
                               }}
                             >
@@ -585,9 +545,9 @@ export default function FleetUpdateCenter() {
                               fontSize: 11,
                               fontWeight: 700,
                               borderRadius: 6,
-                              border: isPaused ? '1px solid #ffffff' : '1px solid #d4d4d8',
-                              background: isPaused ? 'rgba(255, 255, 255, 0.1)' : 'rgba(255, 255, 255, 0.06)',
-                              color: isPaused ? '#ffffff' : '#d4d4d8',
+                              border: isPaused ? '1px solid var(--brand-border)' : '1px solid color-mix(in oklab, var(--sand) 40%, transparent)',
+                              background: isPaused ? 'var(--brand-bg)' : 'color-mix(in oklab, var(--sand) 16%, transparent)',
+                              color: isPaused ? 'var(--good)' : 'var(--warning)',
                               cursor: 'pointer',
                               display: 'flex',
                               alignItems: 'center',
@@ -605,9 +565,9 @@ export default function FleetUpdateCenter() {
                               fontSize: 11,
                               fontWeight: 700,
                               borderRadius: 6,
-                              border: '1px solid #ffffff',
-                              background: 'rgba(255, 255, 255, 0.08)',
-                              color: '#ffffff',
+                              border: '1px solid var(--brand-border)',
+                              background: 'var(--brand-bg)',
+                              color: 'var(--brand)',
                               cursor: 'pointer',
                               display: 'flex',
                               alignItems: 'center',
@@ -657,14 +617,14 @@ export default function FleetUpdateCenter() {
         >
           <div
             style={{
-              background: '#0B1120',
-              border: '1px solid #121212',
-              borderRadius: 14,
+              background: 'var(--float)',
+              border: '1px solid var(--card-border)',
+              borderRadius: 22,
               width: '100%',
               maxWidth: 480,
               padding: 24,
-              boxShadow: '0 20px 40px rgba(0, 0, 0, 0.6)',
-              color: '#000000',
+              boxShadow: 'var(--shadow-pop)',
+              color: 'var(--text-primary)',
               display: 'flex',
               flexDirection: 'column',
               gap: 16,
@@ -673,66 +633,58 @@ export default function FleetUpdateCenter() {
             {/* Modal Header */}
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
               <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-                <div style={{ background: '#161618', border: '1px solid #121212', borderRadius: 8, padding: 6, display: 'flex' }}>
-                  <Key size={18} color="#ffffff" />
+                <div style={{ background: 'var(--brand-bg)', border: '1px solid var(--brand-border)', borderRadius: 10, padding: 6, display: 'flex', color: 'var(--brand)' }}>
+                  <Key size={18} />
                 </div>
                 <div>
-                  <div style={{ fontSize: 15, fontWeight: 800 }}>Enroll Scout Desktop Device</div>
-                  <div style={{ fontSize: 11, color: '#d4d4d8' }}>Fleet pairing for Windows edge nodes</div>
+                  <div style={{ fontSize: 15, fontWeight: 800, color: 'var(--text-primary)' }}>Enroll Scout Desktop Device</div>
+                  <div style={{ fontSize: 11, color: 'var(--text-muted)' }}>Fleet pairing for Windows edge nodes</div>
                 </div>
               </div>
               <button
                 onClick={() => setShowAddDeviceModal(false)}
-                style={{ background: 'transparent', border: 'none', color: '#a1a1aa', cursor: 'pointer', padding: 4 }}
+                className="sylva-circle-btn"
+                style={{ width: 32, height: 32 }}
               >
-                <X size={18} />
+                <X size={16} />
               </button>
             </div>
 
             {/* Modal Body */}
             {claimedDevice ? (
-              <div style={{ background: 'rgba(255, 255, 255, 0.05)', border: '1px solid rgba(255, 255, 255, 0.2)', borderRadius: 10, padding: 20, textAlign: 'center' }}>
-                <CheckCircle size={36} color="#ffffff" style={{ margin: '0 auto 10px' }} />
-                <div style={{ fontSize: 15, fontWeight: 800, color: '#e4e4e7' }}>Device Successfully Connected!</div>
-                <div style={{ fontSize: 12, color: '#d4d4d8', marginTop: 4 }}>
+              <div style={{ background: 'var(--brand-bg)', border: '1px solid var(--brand-border)', borderRadius: 14, padding: 20, textAlign: 'center' }}>
+                <CheckCircle size={36} color="var(--good)" style={{ margin: '0 auto 10px' }} />
+                <div style={{ fontSize: 15, fontWeight: 800, color: 'var(--text-primary)' }}>Device Successfully Connected!</div>
+                <div style={{ fontSize: 12, color: 'var(--text-secondary)', marginTop: 4 }}>
                   {claimedDevice.device_id || 'WIN-DEVICE'} has been claimed and linked to your workspace as <b>Installation #483</b>.
                 </div>
                 <button
                   onClick={() => setShowAddDeviceModal(false)}
-                  style={{
-                    marginTop: 16,
-                    background: '#ffffff',
-                    color: '#030712',
-                    border: 'none',
-                    borderRadius: 6,
-                    padding: '8px 20px',
-                    fontWeight: 700,
-                    fontSize: 12,
-                    cursor: 'pointer',
-                  }}
+                  className="sylva-btn sylva-btn--primary sylva-btn--sm"
+                  style={{ marginTop: 16 }}
                 >
                   Done
                 </button>
               </div>
             ) : (
               <>
-                <div style={{ fontSize: 12, color: '#d4d4d8', lineHeight: 1.5 }}>
+                <div style={{ fontSize: 12, color: 'var(--text-secondary)', lineHeight: 1.5 }}>
                   Launch <b>TalentOps Scout Desktop</b> on your workstation. Under <b>CLAIM CODE</b>, enter this short-lived pairing code:
                 </div>
 
                 {/* Big Code Container */}
                 <div
                   style={{
-                    background: '#09090b',
-                    border: '1px solid #121212',
-                    borderRadius: 10,
+                    background: 'var(--well)',
+                    border: '1px solid var(--card-border)',
+                    borderRadius: 12,
                     padding: '16px 20px',
                     display: 'flex',
                     alignItems: 'center',
                     justifyContent: 'space-between',
                   }}
                 >
-                  <div style={{ fontFamily: 'Consolas, monospace', fontSize: 24, fontWeight: 800, letterSpacing: 4, color: '#ffffff' }}>
+                  <div style={{ fontFamily: 'var(--mono)', fontSize: 24, fontWeight: 800, letterSpacing: 4, color: 'var(--text-primary)' }}>
                     {isGenerating ? 'GENERATING...' : (claimData?.claim_code || '4831-9204')}
                   </div>
                   <button
@@ -742,10 +694,10 @@ export default function FleetUpdateCenter() {
                       display: 'flex',
                       alignItems: 'center',
                       gap: 6,
-                      background: copied ? 'rgba(255, 255, 255, 0.1)' : '#121212',
-                      color: copied ? '#ffffff' : '#000000',
-                      border: copied ? '1px solid rgba(255, 255, 255, 0.25)' : '1px solid #27272a',
-                      borderRadius: 6,
+                      background: copied ? 'var(--brand-bg)' : 'var(--well-2)',
+                      color: copied ? 'var(--good)' : 'var(--text-primary)',
+                      border: copied ? '1px solid var(--brand-border)' : '1px solid var(--card-border)',
+                      borderRadius: 8,
                       padding: '8px 14px',
                       fontSize: 11,
                       fontWeight: 700,
@@ -758,10 +710,10 @@ export default function FleetUpdateCenter() {
                 </div>
 
                 {/* Expiry & instructions */}
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: 11, color: '#a1a1aa' }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: 11, color: 'var(--text-muted)' }}>
                   <div style={{ display: 'flex', alignItems: 'center', gap: 5 }}>
-                    <Clock size={13} color="#d4d4d8" />
-                    <span>Expires in <b style={{ color: '#000000' }}>{formatTimer(remainingSeconds)}</b></span>
+                    <Clock size={13} />
+                    <span>Expires in <b style={{ color: 'var(--text-primary)' }}>{formatTimer(remainingSeconds)}</b></span>
                   </div>
                   <div>Single-use only</div>
                 </div>
@@ -769,18 +721,18 @@ export default function FleetUpdateCenter() {
                 {/* Polling live radar */}
                 <div
                   style={{
-                    background: '#000000',
-                    border: '1px dashed #121212',
-                    borderRadius: 8,
+                    background: 'var(--well)',
+                    border: '1px dashed var(--card-border-strong)',
+                    borderRadius: 10,
                     padding: '10px 14px',
                     display: 'flex',
                     alignItems: 'center',
                     gap: 10,
                     fontSize: 11,
-                    color: '#d4d4d8',
+                    color: 'var(--text-secondary)',
                   }}
                 >
-                  <RefreshCw size={13} style={{ animation: 'spin 2s linear infinite' }} color="#ffffff" />
+                  <RefreshCw size={13} style={{ animation: 'spin 2s linear infinite' }} color="var(--brand)" />
                   <span>Waiting for Scout Desktop to connect with this code...</span>
                 </div>
               </>
@@ -795,8 +747,8 @@ export default function FleetUpdateCenter() {
           style={{
             position: 'fixed',
             inset: 0,
-            backgroundColor: 'rgba(3, 7, 18, 0.8)',
-            backdropFilter: 'blur(6px)',
+            backgroundColor: 'var(--scrim)',
+            backdropFilter: 'blur(8px)',
             display: 'flex',
             alignItems: 'center',
             justifyContent: 'center',
@@ -809,14 +761,14 @@ export default function FleetUpdateCenter() {
         >
           <div
             style={{
-              background: '#0B1120',
-              border: '1px solid #121212',
-              borderRadius: 14,
+              background: 'var(--float)',
+              border: '1px solid var(--card-border)',
+              borderRadius: 22,
               width: '100%',
               maxWidth: 520,
               padding: 24,
-              boxShadow: '0 20px 40px rgba(0, 0, 0, 0.6)',
-              color: '#000000',
+              boxShadow: 'var(--shadow-pop)',
+              color: 'var(--text-primary)',
               display: 'flex',
               flexDirection: 'column',
               gap: 16,
@@ -825,45 +777,46 @@ export default function FleetUpdateCenter() {
             {/* Modal Header */}
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
               <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-                <div style={{ background: '#161618', border: '1px solid #121212', borderRadius: 8, padding: 6, display: 'flex' }}>
-                  <Radio size={18} color="#ffffff" />
+                <div style={{ background: 'var(--brand-bg)', border: '1px solid var(--brand-border)', borderRadius: 10, padding: 6, display: 'flex', color: 'var(--brand)' }}>
+                  <Radio size={18} />
                 </div>
                 <div>
-                  <div style={{ fontSize: 15, fontWeight: 800 }}>Dispatch Fleet Update Broadcast</div>
-                  <div style={{ fontSize: 11, color: '#d4d4d8' }}>Notify connected Scout Desktop nodes to update</div>
+                  <div style={{ fontSize: 15, fontWeight: 800, color: 'var(--text-primary)' }}>Dispatch Fleet Update Broadcast</div>
+                  <div style={{ fontSize: 11, color: 'var(--text-muted)' }}>Notify connected Scout Desktop nodes to update</div>
                 </div>
               </div>
               <button
                 onClick={() => setShowBroadcastModal(false)}
-                style={{ background: 'transparent', border: 'none', color: '#a1a1aa', cursor: 'pointer', padding: 4 }}
+                className="sylva-circle-btn"
+                style={{ width: 32, height: 32 }}
               >
-                <X size={18} />
+                <X size={16} />
               </button>
             </div>
 
             {/* Modal Body Form */}
             <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
               <div>
-                <label style={{ fontSize: 11, color: '#d4d4d8', fontWeight: 700, textTransform: 'uppercase' }}>Target Version</label>
+                <label style={{ fontSize: 11, color: 'var(--text-muted)', fontWeight: 700, textTransform: 'uppercase' }}>Target Version</label>
                 <input
                   type="text"
                   value={broadcastForm.target_version}
                   onChange={(e) => setBroadcastForm(prev => ({ ...prev, target_version: e.target.value }))}
                   style={{
-                    width: '100%', padding: '8px 12px', background: '#09090b', border: '1px solid #121212',
-                    borderRadius: 8, color: '#000000', fontSize: 13, marginTop: 4, boxSizing: 'border-box'
+                    width: '100%', padding: '8px 12px', background: 'var(--well)', border: '1px solid var(--card-border)',
+                    borderRadius: 10, color: 'var(--text-primary)', fontSize: 13, marginTop: 4, boxSizing: 'border-box'
                   }}
                 />
               </div>
 
               <div>
-                <label style={{ fontSize: 11, color: '#d4d4d8', fontWeight: 700, textTransform: 'uppercase' }}>Target Cohort</label>
+                <label style={{ fontSize: 11, color: 'var(--text-muted)', fontWeight: 700, textTransform: 'uppercase' }}>Target Cohort</label>
                 <select
                   value={broadcastForm.cohort}
                   onChange={(e) => setBroadcastForm(prev => ({ ...prev, cohort: e.target.value }))}
                   style={{
-                    width: '100%', padding: '8px 12px', background: '#09090b', border: '1px solid #121212',
-                    borderRadius: 8, color: '#000000', fontSize: 13, marginTop: 4, boxSizing: 'border-box'
+                    width: '100%', padding: '8px 12px', background: 'var(--well)', border: '1px solid var(--card-border)',
+                    borderRadius: 10, color: 'var(--text-primary)', fontSize: 13, marginTop: 4, boxSizing: 'border-box'
                   }}
                 >
                   <option value="OUTDATED_ONLY">Outdated Nodes Only (Below Target Version - Recommended)</option>
@@ -877,48 +830,48 @@ export default function FleetUpdateCenter() {
                   id="bcast_mandatory_fuc"
                   checked={broadcastForm.mandatory}
                   onChange={(e) => setBroadcastForm(prev => ({ ...prev, mandatory: e.target.checked }))}
-                  style={{ accentColor: '#ffffff', cursor: 'pointer' }}
+                  style={{ accentColor: 'var(--accent)', cursor: 'pointer' }}
                 />
-                <label htmlFor="bcast_mandatory_fuc" style={{ fontSize: 12, color: '#000000', cursor: 'pointer' }}>
+                <label htmlFor="bcast_mandatory_fuc" style={{ fontSize: 12, color: 'var(--text-primary)', cursor: 'pointer' }}>
                   <b>Mandatory Update</b> (Requires immediate restart on target workstation)
                 </label>
               </div>
 
               <div>
-                <label style={{ fontSize: 11, color: '#d4d4d8', fontWeight: 700, textTransform: 'uppercase' }}>Notification Title</label>
+                <label style={{ fontSize: 11, color: 'var(--text-muted)', fontWeight: 700, textTransform: 'uppercase' }}>Notification Title</label>
                 <input
                   type="text"
                   value={broadcastForm.title}
                   onChange={(e) => setBroadcastForm(prev => ({ ...prev, title: e.target.value }))}
                   style={{
-                    width: '100%', padding: '8px 12px', background: '#09090b', border: '1px solid #121212',
-                    borderRadius: 8, color: '#000000', fontSize: 13, marginTop: 4, boxSizing: 'border-box'
+                    width: '100%', padding: '8px 12px', background: 'var(--well)', border: '1px solid var(--card-border)',
+                    borderRadius: 10, color: 'var(--text-primary)', fontSize: 13, marginTop: 4, boxSizing: 'border-box'
                   }}
                 />
               </div>
 
               <div>
-                <label style={{ fontSize: 11, color: '#d4d4d8', fontWeight: 700, textTransform: 'uppercase' }}>Notification Message</label>
+                <label style={{ fontSize: 11, color: 'var(--text-muted)', fontWeight: 700, textTransform: 'uppercase' }}>Notification Message</label>
                 <textarea
                   rows={2}
                   value={broadcastForm.message}
                   onChange={(e) => setBroadcastForm(prev => ({ ...prev, message: e.target.value }))}
                   style={{
-                    width: '100%', padding: '8px 12px', background: '#09090b', border: '1px solid #121212',
-                    borderRadius: 8, color: '#000000', fontSize: 12, marginTop: 4, resize: 'vertical', boxSizing: 'border-box'
+                    width: '100%', padding: '8px 12px', background: 'var(--well)', border: '1px solid var(--card-border)',
+                    borderRadius: 10, color: 'var(--text-primary)', fontSize: 12, marginTop: 4, resize: 'vertical', boxSizing: 'border-box'
                   }}
                 />
               </div>
 
               <div>
-                <label style={{ fontSize: 11, color: '#d4d4d8', fontWeight: 700, textTransform: 'uppercase' }}>Release Notes</label>
+                <label style={{ fontSize: 11, color: 'var(--text-muted)', fontWeight: 700, textTransform: 'uppercase' }}>Release Notes</label>
                 <textarea
                   rows={2}
                   value={broadcastForm.release_notes}
                   onChange={(e) => setBroadcastForm(prev => ({ ...prev, release_notes: e.target.value }))}
                   style={{
-                    width: '100%', padding: '8px 12px', background: '#09090b', border: '1px solid #121212',
-                    borderRadius: 8, color: '#000000', fontSize: 12, marginTop: 4, resize: 'vertical', boxSizing: 'border-box'
+                    width: '100%', padding: '8px 12px', background: 'var(--well)', border: '1px solid var(--card-border)',
+                    borderRadius: 10, color: 'var(--text-primary)', fontSize: 12, marginTop: 4, resize: 'vertical', boxSizing: 'border-box'
                   }}
                 />
               </div>
@@ -928,22 +881,15 @@ export default function FleetUpdateCenter() {
             <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 10, marginTop: 8 }}>
               <button
                 onClick={() => setShowBroadcastModal(false)}
-                style={{
-                  padding: '8px 16px', background: '#121212', color: '#d4d4d8',
-                  border: 'none', borderRadius: 8, fontSize: 12, fontWeight: 700, cursor: 'pointer'
-                }}
+                className="sylva-btn sylva-btn--ghost sylva-btn--sm"
               >
                 Cancel
               </button>
               <button
                 onClick={handleDispatchBroadcast}
                 disabled={broadcasting}
-                style={{
-                  padding: '8px 18px', background: 'linear-gradient(135deg, #ffffff 0%, #e4e4e7 100%)',
-                  color: '#fff', border: 'none', borderRadius: 8, fontSize: 12, fontWeight: 700,
-                  cursor: broadcasting ? 'not-allowed' : 'pointer', display: 'flex', alignItems: 'center', gap: 6,
-                  boxShadow: '0 2px 10px rgba(255, 255, 255, 0.1)'
-                }}
+                className="sylva-btn sylva-btn--primary sylva-btn--sm"
+                style={{ cursor: broadcasting ? 'not-allowed' : 'pointer' }}
               >
                 <Radio size={14} />
                 <span>{broadcasting ? 'Dispatching...' : 'Dispatch Notification'}</span>

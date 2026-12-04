@@ -65,6 +65,21 @@ def is_frontend_responsive(timeout_sec: float = 2.0) -> bool:
 def launch_backend_process() -> subprocess.Popen:
     """Spawns uvicorn server in a detached, 100% hidden background process."""
     logger.info("Relaunching TalentOps AI backend server (uvicorn on port 8000)...")
+
+    # Terminate any stale uvicorn processes to prevent port contention and zombies
+    try:
+        import psutil
+        for p in psutil.process_iter(["pid", "name", "cmdline"]):
+            try:
+                cmdline = " ".join(p.info.get("cmdline") or [])
+                if "backend.app.main:app" in cmdline and p.info["pid"] != os.getpid():
+                    p.kill()
+            except Exception:
+                pass
+        time.sleep(1.0)
+    except Exception:
+        pass
+
     env = os.environ.copy()
     env["PYTHONPATH"] = WORKSPACE_DIR
 
@@ -205,8 +220,16 @@ def run_supervisor_loop():
                     if datetime.now().hour >= 8:
                         if WORKSPACE_DIR not in sys.path:
                             sys.path.insert(0, WORKSPACE_DIR)
-                        from daily_antigravity_routine import has_run_today, trigger_daily_antigravity_routine_check
-                        if not has_run_today():
+                        from daily_antigravity_routine import (
+                            has_run_today,
+                            is_in_retry_cooldown,
+                            trigger_daily_antigravity_routine_check,
+                        )
+                        watchdog_active = any(
+                            t.name == "WatchdogAntigravityCheck" and t.is_alive()
+                            for t in threading.enumerate()
+                        )
+                        if not watchdog_active and not has_run_today() and not is_in_retry_cooldown():
                             logger.info("Autonomous Morning Watchdog: Routine check has not run yet today. Dispatching...")
                             threading.Thread(
                                 target=trigger_daily_antigravity_routine_check,
@@ -244,7 +267,7 @@ def run_supervisor_loop():
 
 
             # 1. Probe Backend (Port 8000)
-            if is_backend_responsive(timeout_sec=5.0):
+            if is_backend_responsive(timeout_sec=10.0):
                 if backend_fails > 0:
                     logger.info("Backend health restored (responding 200 OK).")
                 backend_fails = 0

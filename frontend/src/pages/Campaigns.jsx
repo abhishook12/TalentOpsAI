@@ -6,7 +6,7 @@ import {
   CheckCircle2, Loader2, ChevronRight, Play, Eye, Download, Search,
   Pause, MoreHorizontal, Copy, Trash2, Archive, Save, Clock, RefreshCw, X,
   ChevronDown, ChevronUp, Zap, ShieldCheck, Sparkles, Building2, Check,
-  RotateCcw, Users
+  RotateCcw, Users, ArrowUpDown, ArrowUp, ArrowDown
 } from 'lucide-react';
 import toast from 'react-hot-toast';
 import api from '../services/api';
@@ -14,12 +14,14 @@ import { useSessionState } from '../hooks/useSessionState';
 import { detectDominantCompany } from '../utils/domain';
 
 import BridgeStatus from '../components/BridgeStatus';
-import SignatureManager from '../components/SignatureManager';
-import DragDropRecipientBuilder from '../components/campaigns/DragDropRecipientBuilder';
+const SignatureManager = React.lazy(() => import('../components/SignatureManager'));
+const DragDropRecipientBuilder = React.lazy(() => import('../components/campaigns/DragDropRecipientBuilder'));
 import CampaignProgress from '../components/CampaignProgress';
 import CampaignLogs from '../components/CampaignLogs';
 
-const RichTextComposer = React.lazy(() => import('../components/RichTextComposer'));
+const loadEditor = () => import('../components/RichTextComposer');
+const warmEditor = () => { loadEditor().catch(() => undefined); };
+const RichTextComposer = React.lazy(loadEditor);
 const TemplateLibraryModal = React.lazy(() => import('../components/campaigns/TemplateLibraryModal'));
 const ConnectionWizard = React.lazy(() => import('../components/ConnectionWizard'));
 const PreflightSafetyModal = React.lazy(() => import('../components/campaigns/PreflightSafetyModal'));
@@ -64,12 +66,12 @@ class CampaignErrorBoundary extends React.Component {
       // Only show the error UI after 2 failed auto-retries (true persistent error)
       return (
         <div style={{ padding: '40px', textAlign: 'center' }}>
-          <AlertCircle style={{ width: 48, height: 48, color: '#e41937', margin: '0 auto 16px' }} />
+          <AlertCircle style={{ width: 48, height: 48, color: 'var(--bad)', margin: '0 auto 16px' }} />
           <h2 style={{ fontSize: '1.25rem', fontWeight: 600, marginBottom: 8 }}>Something went wrong</h2>
           <p style={{ color: '#888', marginBottom: 24 }}>The campaign workspace encountered an error.</p>
           <button
             onClick={() => { this.setState({ hasError: false, error: null, retryCount: 0 }); this.props.onReset?.(); }}
-            style={{ padding: '10px 24px', background: '#fff', color: '#000', border: '1px solid #333', borderRadius: 8, cursor: 'pointer', fontWeight: 500 }}
+            style={{ padding: '10px 24px', background: 'var(--accent)', color: 'var(--on-accent)', border: '1px solid var(--brand-border)', borderRadius: 999, cursor: 'pointer', fontWeight: 600 }}
           >
             Return to Campaign List
           </button>
@@ -109,7 +111,7 @@ const CampaignRow = memo(function CampaignRow({
   const isFailed = (c.stats?.failed || 0) > 0;
 
   return (
-    <tr className={`transition-colors ${isSelected ? 'bg-[var(--bg-hover)]' : 'hover:bg-white/[0.02]'}`}>
+    <tr className={`transition-colors ${isSelected ? 'bg-[var(--brand-bg)]' : 'hover:bg-[var(--hover-bg)]'}`}>
       <td className="px-4 py-3.5"><input type="checkbox" checked={isSelected} onChange={() => onToggleSelection(c.campaign_id)} className="w-3.5 h-3.5 rounded" /></td>
       
       {/* Campaign Name + Subject + Sample Recipients */}
@@ -118,12 +120,12 @@ const CampaignRow = memo(function CampaignRow({
           <button 
             type="button" 
             onClick={() => onOpen(c.campaign_id)}
-            className="font-bold text-left text-[var(--text-primary)] hover:text-[#fe063f] transition-colors cursor-pointer text-sm"
+            className="font-bold text-left text-[var(--text-primary)] hover:text-[var(--brand)] transition-colors cursor-pointer text-sm"
           >
             {c.name}
           </button>
           {c.dominant_company && c.dominant_company !== c.name && (
-            <span className="text-[10px] px-2 py-0.5 rounded-full font-medium bg-[#e41937]/10 text-[#fe063f] border border-[#e41937]/50/20">
+            <span className="sylva-badge sylva-badge--sky" style={{ fontSize: 10, padding: '2px 8px' }}>
               {c.dominant_company}
             </span>
           )}
@@ -143,7 +145,7 @@ const CampaignRow = memo(function CampaignRow({
           <div className="flex items-center gap-1.5 mt-1.5 flex-wrap">
             <Users size={11} className="text-[var(--text-muted)] shrink-0" />
             {c.sample_recipients.map((rec, idx) => (
-              <span key={idx} className="text-[10px] px-1.5 py-0.5 rounded bg-[var(--bg-hover)] text-[var(--text-muted)] font-mono truncate max-w-[150px]">
+              <span key={idx} className="text-[10px] px-1.5 py-0.5 rounded bg-[var(--well)] text-[var(--text-muted)] border border-[var(--card-border)] font-mono truncate max-w-[150px]">
                 {rec.email}
               </span>
             ))}
@@ -187,7 +189,7 @@ const CampaignRow = memo(function CampaignRow({
           <button
             type="button"
             onClick={() => onResend(c.campaign_id)}
-            className="flex items-center gap-1.5 px-3 py-1.5 rounded text-xs font-semibold bg-[rgba(228, 25, 55, 0.14)] text-[#e41937] border border-[rgba(228, 25, 55, 0.35)] hover:bg-[rgba(228, 25, 55, 0.22)] transition-colors cursor-pointer"
+            className="sylva-btn sylva-btn--glass sylva-btn--sm" style={{ minHeight: 28, padding: '4px 10px', fontSize: 12, color: 'var(--brand)', borderColor: 'var(--brand-border)' }}
             title="Reopen last email and reuse all recipients in the composer ready to send again"
           >
             <RotateCcw size={12} />
@@ -198,7 +200,7 @@ const CampaignRow = memo(function CampaignRow({
           <button
             type="button"
             onClick={() => onOpen(c.campaign_id)}
-            className="flex items-center gap-1.5 px-2.5 py-1.5 rounded text-xs font-medium bg-[var(--bg-elevated)] text-[var(--text-primary)] border border-[var(--card-border)] hover:bg-[#323232] transition-colors cursor-pointer"
+            className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-medium bg-[var(--well)] text-[var(--text-primary)] border border-[var(--card-border)] hover:bg-[var(--hover-bg)] transition-colors cursor-pointer"
             title="Open campaign details & delivery monitor"
           >
             <Eye size={12} />
@@ -229,30 +231,30 @@ const CampaignRow = memo(function CampaignRow({
 
             {showMenu && (
               <div 
-                className="absolute right-0 top-full mt-1.5 w-52 rounded-md border border-[var(--card-border)] bg-[var(--bg-elevated)] shadow-2xl p-1 z-50 text-left"
+                className="absolute right-0 top-full mt-1.5 w-52 rounded-xl border border-[var(--card-border)] bg-[var(--float)] shadow-2xl p-1 z-50 text-left"
                 style={{ backdropFilter: 'blur(16px)' }}
               >
                 <button
                   type="button"
                   onClick={() => { setShowMenu(false); onReuseTemplate(c.campaign_id); }}
-                  className="w-full flex items-center gap-2.5 px-3 py-2 text-xs font-medium text-[var(--text-primary)] hover:bg-white/[0.06] rounded-lg transition-colors text-left"
+                  className="w-full flex items-center gap-2.5 px-3 py-2 text-xs font-medium text-[var(--text-primary)] hover:bg-[var(--hover-bg)] rounded-lg transition-colors text-left"
                 >
-                  <FileText size={13} className="text-[#fe063f]" />
+                  <FileText size={13} className="text-[var(--brand)]" />
                   <span>Reuse Template (New Batch)</span>
                 </button>
                 <button
                   type="button"
                   onClick={() => { setShowMenu(false); onDuplicate(c.campaign_id); }}
-                  className="w-full flex items-center gap-2.5 px-3 py-2 text-xs font-medium text-[var(--text-primary)] hover:bg-white/[0.06] rounded-lg transition-colors text-left"
+                  className="w-full flex items-center gap-2.5 px-3 py-2 text-xs font-medium text-[var(--text-primary)] hover:bg-[var(--hover-bg)] rounded-lg transition-colors text-left"
                 >
-                  <Copy size={13} className="text-[#fe063f]" />
+                  <Copy size={13} className="text-[var(--brand)]" />
                   <span>Duplicate Campaign</span>
                 </button>
                 <div className="my-1 border-t border-white/5" />
                 <button
                   type="button"
                   onClick={() => { setShowMenu(false); onArchive(c.campaign_id); }}
-                  className="w-full flex items-center gap-2.5 px-3 py-2 text-xs font-medium text-zinc-300 hover:bg-white/5 rounded-lg transition-colors text-left"
+                  className="w-full flex items-center gap-2.5 px-3 py-2 text-xs font-medium text-[var(--text-secondary)] hover:bg-[var(--hover-bg)] hover:text-[var(--text-primary)] rounded-lg transition-colors text-left"
                 >
                   <Archive size={13} />
                   <span>Archive</span>
@@ -274,6 +276,16 @@ const CampaignRow = memo(function CampaignRow({
   );
 });
 
+async function submitLaunch(payload) {
+  const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(JSON.stringify(payload)));
+  const fingerprint = Array.from(new Uint8Array(digest), byte => byte.toString(16).padStart(2, '0')).join('');
+  const saved = sessionStorage.getItem('campaignLaunchKey') || '';
+  const [previous, key] = saved.split(':');
+  const launchKey = previous === fingerprint && key ? key : crypto.randomUUID();
+  sessionStorage.setItem('campaignLaunchKey', fingerprint + ':' + launchKey);
+  return api.post('/campaigns/launch', { ...payload, launch_key: launchKey });
+}
+
 export default function Campaigns() {
   // ── View State ──────────────────────────────────────────────────────────────
   // NOTE: Always start from 'list' on mount — never restore 'workspace' from sessionStorage
@@ -281,24 +293,7 @@ export default function Campaigns() {
   // ready when the component cold-mounts directly into workspace view.
   const [view, setView] = useSessionState('camp_view', 'list');
   const [workspaceMode, setWorkspaceMode] = useSessionState('camp_wsMode', 'compose'); // 'compose' | 'sending'
-  // Track if lazy workspace chunks are preloaded (prevents ErrorBoundary catching first-render suspension)
-  const [workspaceReady, setWorkspaceReady] = React.useState(false);
-
-  // Preload all lazy chunks immediately and reset view to list if it was workspace on cold mount
   React.useEffect(() => {
-    // Kick off lazy chunk preloading so they're cached before user clicks "New Campaign"
-    Promise.all([
-      import('../components/RichTextComposer'),
-      import('../components/campaigns/TemplateLibraryModal'),
-      import('../components/ConnectionWizard'),
-      import('../components/campaigns/PreflightSafetyModal'),
-      import('../components/campaigns/SequenceGeneratorModal'),
-      import('../components/campaigns/DomainHealthModal'),
-    ]).then(() => {
-      setWorkspaceReady(true);
-    }).catch(() => {
-      setWorkspaceReady(true); // Still mark ready; Suspense fallback will handle any remaining issues
-    });
     // If sessionStorage has workspace view from a previous session, reset to list
     // so we never cold-start into workspace without proper initialization
     const currentView = sessionStorage.getItem('camp_view');
@@ -319,53 +314,138 @@ export default function Campaigns() {
   const [selectedIds, setSelectedIds] = useState(new Set());
   const searchInputRef = useRef(null);
 
+  // ── Sort State & Persistence ───────────────────────────────────────────────
+  const [sortBy, setSortBy] = useSessionState('camp_sortBy', 'created_at');
+  const [sortOrder, setSortOrder] = useSessionState('camp_sortOrder', 'desc');
+  const [sortDropdownOpen, setSortDropdownOpen] = useState(false);
+  const sortDropdownRef = useRef(null);
+
+  useEffect(() => {
+    function handleClickOutside(event) {
+      if (sortDropdownRef.current && !sortDropdownRef.current.contains(event.target)) {
+        setSortDropdownOpen(false);
+      }
+    }
+    document.addEventListener('mousedown', handleClickOutside);
+    return () => document.removeEventListener('mousedown', handleClickOutside);
+  }, []);
+
+  const sortOptions = useMemo(() => [
+    { id: 'created_at-desc', field: 'created_at', order: 'desc', label: 'Created: Newest to Oldest' },
+    { id: 'created_at-asc', field: 'created_at', order: 'asc', label: 'Created: Oldest to Newest' },
+    { id: 'name-asc', field: 'name', order: 'asc', label: 'Campaign Name: A → Z' },
+    { id: 'name-desc', field: 'name', order: 'desc', label: 'Campaign Name: Z → A' },
+    { id: 'status-asc', field: 'status', order: 'asc', label: 'Status: Active First' },
+    { id: 'status-desc', field: 'status', order: 'desc', label: 'Status: Draft First' },
+    { id: 'delivery-desc', field: 'delivery', order: 'desc', label: 'Delivery: Highest % First' },
+    { id: 'delivery-asc', field: 'delivery', order: 'asc', label: 'Delivery: Lowest % First' },
+    { id: 'recipients-desc', field: 'recipients', order: 'desc', label: 'Recipients: Most First' },
+    { id: 'recipients-asc', field: 'recipients', order: 'asc', label: 'Recipients: Fewest First' },
+  ], []);
+
+  const currentSortLabel = useMemo(() => {
+    const match = sortOptions.find(o => o.field === sortBy && o.order === sortOrder);
+    return match ? match.label : 'Created: Newest';
+  }, [sortOptions, sortBy, sortOrder]);
+
+  const handleHeaderSort = useCallback((field) => {
+    if (sortBy === field) {
+      setSortOrder(prev => prev === 'asc' ? 'desc' : 'asc');
+    } else {
+      setSortBy(field);
+      setSortOrder(field === 'name' ? 'asc' : 'desc');
+    }
+    setPage(1);
+  }, [sortBy, setSortBy, setSortOrder, setPage]);
+
   // ── Campaign Core State ───────────────────────────────────────────────────────
   const [activeCampaignId, setActiveCampaignId] = useSessionState('camp_activeId', null);
   const [campaignName, setCampaignName] = useState('New Campaign');
   const [senderAccountId, setSenderAccountId] = useState(null);
   const [sendError, setSendError] = useState(null);
   const [fromEmail, setFromEmail] = useState('');
-  // ── CC Memory & Persistence ────────────────────────────────────────────────
+  // ── CC / BCC Outlook-Style Chip Entry & Clean Memory ────────────────────────
   const DEFAULT_INITIAL_CC = 'yatin@technovion.com';
+
+  const extractValidEmail = useCallback((rawToken) => {
+    const trimmed = String(rawToken || '').trim();
+    if (!trimmed) return null;
+    const angleMatch = trimmed.match(/<([^>]+)>/);
+    const candidate = (angleMatch ? angleMatch[1] : trimmed).trim().toLowerCase();
+    if (!/^[^\s@]+@[^\s@]+\.[a-z]{2,12}$/i.test(candidate)) return null;
+    // Reject obvious mid-typing repeated-letter TLD typos like .coma / .comaa
+    if (/\.com[a-z]+$/i.test(candidate)) return null;
+    return candidate;
+  }, []);
+
+  const parseEmailList = useCallback((rawStr) => {
+    const seen = new Set();
+    const out = [];
+    for (const part of String(rawStr || '').split(/[,;\s]+/)) {
+      const clean = extractValidEmail(part);
+      if (clean && !seen.has(clean)) {
+        seen.add(clean);
+        out.push(clean);
+      }
+    }
+    return out;
+  }, [extractValidEmail]);
 
   const [showCc, setShowCc] = useState(() => {
     try {
       return localStorage.getItem('talentops_show_cc') !== 'false';
     } catch {
-      return true; // Always open by default
+      return true;
     }
   });
 
   const [cc, setCc] = useState(() => {
     try {
       const saved = localStorage.getItem('talentops_saved_cc');
-      return saved !== null ? saved : DEFAULT_INITIAL_CC;
+      if (saved === null) return DEFAULT_INITIAL_CC;
+      const cleaned = saved
+        .split(/[,;\s]+/)
+        .map((t) => {
+          const m = t.trim().match(/<([^>]+)>/);
+          return (m ? m[1] : t).trim().toLowerCase();
+        })
+        .filter((e) => /^[^\s@]+@[^\s@]+\.[a-z]{2,12}$/i.test(e) && !/\.com[a-z]+$/i.test(e));
+      return Array.from(new Set(cleaned)).join(', ');
     } catch {
       return DEFAULT_INITIAL_CC;
     }
   });
+  const [ccInput, setCcInput] = useState('');
 
   const [ccHistory, setCcHistory] = useState(() => {
     try {
       const parsed = JSON.parse(localStorage.getItem('talentops_cc_history') || 'null');
-      if (Array.isArray(parsed) && parsed.length > 0) return parsed;
+      if (Array.isArray(parsed)) {
+        const cleaned = Array.from(new Set(
+          parsed
+            .map((e) => String(e || '').trim().toLowerCase())
+            .filter((e) => /^[^\s@]+@[^\s@]+\.[a-z]{2,12}$/i.test(e) && !/\.com[a-z]+$/i.test(e))
+        ));
+        localStorage.setItem('talentops_cc_history', JSON.stringify(cleaned.length ? cleaned : [DEFAULT_INITIAL_CC]));
+        if (cleaned.length > 0) return cleaned;
+      }
       return [DEFAULT_INITIAL_CC];
     } catch {
       return [DEFAULT_INITIAL_CC];
     }
   });
 
-  const handleCcChange = useCallback((newVal) => {
-    setCc(newVal);
+  const ccEmails = useMemo(() => parseEmailList(cc), [cc, parseEmailList]);
+
+  const setCcList = useCallback((emails, rememberNew = false) => {
+    const unique = Array.from(new Set(emails.map((e) => e.toLowerCase())));
+    const serialized = unique.join(', ');
+    setCc(serialized);
     try {
-      localStorage.setItem('talentops_saved_cc', newVal);
-      const emails = newVal
-        .split(/[,;\s]+/)
-        .map(e => e.trim().toLowerCase())
-        .filter(e => e.includes('@') && e.length > 3);
-      if (emails.length > 0) {
-        setCcHistory(prev => {
-          const merged = Array.from(new Set([...emails, ...prev])).slice(0, 8);
+      localStorage.setItem('talentops_saved_cc', serialized);
+      if (rememberNew && unique.length > 0) {
+        setCcHistory((prev) => {
+          const merged = Array.from(new Set([...unique, ...prev])).slice(0, 8);
           localStorage.setItem('talentops_cc_history', JSON.stringify(merged));
           return merged;
         });
@@ -375,8 +455,55 @@ export default function Campaigns() {
     }
   }, []);
 
+  const commitCcTokens = useCallback((rawText) => {
+    const parts = String(rawText || '').split(/[,;\s]+/).filter(Boolean);
+    if (parts.length === 0) return false;
+    const validToAdd = [];
+    const invalidParts = [];
+    for (const part of parts) {
+      const clean = extractValidEmail(part);
+      if (clean) validToAdd.push(clean);
+      else invalidParts.push(part);
+    }
+    if (validToAdd.length > 0) {
+      setCcList([...ccEmails, ...validToAdd], true);
+      setCcInput(invalidParts.join(' '));
+      return true;
+    }
+    return false;
+  }, [ccEmails, extractValidEmail, setCcList]);
+
+  const removeCcEmail = useCallback((emailToRemove) => {
+    setCcList(ccEmails.filter((e) => e !== emailToRemove.toLowerCase()), false);
+  }, [ccEmails, setCcList]);
+
   const [bcc, setBcc] = useState('');
+  const [bccInput, setBccInput] = useState('');
   const [showBcc, setShowBcc] = useState(false);
+  const bccEmails = useMemo(() => parseEmailList(bcc), [bcc, parseEmailList]);
+
+  const commitBccTokens = useCallback((rawText) => {
+    const parts = String(rawText || '').split(/[,;\s]+/).filter(Boolean);
+    if (parts.length === 0) return false;
+    const validToAdd = [];
+    const invalidParts = [];
+    for (const part of parts) {
+      const clean = extractValidEmail(part);
+      if (clean) validToAdd.push(clean);
+      else invalidParts.push(part);
+    }
+    if (validToAdd.length > 0) {
+      const unique = Array.from(new Set([...bccEmails, ...validToAdd]));
+      setBcc(unique.join(', '));
+      setBccInput(invalidParts.join(' '));
+      return true;
+    }
+    return false;
+  }, [bccEmails, extractValidEmail]);
+
+  const removeBccEmail = useCallback((emailToRemove) => {
+    setBcc(bccEmails.filter((e) => e !== emailToRemove.toLowerCase()).join(', '));
+  }, [bccEmails]);
   const [subject, setSubject] = useState('');
   const [body, setBody] = useState('');
   const [signatureId, setSignatureId] = useState(null);
@@ -467,19 +594,21 @@ export default function Campaigns() {
   }, []);
 
   const { data: queryData, isLoading: loading, error: campaignsError, refetch } = useQuery({
-    queryKey: ['campaigns', debouncedSearchQuery, statusFilter, showTest, page, limit],
+    queryKey: ['campaigns', debouncedSearchQuery, statusFilter, showTest, page, limit, sortBy, sortOrder],
     queryFn: async () => {
       const params = new URLSearchParams({ page: page.toString(), limit: limit.toString() });
       if (debouncedSearchQuery) params.append('search', debouncedSearchQuery);
       if (statusFilter && statusFilter !== 'all') params.append('status', statusFilter);
       if (!showTest) params.append('is_test', 'false');
+      if (sortBy) params.append('sort_by', sortBy);
+      if (sortOrder) params.append('sort_order', sortOrder);
       const res = await api.get(`/campaigns?${params.toString()}`);
-      if (res?.data && !debouncedSearchQuery && statusFilter === 'all' && page === 1) {
+      if (res?.data && !debouncedSearchQuery && statusFilter === 'all' && page === 1 && sortBy === 'created_at' && sortOrder === 'desc') {
         try { sessionStorage.setItem('camp_cached_list', JSON.stringify(res.data)); } catch {}
       }
       return res.data;
     },
-    initialData: (!debouncedSearchQuery && statusFilter === 'all' && page === 1) ? getInitialCampaigns : undefined,
+    initialData: (!debouncedSearchQuery && statusFilter === 'all' && page === 1 && sortBy === 'created_at' && sortOrder === 'desc') ? getInitialCampaigns : undefined,
     enabled: view === 'list',
     refetchInterval: view === 'list' ? 30000 : false,
     staleTime: 30000,
@@ -490,7 +619,34 @@ export default function Campaigns() {
   const rawCampaigns = useMemo(() => Array.isArray(queryData) ? queryData : queryData?.items || [], [queryData]);
   const totalPages = useMemo(() => queryData?.pages || 1, [queryData]);
 
-  const sortedCampaigns = rawCampaigns;
+  const sortedCampaigns = useMemo(() => {
+    if (!rawCampaigns || rawCampaigns.length === 0) return [];
+    const list = [...rawCampaigns];
+    return list.sort((a, b) => {
+      let valA, valB;
+      if (sortBy === 'name') {
+        valA = (a.name || '').toLowerCase();
+        valB = (b.name || '').toLowerCase();
+        return sortOrder === 'asc' ? valA.localeCompare(valB) : valB.localeCompare(valA);
+      } else if (sortBy === 'status') {
+        valA = (a.status || '').toLowerCase();
+        valB = (b.status || '').toLowerCase();
+        return sortOrder === 'asc' ? valA.localeCompare(valB) : valB.localeCompare(valA);
+      } else if (sortBy === 'delivery') {
+        valA = Number(a.stats?.progress_percent ?? (a.stats?.total ? (a.stats.sent / a.stats.total * 100) : 0));
+        valB = Number(b.stats?.progress_percent ?? (b.stats?.total ? (b.stats.sent / b.stats.total * 100) : 0));
+        return sortOrder === 'asc' ? valA - valB : valB - valA;
+      } else if (sortBy === 'recipients') {
+        valA = Number(a.stats?.total || 0);
+        valB = Number(b.stats?.total || 0);
+        return sortOrder === 'asc' ? valA - valB : valB - valA;
+      } else { // created_at
+        valA = new Date(a.created_at || 0).getTime();
+        valB = new Date(b.created_at || 0).getTime();
+        return sortOrder === 'asc' ? valA - valB : valB - valA;
+      }
+    });
+  }, [rawCampaigns, sortBy, sortOrder]);
 
   const kpis = useMemo(() => {
     let active = 0, sent = 0, failures = 0;
@@ -516,8 +672,14 @@ export default function Campaigns() {
       if (items.length > 0) {
         setSenderAccountId(prev => {
           if (prev && items.some(a => a.account_id === prev)) return prev;
-          // Automatically pick default or best official non-shadow account
-          const preferred = items.find(a => a.is_default) || items.find(a => !a.is_shadow_alias) || items[0];
+          // Automatically pick a healthy connected non-shadow account first
+          const isHealthy = (a) => a.status === 'connected' && a.health_status !== 'error' && !a.is_shadow_alias;
+          const preferred =
+            items.find(a => a.is_default && isHealthy(a)) ||
+            items.find(a => isHealthy(a)) ||
+            items.find(a => a.is_default) ||
+            items.find(a => !a.is_shadow_alias) ||
+            items[0];
           if (preferred) {
             setFromEmail(preferred.email_address);
             return preferred.account_id;
@@ -708,6 +870,7 @@ export default function Campaigns() {
   // ─────────────────────────────────────────────────────────────────────────────
   const startNewCampaign = useCallback((initialTemplate = null) => {
     const doStart = () => {
+      sessionStorage.removeItem('campaignLaunchKey');
       setActiveCampaignId(null);
       setIsUserEditedName(false);
       setCampaignName(initialTemplate?.name || 'New Campaign');
@@ -732,26 +895,8 @@ export default function Campaigns() {
       setView('workspace');
     };
 
-    if (workspaceReady) {
-      doStart();
-    } else {
-      // Chunks still loading — preload then open (rare: user clicked within ms of mount)
-      Promise.all([
-        import('../components/RichTextComposer'),
-        import('../components/campaigns/TemplateLibraryModal'),
-        import('../components/ConnectionWizard'),
-        import('../components/campaigns/PreflightSafetyModal'),
-        import('../components/campaigns/SequenceGeneratorModal'),
-        import('../components/campaigns/DomainHealthModal'),
-      ]).then(() => {
-        setWorkspaceReady(true);
-        doStart();
-      }).catch(() => {
-        setWorkspaceReady(true);
-        doStart();
-      });
-    }
-  }, [workspaceReady, setActiveCampaignId, setView, setWorkspaceMode, DEFAULT_INITIAL_CC]);
+    doStart();
+  }, [setActiveCampaignId, setView, setWorkspaceMode, DEFAULT_INITIAL_CC]);
 
   const loadCampaign = useCallback(async (id) => {
     try {
@@ -794,7 +939,7 @@ export default function Campaigns() {
       }
       setPreflightData(null);
       setChecks({ sender: c.sender_account_id ? 'ok' : 'idle', recipients: 'idle', template: 'idle', bridge: 'idle' });
-      setWorkspaceMode(c.status === 'active' || c.status === 'paused' || c.status === 'completed' ? 'sending' : 'compose');
+      setWorkspaceMode(c.status === 'queued' || c.status === 'active' || c.status === 'paused' || c.status === 'completed' ? 'sending' : 'compose');
       setView('workspace');
     } catch {
       toast.error('Failed to load campaign');
@@ -806,6 +951,7 @@ export default function Campaigns() {
       const res = await api.get(`/campaigns/${id}?include_recruiters=true`);
       const c = res.data;
       // Start a brand-new campaign cycle so past sending ledger is preserved
+      sessionStorage.removeItem('campaignLaunchKey');
       setActiveCampaignId(null);
       setCampaignName(c.name ? `${c.name} (Resend)` : 'New Campaign');
       setIsUserEditedName(false);
@@ -876,6 +1022,7 @@ export default function Campaigns() {
     try {
       const res = await api.get(`/campaigns/${id}?include_recruiters=false`);
       const c = res.data;
+      sessionStorage.removeItem('campaignLaunchKey');
       setActiveCampaignId(null);
       setCampaignName('New Campaign');
       setIsUserEditedName(false);
@@ -908,8 +1055,28 @@ export default function Campaigns() {
   // ─────────────────────────────────────────────────────────────────────────────
   const handleSend = useCallback(async () => {
     if (isSending) return;
-    setIsSending(true);
     setSendError(null);
+
+    const hasConnectedAccount = Boolean(
+      senderAccountId &&
+      selectedAccount &&
+      !selectedAccount.is_shadow_alias &&
+      !['needs_reauth', 'expired', 'disconnected'].includes(selectedAccount.status)
+    );
+    if (!hasConnectedAccount) {
+      toast.error('Mail is not connected. Please connect a Gmail or Outlook account before sending.');
+      return;
+    }
+    if (!subject.trim()) {
+      toast.error('Subject line is missing. Please enter a subject line before sending.');
+      return;
+    }
+    if (!body.trim() || body.trim().length <= 3) {
+      toast.error('Email message body cannot be empty.');
+      return;
+    }
+
+    setIsSending(true);
     try {
       const validRecipients = validatedRecipients.recipients.filter(r =>
         r.status === 'valid' &&
@@ -924,15 +1091,20 @@ export default function Campaigns() {
         return;
       }
 
+      const pendingCc = extractValidEmail(ccInput);
+      const finalCc = pendingCc ? Array.from(new Set([...ccEmails, pendingCc])).join(', ') : cc.trim();
+      const pendingBcc = extractValidEmail(bccInput);
+      const finalBcc = pendingBcc ? Array.from(new Set([...bccEmails, pendingBcc])).join(', ') : bcc.trim();
+
       // Single ultra-fast fire-and-forget launch call (<100ms)
-      const res = await api.post('/campaigns/launch', {
+      const res = await submitLaunch({
         campaign_id: activeCampaignId || null,
         name: campaignName || 'New Campaign',
         from_email: fromEmail,
         sender_account_id: senderAccountId,
         signature_id: signatureId,
-        cc: cc.trim() || undefined,
-        bcc: bcc.trim() || undefined,
+        cc: finalCc || undefined,
+        bcc: finalBcc || undefined,
         subject: subject,
         body: body,
         recipients: validRecipients,
@@ -943,28 +1115,29 @@ export default function Campaigns() {
           test_sample_percent: 20
         } : null,
         smart_timezone: smartTimezone,
-        exclude_risky: false
+        exclude_risky: true
       });
 
       const launchedCid = res.data.campaign_id;
       if (launchedCid) {
         setActiveCampaignId(launchedCid);
+        sessionStorage.removeItem('campaignLaunchKey');
       }
       
       // Instantly transition to the live sending workspace screen!
       setWorkspaceMode('sending');
-      toast.success('Campaign dispatched instantly!');
+      toast.success('Campaign queued.');
     } catch (e) {
       const errDetail = e.response?.data?.detail || 'Failed to launch campaign';
+      setShowSafetyModal(false);
       if (errDetail.includes('attention')) {
         setSendError(errDetail);
-      } else {
-        toast.error(errDetail);
       }
+      toast.error(errDetail);
     } finally {
       setIsSending(false);
     }
-  }, [activeCampaignId, isSending, validatedRecipients, campaignName, fromEmail, senderAccountId, signatureId, cc, bcc, subject, subjectB, isABTest, smartTimezone, body, setActiveCampaignId, setWorkspaceMode]);
+  }, [activeCampaignId, isSending, validatedRecipients, campaignName, fromEmail, senderAccountId, selectedAccount, signatureId, cc, ccEmails, ccInput, bcc, bccEmails, bccInput, extractValidEmail, subject, subjectB, isABTest, smartTimezone, body, setActiveCampaignId, setWorkspaceMode]);
 
   const handleConfirmLaunch = useCallback(async ({ excludeRisky }) => {
     if (isSending) return;
@@ -977,7 +1150,7 @@ export default function Campaigns() {
         !r.email.includes('@noemail') &&
         !r.email.includes('@unknown')
       );
-      const res = await api.post('/campaigns/launch', {
+      const res = await submitLaunch({
         campaign_id: activeCampaignId || null,
         name: campaignName || 'New Campaign',
         from_email: fromEmail,
@@ -1001,22 +1174,23 @@ export default function Campaigns() {
       const launchedCid = res.data.campaign_id;
       if (launchedCid) {
         setActiveCampaignId(launchedCid);
+        sessionStorage.removeItem('campaignLaunchKey');
       }
 
       setShowSafetyModal(false);
       setWorkspaceMode('sending');
-      toast.success('Campaign launched with deliverability protection!');
+      toast.success('Campaign queued.');
     } catch (e) {
       const errDetail = e.response?.data?.detail || 'Failed to launch campaign';
+      setShowSafetyModal(false);
       if (errDetail.includes('attention')) {
         setSendError(errDetail);
-      } else {
-        toast.error(errDetail);
       }
+      toast.error(errDetail);
     } finally {
       setIsSending(false);
     }
-  }, [activeCampaignId, isSending, validatedRecipients, campaignName, fromEmail, senderAccountId, signatureId, cc, bcc, subject, subjectB, isABTest, smartTimezone, body, setActiveCampaignId, setWorkspaceMode]);
+  }, [activeCampaignId, isSending, validatedRecipients, campaignName, fromEmail, senderAccountId, selectedAccount, signatureId, cc, ccEmails, ccInput, bcc, bccEmails, bccInput, extractValidEmail, subject, subjectB, isABTest, smartTimezone, body, setActiveCampaignId, setWorkspaceMode]);
 
   const notifiedCampaignsRef = useRef(new Set());
   const handleProgressStatusChange = useCallback((newStatus, oldStatus) => {
@@ -1119,16 +1293,16 @@ export default function Campaigns() {
             <p style={{ color: 'var(--text-secondary)', marginTop: 4, fontSize: 14 }}>Outbound email campaigns & delivery monitoring.</p>
           </div>
           <div className="flex items-center gap-3">
-            <button onClick={() => setShowDomainHealth(true)} className="flex items-center gap-2 px-3 py-2 text-sm font-bold border border-[var(--border)] rounded-lg bg-[var(--bg-surface)] text-white hover:bg-[var(--bg-hover)] transition-colors">
+            <button onClick={() => setShowDomainHealth(true)} className="sylva-btn sylva-btn--glass sylva-btn--sm">
               <Activity size={14} /> Domain Health
             </button>
-            <button onClick={() => setShowSequenceGenerator(true)} className="flex items-center gap-2 px-3 py-2 text-sm font-bold border border-[var(--border)] rounded-lg bg-[var(--bg-surface)] text-[#fe063f] hover:bg-[var(--bg-hover)] transition-colors">
+            <button onClick={() => setShowSequenceGenerator(true)} className="sylva-btn sylva-btn--glass sylva-btn--sm" style={{ color: 'var(--brand)', borderColor: 'var(--brand-border)' }}>
               <Zap size={14} /> Sequence
             </button>
-            <button onClick={() => setShowTemplateLibrary(true)} className="flex items-center gap-2 px-3 py-2 text-sm font-bold border border-[var(--border)] rounded-lg bg-[var(--bg-surface)] text-[var(--text-primary)] hover:bg-[var(--bg-hover)] transition-colors">
+            <button onClick={() => setShowTemplateLibrary(true)} className="sylva-btn sylva-btn--glass sylva-btn--sm">
               <Clock size={14} /> Templates
             </button>
-            <button onClick={startNewCampaign} className="flex items-center gap-2 px-4 py-2 text-sm font-bold rounded-lg bg-[var(--text-primary)] text-[var(--main-bg)] hover:opacity-90 transition-opacity">
+            <button onFocus={warmEditor} onPointerEnter={warmEditor} onClick={() => startNewCampaign()} className="flex items-center gap-2 px-4 py-2 text-sm font-bold rounded-lg bg-[var(--text-primary)] text-[var(--main-bg)] hover:opacity-90 transition-opacity">
               <Plus size={16} /> New Campaign
             </button>
           </div>
@@ -1138,10 +1312,10 @@ export default function Campaigns() {
         <div className="grid grid-cols-3 gap-4">
           {[
             { label: 'ACTIVE', value: kpis.active, color: 'var(--text-primary)' },
-            { label: 'SENT', value: kpis.sent, color: '#ffffff' },
-            { label: 'FAILED', value: kpis.failures, color: kpis.failures > 0 ? '#e41937' : 'var(--text-muted)' },
+            { label: 'SENT', value: kpis.sent, color: 'var(--good)' },
+            { label: 'FAILED', value: kpis.failures, color: kpis.failures > 0 ? 'var(--bad)' : 'var(--text-muted)' },
           ].map(k => (
-            <div key={k.label} style={{ background: 'var(--bg-surface)', border: '1px solid var(--card-border)', borderRadius: 6, padding: '16px 20px' }}>
+            <div key={k.label} className="sylva-card" style={{ padding: '16px 20px' }}>
               <div style={{ fontSize: 10, fontWeight: 800, textTransform: 'uppercase', letterSpacing: '0.06em', color: 'var(--text-muted)' }}>{k.label}</div>
               <div style={{ fontSize: 36, fontWeight: 900, lineHeight: 1.1, marginTop: 6, color: k.color }}>{k.value}</div>
             </div>
@@ -1149,9 +1323,9 @@ export default function Campaigns() {
         </div>
 
         {/* ── Prominent Campaign Search Bar ── */}
-        <div className="bg-[var(--bg-surface)] border border-[var(--card-border)] rounded-xl p-4 shadow-sm flex flex-col gap-3">
+        <div className="sylva-card p-4 flex flex-col gap-3">
           <div className="relative flex items-center">
-            <Search className="absolute left-4 top-1/2 -translate-y-1/2 text-[#fe063f] shrink-0" size={18} />
+            <Search className="absolute left-4 top-1/2 -translate-y-1/2 text-[var(--brand)] shrink-0" size={18} />
             <input
               ref={searchInputRef}
               type="text"
@@ -1161,12 +1335,12 @@ export default function Campaigns() {
                 setSearchQuery(e.target.value);
                 setPage(1);
               }}
-              className="w-full bg-[var(--bg-hover)] border border-[var(--border)] focus:border-[#e41937]/50/50 focus:ring-2 focus:ring-[#e41937]/20 rounded-xl pr-28 py-3 text-sm text-[var(--text-primary)] placeholder-[var(--text-muted)] focus:outline-none transition-all shadow-inner"
+              className="w-full bg-[var(--well)] border border-[var(--card-border)] focus:border-[var(--brand)] focus:ring-2 focus:ring-[var(--brand-bg)] rounded-xl pr-28 py-3 text-sm text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:outline-none transition-all"
               style={{ paddingLeft: 44 }}
             />
             {searchQuery && (
               <div className="absolute right-3.5 top-1/2 -translate-y-1/2 flex items-center gap-2">
-                <span className="text-[11px] font-bold text-[#fe063f] bg-[#e41937]/10 px-2.5 py-1 rounded-full border border-[#e41937]/50/20">
+                <span className="sylva-badge sylva-badge--lime">
                   {rawCampaigns.length} found
                 </span>
                 <button
@@ -1175,7 +1349,7 @@ export default function Campaigns() {
                     setSearchQuery('');
                     setPage(1);
                   }}
-                  className="p-1 text-[var(--text-muted)] hover:text-white hover:bg-white/10 rounded-md transition-colors"
+                  className="p-1 text-[var(--text-muted)] hover:text-[var(--text-primary)] hover:bg-[var(--hover-bg)] rounded-md transition-colors"
                   title="Clear search"
                 >
                   <X size={15} />
@@ -1187,7 +1361,7 @@ export default function Campaigns() {
           {/* Quick Search Chips */}
           <div className="flex items-center gap-2 flex-wrap text-xs text-[var(--text-muted)]">
             <span className="font-bold text-[10px] uppercase tracking-wider text-[var(--text-muted)] flex items-center gap-1 shrink-0">
-              <Sparkles size={11} className="text-[#fe063f]" /> Quick Search:
+              <Sparkles size={11} className="text-[var(--brand)]" /> Quick Search:
             </span>
             {['Entegee', 'Elite Technical', 'Refactor Talent', 'Akkodis', 'Drafts'].map((chip) => {
               const isActive = searchQuery.toLowerCase() === chip.toLowerCase() || (chip === 'Drafts' && statusFilter === 'draft' && !searchQuery);
@@ -1207,8 +1381,8 @@ export default function Campaigns() {
                   }}
                   className={`px-3 py-1 rounded-full text-xs font-semibold border transition-all cursor-pointer ${
                     isActive
-                      ? 'bg-[#e41937]/20 text-[#fe063f] border-[#e41937]/50/40'
-                      : 'bg-[var(--bg-hover)] text-[var(--text-secondary)] hover:text-white border-[var(--border)] hover:border-white/20'
+                      ? 'bg-[var(--brand-bg)] text-[var(--brand)] border-[var(--brand-border)]'
+                      : 'bg-[var(--well)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] border-[var(--card-border)] hover:border-[var(--card-border-strong)]'
                   }`}
                 >
                   {chip}
@@ -1232,27 +1406,91 @@ export default function Campaigns() {
         </div>
 
         {/* Toolbar */}
-        <div style={{ background: 'var(--bg-surface)', border: '1px solid var(--card-border)', borderRadius: 6, overflow: 'hidden' }}>
+        <div className="sylva-card" style={{ overflow: 'hidden' }}>
           <div style={{ padding: '12px 16px', borderBottom: '1px solid var(--card-border)', display: 'flex', flexWrap: 'wrap', gap: 12, alignItems: 'center', justifyContent: 'space-between' }}>
             {/* Status tabs */}
             <div className="flex items-center gap-1.5 overflow-x-auto custom-scrollbar hide-scrollbar">
               {['all', 'active', 'draft', 'paused', 'completed', 'failed'].map(s => (
                 <button key={s} onClick={() => { setStatusFilter(s); setPage(1); }}
-                  className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold whitespace-nowrap transition-all ${statusFilter === s ? 'bg-[var(--text-primary)] text-[var(--main-bg)]' : 'bg-[var(--bg-hover)] text-[var(--text-primary)] hover:bg-[var(--card-border)]'}`}>
+                  className={`flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-bold whitespace-nowrap transition-all ${statusFilter === s ? 'bg-[var(--accent)] text-[var(--on-accent)]' : 'bg-[var(--well)] text-[var(--text-primary)] hover:bg-[var(--well-2)]'}`}>
                   {s.charAt(0).toUpperCase() + s.slice(1)}
-                  <span className={`px-1.5 py-0.5 rounded text-[10px] font-black ${statusFilter === s ? 'bg-white/10' : 'bg-[var(--bg-surface)] text-[var(--text-muted)]'}`}>{kpis.counts[s] ?? 0}</span>
+                  <span className={`px-1.5 py-0.5 rounded-full text-[10px] font-black ${statusFilter === s ? 'bg-black/15 text-[var(--on-accent)]' : 'bg-[var(--card-bg)] text-[var(--text-muted)]'}`}>{kpis.counts[s] ?? 0}</span>
                 </button>
               ))}
             </div>
             {/* Controls */}
             <div className="flex items-center gap-2">
-              <select value={limit} onChange={e => { setLimit(Number(e.target.value)); setPage(1); }} className="bg-[var(--bg-hover)] border border-[var(--border)] rounded-lg px-2 py-2 text-sm text-[var(--text-primary)] focus:outline-none">
+              <select value={limit} onChange={e => { setLimit(Number(e.target.value)); setPage(1); }} className="bg-[var(--well)] border border-[var(--card-border)] rounded-xl px-2.5 py-2 text-sm text-[var(--text-primary)] focus:outline-none">
                 {[10, 20, 50].map(n => <option key={n} value={n}>{n}/page</option>)}
               </select>
-              <button onClick={exportCSV} className="flex items-center gap-1.5 px-3 py-2 border border-[var(--border)] rounded-lg text-sm font-medium text-[var(--text-primary)] hover:bg-[var(--bg-hover)] transition-colors">
+
+              {/* Sort Dropdown Button */}
+              <div className="relative" ref={sortDropdownRef}>
+                <button
+                  type="button"
+                  onClick={() => setSortDropdownOpen(v => !v)}
+                  className={`flex items-center gap-1.5 px-3 py-2 border rounded-lg text-sm font-medium transition-colors ${
+                    sortDropdownOpen
+                      ? 'bg-[var(--brand-bg)] border-[var(--brand-border)] text-[var(--brand)]'
+                      : 'border-[var(--card-border)] text-[var(--text-primary)] hover:bg-[var(--hover-bg)]'
+                  }`}
+                  title="Sort Campaigns"
+                >
+                  <ArrowUpDown size={13} className="text-[var(--text-muted)]" />
+                  <span className="text-xs font-semibold">{currentSortLabel.split(':')[0]}</span>
+                  <ChevronDown size={13} className={`text-[var(--text-muted)] transition-transform duration-200 ${sortDropdownOpen ? 'rotate-180' : ''}`} />
+                </button>
+
+                <AnimatePresence>
+                  {sortDropdownOpen && (
+                    <motion.div
+                      initial={{ opacity: 0, y: 4, scale: 0.98 }}
+                      animate={{ opacity: 1, y: 0, scale: 1 }}
+                      exit={{ opacity: 0, y: 4, scale: 0.98 }}
+                      transition={{ duration: 0.12 }}
+                      className="absolute right-0 mt-1.5 w-64 rounded-2xl border border-[var(--card-border)] bg-[var(--float)] shadow-2xl p-1.5 z-50 divide-y divide-[var(--card-border)]" style={{ boxShadow: 'var(--shadow-pop)' }}
+                    >
+                      <div className="px-2.5 py-1.5 text-[10px] font-black uppercase tracking-wider text-[var(--text-muted)]">
+                        Sort Campaigns By
+                      </div>
+                      <div className="py-1 flex flex-col gap-0.5">
+                        {sortOptions.map(opt => {
+                          const isSelected = sortBy === opt.field && sortOrder === opt.order;
+                          return (
+                            <button
+                              key={opt.id}
+                              type="button"
+                              onClick={() => {
+                                setSortBy(opt.field);
+                                setSortOrder(opt.order);
+                                setPage(1);
+                                setSortDropdownOpen(false);
+                              }}
+                              className={`flex items-center justify-between w-full px-2.5 py-1.5 rounded-lg text-xs font-medium transition-colors text-left ${
+                                isSelected ? 'bg-[var(--brand-bg)] text-[var(--brand)] font-bold' : 'text-[var(--text-secondary)] hover:bg-[var(--hover-bg)] hover:text-[var(--text-primary)]'
+                              }`}
+                            >
+                              <span>{opt.label}</span>
+                              {isSelected && <Check size={12} className="text-[var(--brand)] shrink-0 ml-1.5" />}
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </motion.div>
+                  )}
+                </AnimatePresence>
+              </div>
+
+              <button type="button" onClick={exportCSV} className="sylva-btn sylva-btn--glass sylva-btn--sm">
                 <Download size={13} /> Export
               </button>
-              <button onClick={() => refetch()} className="p-2 border border-[var(--border)] rounded-lg text-[var(--text-muted)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-hover)] transition-colors">
+              <button
+                type="button"
+                aria-label="Refresh campaigns"
+                title="Refresh campaigns"
+                onClick={() => refetch()}
+                className="p-2 border border-[var(--card-border)] rounded-full text-[var(--text-muted)] hover:text-[var(--text-primary)] hover:bg-[var(--hover-bg)] transition-colors"
+              >
                 <RefreshCw size={14} />
               </button>
             </div>
@@ -1262,10 +1500,10 @@ export default function Campaigns() {
           <AnimatePresence>
             {selectedIds.size > 0 && (
               <motion.div initial={{ height: 0, opacity: 0 }} animate={{ height: 'auto', opacity: 1 }} exit={{ height: 0, opacity: 0 }}
-                style={{ background: 'var(--bg-hover)', borderBottom: '1px solid var(--card-border)', padding: '8px 16px', display: 'flex', alignItems: 'center', gap: 16 }}>
+                style={{ background: 'var(--table-header-bg)', borderBottom: '1px solid var(--card-border)', padding: '8px 16px', display: 'flex', alignItems: 'center', gap: 16 }}>
                 <span style={{ fontSize: 12, fontWeight: 700, color: 'var(--text-primary)' }}>{selectedIds.size} selected</span>
                 <button onClick={() => handleBulkAction('duplicate')} className="flex items-center gap-1 text-xs font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)]"><Copy size={13} /> Duplicate</button>
-                <button onClick={() => handleBulkAction('archive')} className="flex items-center gap-1 text-xs font-medium text-[var(--text-secondary)] hover:text-zinc-300"><Archive size={13} /> Archive</button>
+                <button onClick={() => handleBulkAction('archive')} className="flex items-center gap-1 text-xs font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)]"><Archive size={13} /> Archive</button>
                 <button onClick={() => handleBulkAction('delete')} className="flex items-center gap-1 text-xs font-medium text-red-400 hover:text-red-300"><Trash2 size={13} /> Delete</button>
                 <button onClick={() => setSelectedIds(new Set())} className="ml-auto text-[var(--text-muted)] hover:text-[var(--text-primary)]"><X size={14} /></button>
               </motion.div>
@@ -1274,10 +1512,10 @@ export default function Campaigns() {
 
           {/* Table */}
           {campaignsError && (
-            <div style={{ padding: '16px 20px', background: 'rgba(239,68,68,0.1)', border: '1px solid rgba(239,68,68,0.3)', borderRadius: 8, color: '#e41937', fontSize: 13, display: 'flex', alignItems: 'center', gap: 8, margin: '0 0 16px' }}>
+            <div style={{ padding: '16px 20px', background: 'color-mix(in oklab, var(--coral) 14%, transparent)', border: '1px solid color-mix(in oklab, var(--coral) 34%, transparent)', borderRadius: 12, color: 'var(--bad)', fontSize: 13, display: 'flex', alignItems: 'center', gap: 8, margin: '0 0 16px' }}>
               <AlertCircle style={{ width: 16, height: 16, flexShrink: 0 }} />
               <span>Failed to load campaigns. Please try again.</span>
-              <button onClick={() => refetch()} style={{ marginLeft: 'auto', background: 'rgba(239,68,68,0.2)', border: '1px solid rgba(239,68,68,0.3)', color: '#e41937', borderRadius: 6, padding: '4px 12px', cursor: 'pointer', fontSize: 12 }}>Retry</button>
+              <button onClick={() => refetch()} style={{ marginLeft: 'auto', background: 'color-mix(in oklab, var(--coral) 20%, transparent)', border: '1px solid color-mix(in oklab, var(--coral) 38%, transparent)', color: 'var(--bad)', borderRadius: 8, padding: '4px 12px', cursor: 'pointer', fontSize: 12, fontWeight: 600 }}>Retry</button>
             </div>
           )}
           {loading && !queryData ? (
@@ -1286,18 +1524,70 @@ export default function Campaigns() {
             <div className="flex flex-col items-center justify-center py-16 gap-3">
               <Activity size={32} className="text-[var(--text-muted)] opacity-30" />
               <p className="text-[var(--text-muted)] text-sm">No campaigns found.</p>
-              <button onClick={startNewCampaign} className="text-sm font-medium text-[var(--text-primary)] hover:underline">Create your first campaign</button>
+              <button onFocus={warmEditor} onPointerEnter={warmEditor} onClick={() => startNewCampaign()} className="text-sm font-medium text-[var(--text-primary)] hover:underline">Create your first campaign</button>
             </div>
           ) : (
             <div className="overflow-x-auto">
               <table className="w-full text-left text-sm border-collapse">
-                <thead style={{ background: 'var(--bg-hover)', fontSize: 10, fontWeight: 800, textTransform: 'uppercase', letterSpacing: '0.06em', color: 'var(--text-muted)', borderBottom: '1px solid var(--card-border)' }}>
+                <thead style={{ background: 'var(--table-header-bg)', fontSize: 10, fontWeight: 800, textTransform: 'uppercase', letterSpacing: '0.06em', color: 'var(--text-muted)', borderBottom: '1px solid var(--card-border)' }}>
                   <tr>
                     <th className="px-4 py-3 w-10"><input type="checkbox" checked={selectedIds.size > 0 && selectedIds.size === sortedCampaigns.length} ref={el => { if (el) el.indeterminate = selectedIds.size > 0 && selectedIds.size < sortedCampaigns.length; }} onChange={toggleAll} className="w-3.5 h-3.5 rounded" /></th>
-                    <th className="px-4 py-3">Campaign</th>
-                    <th className="px-4 py-3">Status</th>
-                    <th className="px-4 py-3">Created</th>
-                    <th className="px-4 py-3">Delivery</th>
+                    <th
+                      className="px-4 py-3 cursor-pointer select-none hover:text-[var(--text-primary)] transition-colors group"
+                      onClick={() => handleHeaderSort('name')}
+                      title="Sort by Campaign Name"
+                    >
+                      <div className="flex items-center gap-1.5">
+                        <span>Campaign</span>
+                        {sortBy === 'name' ? (
+                          sortOrder === 'asc' ? <ArrowUp size={11} className="text-[var(--brand)]" /> : <ArrowDown size={11} className="text-[var(--brand)]" />
+                        ) : (
+                          <ArrowUpDown size={11} className="opacity-30 group-hover:opacity-75 transition-opacity" />
+                        )}
+                      </div>
+                    </th>
+                    <th
+                      className="px-4 py-3 cursor-pointer select-none hover:text-[var(--text-primary)] transition-colors group"
+                      onClick={() => handleHeaderSort('status')}
+                      title="Sort by Status"
+                    >
+                      <div className="flex items-center gap-1.5">
+                        <span>Status</span>
+                        {sortBy === 'status' ? (
+                          sortOrder === 'asc' ? <ArrowUp size={11} className="text-[var(--brand)]" /> : <ArrowDown size={11} className="text-[var(--brand)]" />
+                        ) : (
+                          <ArrowUpDown size={11} className="opacity-30 group-hover:opacity-75 transition-opacity" />
+                        )}
+                      </div>
+                    </th>
+                    <th
+                      className="px-4 py-3 cursor-pointer select-none hover:text-[var(--text-primary)] transition-colors group"
+                      onClick={() => handleHeaderSort('created_at')}
+                      title="Sort by Created Date"
+                    >
+                      <div className="flex items-center gap-1.5">
+                        <span>Created</span>
+                        {sortBy === 'created_at' ? (
+                          sortOrder === 'asc' ? <ArrowUp size={11} className="text-[var(--brand)]" /> : <ArrowDown size={11} className="text-[var(--brand)]" />
+                        ) : (
+                          <ArrowUpDown size={11} className="opacity-30 group-hover:opacity-75 transition-opacity" />
+                        )}
+                      </div>
+                    </th>
+                    <th
+                      className="px-4 py-3 cursor-pointer select-none hover:text-[var(--text-primary)] transition-colors group"
+                      onClick={() => handleHeaderSort('delivery')}
+                      title="Sort by Delivery Rate"
+                    >
+                      <div className="flex items-center gap-1.5">
+                        <span>Delivery</span>
+                        {sortBy === 'delivery' ? (
+                          sortOrder === 'asc' ? <ArrowUp size={11} className="text-[var(--brand)]" /> : <ArrowDown size={11} className="text-[var(--brand)]" />
+                        ) : (
+                          <ArrowUpDown size={11} className="opacity-30 group-hover:opacity-75 transition-opacity" />
+                        )}
+                      </div>
+                    </th>
                     <th className="px-4 py-3 text-right">Actions</th>
                   </tr>
                 </thead>
@@ -1326,8 +1616,8 @@ export default function Campaigns() {
           <div style={{ padding: '10px 16px', borderTop: '1px solid var(--card-border)', display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
             <span style={{ fontSize: 12, color: 'var(--text-muted)', fontWeight: 600 }}>Page {page} of {totalPages}</span>
             <div className="flex gap-2">
-              <button disabled={page === 1} onClick={() => setPage(p => Math.max(1, p - 1))} className="px-3 py-1.5 text-xs font-bold border border-[var(--border)] rounded-lg text-[var(--text-primary)] disabled:opacity-30 hover:bg-[var(--bg-hover)] transition-colors">Prev</button>
-              <button disabled={page >= totalPages} onClick={() => setPage(p => Math.min(totalPages, p + 1))} className="px-3 py-1.5 text-xs font-bold border border-[var(--border)] rounded-lg text-[var(--text-primary)] disabled:opacity-30 hover:bg-[var(--bg-hover)] transition-colors">Next</button>
+              <button disabled={page === 1} onClick={() => setPage(p => Math.max(1, p - 1))} className="sylva-btn sylva-btn--glass sylva-btn--sm">Prev</button>
+              <button disabled={page >= totalPages} onClick={() => setPage(p => Math.min(totalPages, p + 1))} className="sylva-btn sylva-btn--glass sylva-btn--sm">Next</button>
             </div>
           </div>
         </div>
@@ -1368,7 +1658,7 @@ export default function Campaigns() {
 
       {/* ── Workspace Header ── */}
       <div style={{ padding: '8px 16px', borderBottom: '1px solid var(--card-border)', background: 'var(--panel-bg)', display: 'flex', alignItems: 'center', gap: 12, flexShrink: 0 }}>
-        <button onClick={() => setView('list')} className="p-1.5 hover:bg-[var(--bg-elevated)] rounded text-[var(--text-muted)] hover:text-[var(--text-primary)] transition-colors">
+        <button onClick={() => setView('list')} className="sylva-circle-btn" style={{ width: 32, height: 32 }} aria-label="Back to campaigns list">
           <ArrowLeft size={18} />
         </button>
 
@@ -1380,7 +1670,7 @@ export default function Campaigns() {
               setCampaignName(e.target.value);
               setIsUserEditedName(true);
             }}
-            className="bg-transparent text-base font-semibold text-[var(--text-primary)] border-none focus:outline-none focus:ring-1 focus:ring-[#e41937]/50 rounded px-1.5 py-0.5"
+            className="bg-transparent text-base font-semibold text-[var(--text-primary)] border-none focus:outline-none focus:ring-1 focus:ring-[var(--brand)] rounded px-1.5 py-0.5"
             style={{ minWidth: 160, maxWidth: 280 }}
             placeholder="Campaign Name"
           />
@@ -1395,9 +1685,9 @@ export default function Campaigns() {
               }}
               className="flex items-center gap-1.5 px-2.5 py-1 rounded text-xs font-medium transition-all border cursor-pointer shrink-0"
               style={{
-                background: campaignName === dominantCompany.companyName ? 'rgba(228, 25, 55, 0.14)' : 'var(--bg-elevated)',
+                background: campaignName === dominantCompany.companyName ? 'var(--brand-bg)' : 'var(--well)',
                 borderColor: campaignName === dominantCompany.companyName ? 'rgba(228, 25, 55, 0.35)' : 'var(--card-border)',
-                color: campaignName === dominantCompany.companyName ? '#e41937' : 'var(--text-secondary)',
+                color: campaignName === dominantCompany.companyName ? 'var(--brand)' : 'var(--text-secondary)',
               }}
               title={`Dominant Company: ${dominantCompany.count} of ${dominantCompany.total} recipients (${dominantCompany.percentage}%) from ${dominantCompany.companyName}. Click to re-apply.`}
             >
@@ -1413,29 +1703,16 @@ export default function Campaigns() {
           {isSaving ? (
             <><Loader2 size={12} className="animate-spin" /> Saving</>
           ) : lastSaved ? (
-            <><CheckCircle2 size={12} style={{ color: '#ffffff' }} /> Saved {lastSaved.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</>
+            <><CheckCircle2 size={12} style={{ color: 'var(--good)' }} /> Saved {lastSaved.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</>
           ) : (
             <><Clock size={12} /> Unsaved</>
           )}
         </div>
 
         <div className="ml-auto flex items-center gap-2">
-          <button onClick={() => setShowDomainHealth(true)} className="flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium border border-[var(--card-border)] rounded bg-[var(--bg-elevated)] text-white hover:bg-[#323232] transition-colors">
-            <Activity size={13} /> Domain Health
-          </button>
-          <button onClick={() => setShowSequenceGenerator(true)} className="flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium border border-[var(--card-border)] rounded bg-[var(--bg-elevated)] text-[#e41937] hover:bg-[#323232] transition-colors">
-            <Zap size={13} /> Sequence
-          </button>
-          <button onClick={() => setShowTemplateLibrary(true)} className="flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium border border-[var(--card-border)] rounded bg-[var(--bg-elevated)] text-[var(--text-primary)] hover:bg-[#323232] transition-colors">
-            <FileText size={13} /> Templates
-          </button>
-          <button onClick={handleSaveAsTemplate} className="flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium border border-[var(--card-border)] rounded bg-[var(--bg-elevated)] text-[var(--text-primary)] hover:bg-[#323232] transition-colors">
-            <Save size={13} /> Save as Template
-          </button>
-
           <button
             onClick={handleSend}
-            disabled={isSending || !localIsReady}
+            disabled={isSending}
             style={{
               display: 'flex',
               alignItems: 'center',
@@ -1444,9 +1721,9 @@ export default function Campaigns() {
               borderRadius: 6,
               fontSize: 13.5,
               fontWeight: 600,
-              cursor: (isSending || !localIsReady) ? 'not-allowed' : 'pointer',
-              background: localIsReady ? 'var(--brand)' : 'var(--bg-elevated)',
-              color: localIsReady ? '#000000' : 'var(--text-muted)',
+              cursor: isSending ? 'not-allowed' : 'pointer',
+              background: localIsReady ? 'var(--accent)' : 'var(--well-2)',
+              color: localIsReady ? 'var(--on-accent)' : 'var(--text-muted)',
               border: localIsReady ? '1px solid transparent' : '1px solid var(--card-border)',
               boxShadow: localIsReady ? '0 1px 3px rgba(228, 25, 55, 0.35)' : 'none',
               transition: 'all 0.15s ease',
@@ -1457,11 +1734,6 @@ export default function Campaigns() {
             {sendLabel}
           </button>
         </div>
-      </div>
-
-      {/* ── Bridge status strip ── */}
-      <div style={{ padding: '4px 16px', borderBottom: '1px solid var(--card-border)', flexShrink: 0 }}>
-        <BridgeStatus compact />
       </div>
 
       {/* ── Main workspace body ── */}
@@ -1480,12 +1752,50 @@ export default function Campaigns() {
                 {/* FROM selector */}
                 <div>
                   <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 6 }}>
-                    <label style={{ fontSize: 13, fontWeight: 500, color: 'var(--text-secondary)' }}>From (Sending Account)</label>
+                    <label style={{ fontSize: 13, fontWeight: 500, color: 'var(--text-secondary)', display: 'inline-flex', alignItems: 'center', gap: 7 }}>
+                      <span
+                        title={
+                          selectedAccount && !selectedAccount.is_shadow_alias && !['needs_reauth', 'expired', 'disconnected'].includes(selectedAccount.status)
+                            ? 'Mail connected'
+                            : 'Mail not connected'
+                        }
+                        style={{
+                          width: 8,
+                          height: 8,
+                          borderRadius: '50%',
+                          display: 'inline-block',
+                          background:
+                            selectedAccount && !selectedAccount.is_shadow_alias && !['needs_reauth', 'expired', 'disconnected'].includes(selectedAccount.status)
+                              ? '#22c55e'
+                              : '#ef4444',
+                          boxShadow:
+                            selectedAccount && !selectedAccount.is_shadow_alias && !['needs_reauth', 'expired', 'disconnected'].includes(selectedAccount.status)
+                              ? '0 0 6px rgba(34, 197, 94, 0.65)'
+                              : '0 0 6px rgba(239, 68, 68, 0.65)',
+                        }}
+                      />
+                      From (Sending Account)
+                    </label>
                     {selectedAccount && (
-                      <span style={{ fontSize: 12, fontWeight: 500, color: selectedAccount.is_shadow_alias ? '#e41937' : '#ffffff', display: 'flex', alignItems: 'center', gap: 4 }}>
+                      <span style={{
+                        fontSize: 12,
+                        fontWeight: 500,
+                        color: selectedAccount.is_shadow_alias
+                          ? 'var(--bad)'
+                          : ['needs_reauth', 'expired', 'disconnected'].includes(selectedAccount.status)
+                            ? '#f59e0b'
+                            : 'var(--text-primary)',
+                        display: 'flex',
+                        alignItems: 'center',
+                        gap: 4
+                      }}>
                         {selectedAccount.is_shadow_alias ? (
                           <>
                             <AlertCircle size={13} /> Personal Alias Detected
+                          </>
+                        ) : ['needs_reauth', 'expired', 'disconnected'].includes(selectedAccount.status) ? (
+                          <>
+                            <AlertCircle size={13} /> Authorization Expired — Reconnect Required
                           </>
                         ) : (
                           <>
@@ -1501,9 +1811,23 @@ export default function Campaigns() {
                         value={senderAccountId || ''}
                         onChange={e => {
                           const acc = accounts.find(a => a.account_id === Number(e.target.value));
-                          if (acc) { setSenderAccountId(acc.account_id); setFromEmail(acc.email_address); }
+                          if (acc) { setSenderAccountId(acc.account_id); setFromEmail(acc.email_address); setSendError(''); }
                         }}
-                        style={{ flex: 1, background: 'var(--bg-surface)', border: selectedAccount?.is_shadow_alias ? '1px solid rgba(239, 68, 68, 0.4)' : '1px solid var(--card-border)', borderRadius: 6, padding: '8px 12px', minHeight: 40, fontSize: 14, color: 'var(--text-primary)', outline: 'none' }}>
+                        style={{
+                          flex: 1,
+                          background: 'var(--bg-surface)',
+                          border: selectedAccount?.is_shadow_alias
+                            ? '1px solid rgba(239, 68, 68, 0.4)'
+                            : ['needs_reauth', 'expired', 'disconnected'].includes(selectedAccount?.status)
+                              ? '1px solid rgba(245, 158, 11, 0.55)'
+                              : '1px solid var(--card-border)',
+                          borderRadius: 6,
+                          padding: '8px 12px',
+                          minHeight: 40,
+                          fontSize: 14,
+                          color: 'var(--text-primary)',
+                          outline: 'none'
+                        }}>
                         <option value="">Select official sending account…</option>
                         {accounts.map(acc => {
                           const label = acc.display_name 
@@ -1514,9 +1838,10 @@ export default function Campaigns() {
                             : acc.provider === 'google' 
                               ? 'Google / Gmail' 
                               : acc.provider.toUpperCase();
+                          const needsReauth = ['needs_reauth', 'expired', 'disconnected'].includes(acc.status);
                           return (
                             <option key={acc.account_id} value={acc.account_id}>
-                              {label} ({tag}){acc.is_default ? ' ★ Default' : ''}
+                              {label} ({tag}){acc.is_default ? ' ★ Default' : ''}{needsReauth ? ' — ⚠️ Needs Reconnect' : ''}
                             </option>
                           );
                         })}
@@ -1530,11 +1855,47 @@ export default function Campaigns() {
                     )}
                   </div>
 
+                  {/* Expired / Revoked Account Warning Alert */}
+                  {selectedAccount && ['needs_reauth', 'expired', 'disconnected'].includes(selectedAccount.status) && (() => {
+                    const healthyAlt = accounts.find(a => a.account_id !== selectedAccount.account_id && a.status === 'connected' && !a.is_shadow_alias);
+                    return (
+                      <div style={{ marginTop: 8, padding: '10px 12px', borderRadius: 6, background: 'rgba(245, 158, 11, 0.1)', border: '1px solid rgba(245, 158, 11, 0.35)', display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
+                        <AlertCircle size={15} style={{ color: '#f59e0b', flexShrink: 0 }} />
+                        <div style={{ fontSize: 12.5, color: 'var(--text-primary)', flex: 1, minWidth: 200 }}>
+                          <strong style={{ color: '#f59e0b' }}>Token expired for {selectedAccount.email_address}:</strong> Reconnect this account or switch to an active sender to send immediately.
+                        </div>
+                        <div style={{ display: 'flex', gap: 6, flexShrink: 0 }}>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              const p = selectedAccount.provider === 'google' ? 'google' : 'microsoft';
+                              import('../components/ConnectionWizard').then(({ openOAuthConnectPopup }) => {
+                                openOAuthConnectPopup(p, { onSuccess: fetchAccounts });
+                              });
+                            }}
+                            style={{ fontSize: 12, fontWeight: 700, background: '#f59e0b', color: '#fff', border: 'none', borderRadius: 999, padding: '5px 12px', cursor: 'pointer' }}
+                          >
+                            Reconnect {selectedAccount.provider === 'google' ? 'Google' : 'Account'}
+                          </button>
+                          {healthyAlt && (
+                            <button
+                              type="button"
+                              onClick={() => { setSenderAccountId(healthyAlt.account_id); setFromEmail(healthyAlt.email_address); setSendError(''); }}
+                              style={{ fontSize: 12, fontWeight: 600, background: 'var(--bg-elevated)', color: 'var(--text-primary)', border: '1px solid var(--card-border)', borderRadius: 999, padding: '5px 12px', cursor: 'pointer' }}
+                            >
+                              Use {healthyAlt.email_address}
+                            </button>
+                          )}
+                        </div>
+                      </div>
+                    );
+                  })()}
+
                   {/* Shadow Alias Warning Alert */}
                   {selectedAccount?.is_shadow_alias && (
                     <div style={{ marginTop: 8, padding: '10px 12px', borderRadius: 6, background: 'rgba(239, 68, 68, 0.1)', border: '1px solid rgba(239, 68, 68, 0.25)', display: 'flex', alignItems: 'flex-start', gap: 8 }}>
-                      <AlertCircle size={15} style={{ color: '#e41937', shrink: 0, marginTop: 1 }} />
-                      <div style={{ fontSize: 12.5, color: '#e41937', lineHeight: 1.45 }}>
+                      <AlertCircle size={15} style={{ color: 'var(--bad)', flexShrink: 0, marginTop: 1 }} />
+                      <div style={{ fontSize: 12.5, color: 'var(--bad)', lineHeight: 1.45 }}>
                         <strong>Bot-looking sender address detected:</strong> Microsoft assigns shadow addresses like <code style={{ background: 'rgba(0,0,0,0.3)', padding: '1px 4px', borderRadius: 3 }}>{selectedAccount.email_address}</code> when a Microsoft account was registered using a Gmail/third-party email.
                         <div style={{ marginTop: 4, color: 'var(--text-secondary)' }}>
                           👉 <strong>Fix:</strong> Switch to your connected <strong>Google (Gmail)</strong> account above to send directly with your clean official email address.
@@ -1546,7 +1907,7 @@ export default function Campaigns() {
                   {/* Official Sender Confirmation Pill */}
                   {selectedAccount && !selectedAccount.is_shadow_alias && (
                     <div style={{ marginTop: 6, display: 'flex', alignItems: 'center', gap: 6, fontSize: 12.5, color: 'var(--text-muted)' }}>
-                      <CheckCircle2 size={14} style={{ color: '#ffffff' }} />
+                      <CheckCircle2 size={14} style={{ color: 'var(--good)' }} />
                       <span>Recipients will see: <strong style={{ color: 'var(--text-primary)' }}>{selectedAccount.display_name ? `${selectedAccount.display_name} <${selectedAccount.email_address}>` : selectedAccount.email_address}</strong></span>
                     </div>
                   )}
@@ -1574,9 +1935,9 @@ export default function Campaigns() {
                           gap: 4,
                           padding: '3px 8px',
                           borderRadius: 6,
-                          background: (showCc || cc) ? 'rgba(228, 25, 55, 0.15)' : 'var(--bg-hover)',
-                          color: (showCc || cc) ? '#e41937' : 'var(--text-muted)',
-                          border: (showCc || cc) ? '1px solid rgba(228, 25, 55, 0.3)' : '1px solid var(--border)',
+                          background: (showCc || cc) ? 'var(--brand-bg)' : 'var(--well)',
+                          color: (showCc || cc) ? 'var(--brand)' : 'var(--text-muted)',
+                          border: (showCc || cc) ? '1px solid var(--brand-border)' : '1px solid var(--card-border)',
                           cursor: 'pointer',
                           transition: 'all 0.15s ease'
                         }}
@@ -1594,9 +1955,9 @@ export default function Campaigns() {
                           gap: 4,
                           padding: '3px 8px',
                           borderRadius: 6,
-                          background: (showBcc || bcc) ? 'rgba(228, 25, 55, 0.15)' : 'var(--bg-hover)',
-                          color: (showBcc || bcc) ? '#e41937' : 'var(--text-muted)',
-                          border: (showBcc || bcc) ? '1px solid rgba(228, 25, 55, 0.3)' : '1px solid var(--border)',
+                          background: (showBcc || bcc) ? 'var(--brand-bg)' : 'var(--well)',
+                          color: (showBcc || bcc) ? 'var(--brand)' : 'var(--text-muted)',
+                          border: (showBcc || bcc) ? '1px solid var(--brand-border)' : '1px solid var(--card-border)',
                           cursor: 'pointer',
                           transition: 'all 0.15s ease'
                         }}
@@ -1614,9 +1975,9 @@ export default function Campaigns() {
                           gap: 5,
                           padding: '3px 9px',
                           borderRadius: 6,
-                          background: isABTest ? 'rgba(161, 161, 170, 0.12)' : 'var(--bg-hover)',
+                          background: isABTest ? 'var(--brand-bg)' : 'var(--well)',
                           color: isABTest ? '#a1a1aa' : 'var(--text-muted)',
-                          border: isABTest ? '1px solid rgba(161, 161, 170, 0.25)' : '1px solid var(--border)',
+                          border: isABTest ? '1px solid var(--brand-border)' : '1px solid var(--card-border)',
                           cursor: 'pointer',
                           transition: 'all 0.15s ease'
                         }}
@@ -1627,24 +1988,73 @@ export default function Campaigns() {
                     </div>
                   </div>
 
-                  {/* CC Input Row */}
-                  {(showCc || cc) && (
+                  {/* CC Input Row (Outlook-style chips) */}
+                  {(showCc || cc || ccInput) && (
                     <div style={{ display: 'flex', flexDirection: 'column', gap: 6, background: 'var(--bg-surface)', border: '1px solid var(--card-border)', borderRadius: 6, padding: '7px 10px', marginBottom: 8 }}>
-                      <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                        <span style={{ fontSize: 11, fontWeight: 800, color: '#e41937', textTransform: 'uppercase', letterSpacing: '0.05em', width: 28 }}>
+                      <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+                        <span style={{ fontSize: 11, fontWeight: 800, color: 'var(--brand)', textTransform: 'uppercase', letterSpacing: '0.05em', width: 28 }}>
                           Cc
                         </span>
+                        {ccEmails.map((chipEmail) => (
+                          <span
+                            key={chipEmail}
+                            style={{
+                              display: 'inline-flex',
+                              alignItems: 'center',
+                              gap: 5,
+                              padding: '2px 8px',
+                              borderRadius: 4,
+                              background: 'var(--brand-bg)',
+                              border: '1px solid var(--brand-border)',
+                              color: 'var(--text-primary)',
+                              fontSize: 12.5,
+                              fontWeight: 500,
+                            }}
+                          >
+                            <span>{chipEmail}</span>
+                            <button
+                              type="button"
+                              aria-label={`Remove ${chipEmail} from Cc`}
+                              onClick={() => removeCcEmail(chipEmail)}
+                              style={{ background: 'none', border: 'none', color: 'var(--text-muted)', cursor: 'pointer', padding: 0, fontSize: 14, lineHeight: 1 }}
+                            >
+                              &times;
+                            </button>
+                          </span>
+                        ))}
                         <input
                           type="text"
-                          value={cc}
-                          onChange={e => handleCcChange(e.target.value)}
-                          placeholder="colleague@company.com, manager@company.com (comma-separated)"
-                          style={{ flex: 1, background: 'transparent', border: 'none', fontSize: 13, color: 'var(--text-primary)', outline: 'none' }}
+                          value={ccInput}
+                          onChange={(e) => {
+                            const val = e.target.value;
+                            if (/[,;\s]$/.test(val)) {
+                              if (!commitCcTokens(val)) setCcInput(val.replace(/[,;]+$/, ''));
+                            } else {
+                              setCcInput(val);
+                            }
+                          }}
+                          onKeyDown={(e) => {
+                            if (e.key === 'Enter' || e.key === 'Tab' || e.key === ',' || e.key === ';') {
+                              if (ccInput.trim()) {
+                                e.preventDefault();
+                                if (!commitCcTokens(ccInput)) {
+                                  toast.error('Please enter a valid CC email address.');
+                                }
+                              }
+                            } else if (e.key === 'Backspace' && !ccInput && ccEmails.length > 0) {
+                              removeCcEmail(ccEmails[ccEmails.length - 1]);
+                            }
+                          }}
+                          onBlur={() => {
+                            if (ccInput.trim()) commitCcTokens(ccInput);
+                          }}
+                          placeholder={ccEmails.length === 0 ? 'Type email and press Enter or comma...' : 'Add another Cc...'}
+                          style={{ flex: 1, minWidth: 160, background: 'transparent', border: 'none', fontSize: 13, color: 'var(--text-primary)', outline: 'none' }}
                         />
-                        {cc && (
+                        {(ccEmails.length > 0 || ccInput) && (
                           <button
                             type="button"
-                            onClick={() => handleCcChange('')}
+                            onClick={() => { setCcList([], false); setCcInput(''); }}
                             title="Clear Cc"
                             style={{ background: 'none', border: 'none', color: 'var(--text-muted)', cursor: 'pointer', padding: '0 4px', fontSize: 14 }}
                           >
@@ -1660,30 +2070,25 @@ export default function Campaigns() {
                             <Clock size={10} /> CC Memory:
                           </span>
                           {ccHistory.map((memEmail) => {
-                            const isIncluded = cc.toLowerCase().includes(memEmail.toLowerCase());
+                            const isIncluded = ccEmails.includes(memEmail.toLowerCase());
                             return (
                               <button
                                 key={memEmail}
                                 type="button"
                                 onClick={() => {
                                   if (!isIncluded) {
-                                    const next = cc ? `${cc.trim().replace(/[,;]+$/, '')}, ${memEmail}` : memEmail;
-                                    handleCcChange(next);
+                                    setCcList([...ccEmails, memEmail], true);
                                   } else {
-                                    const filtered = cc
-                                      .split(/[,;\s]+/)
-                                      .filter(e => e.trim().toLowerCase() !== memEmail.toLowerCase())
-                                      .join(', ');
-                                    handleCcChange(filtered);
+                                    removeCcEmail(memEmail);
                                   }
                                 }}
                                 style={{
                                   fontSize: 11,
                                   padding: '2px 8px',
                                   borderRadius: 4,
-                                  background: isIncluded ? 'rgba(228, 25, 55, 0.2)' : 'var(--bg-hover)',
-                                  border: isIncluded ? '1px solid rgba(228, 25, 55, 0.45)' : '1px solid var(--border)',
-                                  color: isIncluded ? '#e41937' : 'var(--text-secondary)',
+                                  background: isIncluded ? 'var(--brand-bg)' : 'var(--well)',
+                                  border: isIncluded ? '1px solid var(--brand-border)' : '1px solid var(--card-border)',
+                                  color: isIncluded ? 'var(--brand)' : 'var(--text-secondary)',
                                   cursor: 'pointer',
                                   display: 'inline-flex',
                                   alignItems: 'center',
@@ -1702,23 +2107,72 @@ export default function Campaigns() {
                     </div>
                   )}
 
-                  {/* BCC Input Row */}
-                  {(showBcc || bcc) && (
-                    <div style={{ display: 'flex', alignItems: 'center', gap: 8, background: 'var(--bg-surface)', border: '1px solid var(--card-border)', borderRadius: 6, padding: '6px 10px', marginBottom: 8 }}>
-                      <span style={{ fontSize: 11, fontWeight: 800, color: '#e41937', textTransform: 'uppercase', letterSpacing: '0.05em', width: 28 }}>
+                  {/* BCC Input Row (Outlook-style chips) */}
+                  {(showBcc || bcc || bccInput) && (
+                    <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap', background: 'var(--bg-surface)', border: '1px solid var(--card-border)', borderRadius: 6, padding: '6px 10px', marginBottom: 8 }}>
+                      <span style={{ fontSize: 11, fontWeight: 800, color: 'var(--brand)', textTransform: 'uppercase', letterSpacing: '0.05em', width: 28 }}>
                         Bcc
                       </span>
+                      {bccEmails.map((chipEmail) => (
+                        <span
+                          key={chipEmail}
+                          style={{
+                            display: 'inline-flex',
+                            alignItems: 'center',
+                            gap: 5,
+                            padding: '2px 8px',
+                            borderRadius: 4,
+                            background: 'var(--brand-bg)',
+                            border: '1px solid var(--brand-border)',
+                            color: 'var(--text-primary)',
+                            fontSize: 12.5,
+                            fontWeight: 500,
+                          }}
+                        >
+                          <span>{chipEmail}</span>
+                          <button
+                            type="button"
+                            aria-label={`Remove ${chipEmail} from Bcc`}
+                            onClick={() => removeBccEmail(chipEmail)}
+                            style={{ background: 'none', border: 'none', color: 'var(--text-muted)', cursor: 'pointer', padding: 0, fontSize: 14, lineHeight: 1 }}
+                          >
+                            &times;
+                          </button>
+                        </span>
+                      ))}
                       <input
                         type="text"
-                        value={bcc}
-                        onChange={e => setBcc(e.target.value)}
-                        placeholder="audit@company.com (comma-separated)"
-                        style={{ flex: 1, background: 'transparent', border: 'none', fontSize: 13, color: 'var(--text-primary)', outline: 'none' }}
+                        value={bccInput}
+                        onChange={(e) => {
+                          const val = e.target.value;
+                          if (/[,;\s]$/.test(val)) {
+                            if (!commitBccTokens(val)) setBccInput(val.replace(/[,;]+$/, ''));
+                          } else {
+                            setBccInput(val);
+                          }
+                        }}
+                        onKeyDown={(e) => {
+                          if (e.key === 'Enter' || e.key === 'Tab' || e.key === ',' || e.key === ';') {
+                            if (bccInput.trim()) {
+                              e.preventDefault();
+                              if (!commitBccTokens(bccInput)) {
+                                toast.error('Please enter a valid BCC email address.');
+                              }
+                            }
+                          } else if (e.key === 'Backspace' && !bccInput && bccEmails.length > 0) {
+                            removeBccEmail(bccEmails[bccEmails.length - 1]);
+                          }
+                        }}
+                        onBlur={() => {
+                          if (bccInput.trim()) commitBccTokens(bccInput);
+                        }}
+                        placeholder={bccEmails.length === 0 ? 'Type email and press Enter or comma...' : 'Add another Bcc...'}
+                        style={{ flex: 1, minWidth: 160, background: 'transparent', border: 'none', fontSize: 13, color: 'var(--text-primary)', outline: 'none' }}
                       />
-                      {bcc && (
+                      {(bccEmails.length > 0 || bccInput) && (
                         <button
                           type="button"
-                          onClick={() => { setBcc(''); setShowBcc(false); }}
+                          onClick={() => { setBcc(''); setBccInput(''); setShowBcc(false); }}
                           title="Clear Bcc"
                           style={{ background: 'none', border: 'none', color: 'var(--text-muted)', cursor: 'pointer', padding: '0 4px', fontSize: 14 }}
                         >
@@ -1757,7 +2211,7 @@ export default function Campaigns() {
 
                     {isABTest && (
                       <div style={{ position: 'relative' }}>
-                        <span style={{ position: 'absolute', left: 8, top: 9, fontSize: 10, fontWeight: 800, padding: '1px 6px', borderRadius: 4, background: 'rgba(255, 255, 255, 0.1)', color: '#ffffff', border: '1px solid rgba(255, 255, 255, 0.2)' }}>
+                        <span style={{ position: 'absolute', left: 8, top: 9, fontSize: 10, fontWeight: 800, padding: '1px 6px', borderRadius: 4, background: 'var(--brand-bg)', color: 'var(--brand)', border: '1px solid var(--brand-border)' }}>
                           B
                         </span>
                         <input
@@ -1787,7 +2241,7 @@ export default function Campaigns() {
                 <div style={{ flex: 1, display: 'flex', flexDirection: 'column', minHeight: 280 }}>
                   <label style={{ fontSize: 13, fontWeight: 500, color: 'var(--text-secondary)', display: 'block', marginBottom: 6 }}>Message</label>
                   <div style={{ flex: 1, background: 'var(--bg-surface)', border: '1px solid var(--card-border)', borderRadius: 6, overflow: 'hidden', minHeight: 280 }}>
-                    <React.Suspense fallback={<div style={{ padding: 24, color: 'var(--text-muted)', fontSize: 13, display: 'flex', alignItems: 'center', gap: 8 }}><span className="ti ti-loader animate-spin" /> Loading editor engine…</div>}>
+                    <React.Suspense fallback={<div style={{ padding: 24, color: 'var(--text-muted)', fontSize: 13, display: 'flex', alignItems: 'center', gap: 8 }}><Loader2 size={14} className="animate-spin" /> Loading editor engine…</div>}>
                       <RichTextComposer content={body} onChange={setBody} placeholder="Write your email here… use {{ variables }} for personalization" />
                     </React.Suspense>
                   </div>
@@ -1810,25 +2264,25 @@ export default function Campaigns() {
                 {/* SIGNATURE */}
                 <div>
                   <label style={{ fontSize: 11, fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.06em', color: 'var(--text-muted)', display: 'block', marginBottom: 6 }}>Signature</label>
-                  <SignatureManager selectedSignatureId={signatureId} onSelectSignature={setSignatureId} />
+                  <React.Suspense fallback={null}><SignatureManager selectedSignatureId={signatureId} onSelectSignature={setSignatureId} /></React.Suspense>
                 </div>
               </div>
 
               {/* ── Readiness + Send footer ── */}
               <div style={{ padding: '12px 20px', borderTop: '1px solid var(--card-border)', background: 'var(--bg-surface)', flexShrink: 0, display: 'flex', flexDirection: 'column', gap: 10 }}>
                 {sendError && (
-                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', background: 'var(--bg-base)', border: '1px solid #e41937', padding: '10px 14px', borderRadius: 6 }}>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', background: 'color-mix(in oklab, var(--coral) 14%, transparent)', border: '1px solid color-mix(in oklab, var(--coral) 36%, transparent)', padding: '10px 14px', borderRadius: 10 }}>
                     <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                      <AlertCircle size={16} color="#e41937" />
-                      <span style={{ fontSize: 13, color: '#e41937', fontWeight: 600 }}>{sendError}</span>
+                      <AlertCircle size={16} color="var(--bad)" />
+                      <span style={{ fontSize: 13, color: 'var(--bad)', fontWeight: 600 }}>{sendError}</span>
                     </div>
-                    <button onClick={() => setShowConnectionWizard(true)} style={{ fontSize: 12, fontWeight: 700, background: '#e41937', color: '#fff', border: 'none', padding: '6px 12px', borderRadius: 4, cursor: 'pointer' }}>Fix Connection</button>
+                    <button onClick={() => setShowConnectionWizard(true)} className="sylva-btn sylva-btn--danger sylva-btn--sm">Fix Connection</button>
                   </div>
                 )}
                 
                 <button
                   onClick={handleSend}
-                  disabled={isSending || !localIsReady}
+                  disabled={isSending}
                   style={{
                     width: '100%',
                     padding: '11px',
@@ -1836,8 +2290,8 @@ export default function Campaigns() {
                     fontSize: 14,
                     fontWeight: 800,
                     letterSpacing: '0.02em',
-                    cursor: (isSending || !localIsReady) ? 'not-allowed' : 'pointer',
-                    background: localIsReady ? 'var(--text-primary)' : 'var(--bg-hover)',
+                    cursor: isSending ? 'not-allowed' : 'pointer',
+                    background: localIsReady ? 'var(--accent)' : 'var(--well)',
                     color: localIsReady ? 'var(--main-bg)' : 'var(--text-muted)',
                     border: '1px solid var(--card-border)',
                     display: 'flex',
@@ -1861,14 +2315,14 @@ export default function Campaigns() {
                 <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
                   <span style={{ fontSize: 14, fontWeight: 600, color: 'var(--text-primary)' }}>Recipients</span>
                   {validatedRecipients.recipients.length > 0 && (
-                    <span style={{ fontSize: 12, fontWeight: 500, padding: '2px 8px', background: 'var(--bg-elevated)', border: '1px solid var(--card-border)', borderRadius: 4, color: '#ffffff' }}>
+                    <span style={{ fontSize: 12, fontWeight: 500, padding: '2px 8px', background: 'var(--well)', border: '1px solid var(--card-border)', borderRadius: 8, color: 'var(--text-primary)' }}>
                       {validatedRecipients.valid_count} valid
                     </span>
                   )}
                 </div>
                 <button
                   onClick={handleSend}
-                  disabled={isSending || !localIsReady}
+                  disabled={isSending}
                   style={{
                     display: 'flex',
                     alignItems: 'center',
@@ -1877,9 +2331,9 @@ export default function Campaigns() {
                     borderRadius: 5,
                     fontSize: 12.5,
                     fontWeight: 600,
-                    cursor: (isSending || !localIsReady) ? 'not-allowed' : 'pointer',
-                    background: localIsReady ? 'var(--brand)' : 'var(--bg-elevated)',
-                    color: localIsReady ? '#000000' : 'var(--text-muted)',
+                    cursor: isSending ? 'not-allowed' : 'pointer',
+                    background: localIsReady ? 'var(--accent)' : 'var(--well-2)',
+                    color: localIsReady ? 'var(--on-accent)' : 'var(--text-muted)',
                     border: localIsReady ? '1px solid transparent' : '1px solid var(--card-border)',
                     transition: 'all 0.15s ease',
                   }}
@@ -1894,8 +2348,8 @@ export default function Campaigns() {
                 <div style={{ padding: '8px 16px', borderBottom: '1px solid var(--card-border)', background: 'var(--bg-surface)', display: 'flex', gap: 16, flexShrink: 0 }}>
                   {[
                     { label: 'Total', value: validatedRecipients.recipients.length, color: 'var(--text-primary)' },
-                    { label: 'Valid', value: validatedRecipients.valid_count, color: '#ffffff' },
-                    { label: 'Invalid', value: validatedRecipients.recipients.filter(r => r.status !== 'valid').length, color: '#e41937' },
+                    { label: 'Valid', value: validatedRecipients.valid_count, color: 'var(--good)' },
+                    { label: 'Invalid', value: validatedRecipients.recipients.filter(r => r.status !== 'valid').length, color: 'var(--bad)' },
                   ].map(item => (
                     <div key={item.label} style={{ textAlign: 'center' }}>
                       <div style={{ fontSize: 18, fontWeight: 600, color: item.color, lineHeight: 1.1 }}>{item.value}</div>
@@ -1907,6 +2361,7 @@ export default function Campaigns() {
 
               {/* DragDropRecipientBuilder */}
               <div style={{ flex: 1, overflow: 'hidden', minHeight: 0 }}>
+                <React.Suspense fallback={<span>Loading recipients…</span>}>
                 <DragDropRecipientBuilder
                   recipients={validatedRecipients.recipients}
                   onChange={(newRecipients) => {
@@ -1934,6 +2389,7 @@ export default function Campaigns() {
                     }
                   }}
                 />
+                </React.Suspense>
               </div>
             </div>
           </>
@@ -1941,10 +2397,10 @@ export default function Campaigns() {
           // ──────────────────────────────────────────────────────────────────────
           // SENDING MODE: full-width live progress & real-time delivery logs feed
           // ──────────────────────────────────────────────────────────────────────
-          <div style={{ flex: 1, overflowY: 'auto', padding: 24, display: 'flex', flexDirection: 'column', gap: 20 }} className="custom-scrollbar bg-[#000000]">
+          <div style={{ flex: 1, overflowY: 'auto', padding: 24, display: 'flex', flexDirection: 'column', gap: 20 }} className="custom-scrollbar">
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
               <div>
-                <h2 style={{ fontWeight: 900, fontSize: 22, margin: 0, letterSpacing: '-0.02em', color: '#ffffff' }}>
+                <h2 style={{ fontWeight: 900, fontSize: 22, margin: 0, letterSpacing: '-0.02em', color: 'var(--text-primary)' }}>
                   Live Outreach Monitor
                 </h2>
                 <p style={{ color: 'var(--text-secondary)', fontSize: 13, marginTop: 4 }}>
@@ -1955,7 +2411,7 @@ export default function Campaigns() {
                 <button
                   type="button"
                   onClick={() => setWorkspaceMode('compose')}
-                  className="flex items-center gap-1.5 px-3.5 py-2 text-xs font-bold border border-[#e41937]/50/30 rounded-lg text-[#fe063f] bg-[#e41937]/10 hover:bg-[#e41937]/20 transition-all cursor-pointer shadow-sm"
+                  className="sylva-btn sylva-btn--glass sylva-btn--sm" style={{ color: 'var(--brand)', borderColor: 'var(--brand-border)' }}
                   title="Edit or review email template and recipients in composer"
                 >
                   <RotateCcw size={14} /> Reopen in Composer
@@ -1963,7 +2419,7 @@ export default function Campaigns() {
                 <button
                   type="button"
                   onClick={() => setView('list')}
-                  className="flex items-center gap-1.5 px-3.5 py-2 text-xs font-bold border border-[var(--border)] rounded-lg text-[var(--text-secondary)] hover:text-white hover:bg-[var(--bg-hover)] transition-colors cursor-pointer shadow-sm"
+                  className="sylva-btn sylva-btn--ghost sylva-btn--sm"
                 >
                   <ArrowLeft size={14} /> Back to Campaigns
                 </button>
@@ -1976,8 +2432,8 @@ export default function Campaigns() {
 
                 <div className="flex flex-col gap-2.5">
                   <div className="flex items-center justify-between">
-                    <h3 className="text-sm font-bold text-white tracking-tight m-0 flex items-center gap-2">
-                      <Mail size={15} className="text-[#fe063f]" />
+                    <h3 className="text-sm font-bold text-[var(--text-primary)] tracking-tight m-0 flex items-center gap-2">
+                      <Mail size={15} className="text-[var(--brand)]" />
                       Recipient Delivery Ledger
                     </h3>
                     <span className="text-[11px] text-[#71717a]">Streaming every 1.5s via Outlook Bridge</span>
@@ -1986,9 +2442,9 @@ export default function Campaigns() {
                 </div>
               </div>
             ) : (
-              <div className="p-16 text-center text-[#71717a] border border-[#27272a] rounded-xl bg-[#121212]">
-                <Loader2 className="w-8 h-8 animate-spin text-[#fe063f] mx-auto mb-3" />
-                <div className="text-sm font-bold text-white">Initializing Campaign Queue...</div>
+              <div className="p-16 text-center text-[var(--text-muted)] border border-[var(--card-border)] rounded-2xl bg-[var(--card-bg)]">
+                <Loader2 className="w-8 h-8 animate-spin text-[var(--brand)] mx-auto mb-3" />
+                <div className="text-sm font-bold text-[var(--text-primary)]">Initializing Campaign Queue...</div>
                 <p className="text-xs text-[#71717a] mt-1">Fetching campaign identifiers and starting worker pool.</p>
               </div>
             )}
@@ -2060,11 +2516,11 @@ function StatusBadge({ status }) {
     queued: { bg: 'rgba(212, 212, 216,0.15)', text: '#f4f4f5', dot: '#d4d4d8', border: '1px solid rgba(212, 212, 216,0.3)' },
     retrying: { bg: 'rgba(255, 255, 255, 0.05)', text: '#d4d4d8', dot: '#d4d4d8', border: '1px solid rgba(255, 255, 255, 0.05)' },
     paused: { bg: 'rgba(255, 255, 255, 0.05)', text: '#d4d4d8', dot: '#a1a1aa', border: '1px solid rgba(255, 255, 255, 0.1)' },
-    completed: { bg: 'rgba(255, 255, 255, 0.08)', text: '#ffffff', dot: '#ffffff', border: '1px solid rgba(255, 255, 255, 0.2)' },
+    completed: { bg: 'var(--brand-bg)', text: 'var(--good)', dot: 'var(--good)', border: '1px solid var(--brand-border)' },
     cancelled: { bg: 'rgba(107,114,128,0.15)', text: '#9ca3af', dot: '#6b7280', border: '1px solid rgba(107,114,128,0.3)' },
     archived: { bg: 'rgba(107,114,128,0.15)', text: '#9ca3af', dot: '#6b7280', border: '1px solid rgba(107,114,128,0.3)' },
     draft: { bg: 'transparent', text: 'var(--text-muted)', dot: '#6b7280', border: '1px solid var(--card-border)' },
-    failed: { bg: 'rgba(239,68,68,0.1)', text: '#e41937', dot: '#e41937', border: '1px solid rgba(239,68,68,0.3)' },
+    failed: { bg: 'color-mix(in oklab, var(--coral) 16%, transparent)', text: 'var(--bad)', dot: 'var(--bad)', border: '1px solid color-mix(in oklab, var(--coral) 36%, transparent)' },
   };
   const s = map[(status || '').toLowerCase()] || map.draft;
   return (

@@ -23,7 +23,7 @@ const SCOUT_PLATFORM_CATEGORIES = [
     id: "linkedin",
     name: "LinkedIn Suite",
     icon: Laptop,
-    color: "#ffffff",
+    color: "var(--sky)",
     badge: "Primary Engine",
     description: "Deep OCR & DOM extraction across LinkedIn candidate cards, projects & network profiles.",
     targets: [
@@ -37,7 +37,7 @@ const SCOUT_PLATFORM_CATEGORIES = [
     id: "b2b_intel",
     name: "B2B Intelligence",
     icon: Sparkles,
-    color: "#e4e4e7",
+    color: "var(--brand)",
     badge: "Target 7",
     description: "Direct business phone numbers, verified corporate emails & organizational hierarchy.",
     targets: [
@@ -51,7 +51,7 @@ const SCOUT_PLATFORM_CATEGORIES = [
     id: "dev_talent",
     name: "Developer & Tech",
     icon: FileCode,
-    color: "#ffffff",
+    color: "var(--violet)",
     badge: "Target 5",
     description: "Engineering profiles, open-source repositories, competition rankings & tech resumes.",
     targets: [
@@ -66,7 +66,7 @@ const SCOUT_PLATFORM_CATEGORIES = [
     id: "ats",
     name: "Applicant Tracking Systems",
     icon: Database,
-    color: "#d4d4d8",
+    color: "var(--good)",
     badge: "Target 6 (ATS)",
     description: "Automatic synchronization with your existing company applicant tracking systems.",
     targets: [
@@ -82,7 +82,7 @@ const SCOUT_PLATFORM_CATEGORIES = [
     id: "job_boards",
     name: "Job Portals & Sourcing",
     icon: Briefcase,
-    color: "#a1a1aa",
+    color: "var(--warning)",
     badge: "Target 8",
     description: "Public job boards, resume search indexes & algorithmic talent matching portals.",
     targets: [
@@ -97,7 +97,7 @@ const SCOUT_PLATFORM_CATEGORIES = [
     id: "communication",
     name: "Collaboration & Inboxes",
     icon: MessageSquare,
-    color: "#ffffff",
+    color: "var(--sky)",
     badge: "Target 1 & 2",
     description: "Detects candidate resume shares and referral conversations in enterprise chat apps.",
     targets: [
@@ -114,7 +114,7 @@ const SCOUT_PLATFORM_CATEGORIES = [
     id: "resumes",
     name: "PDF Resumes & Portfolios",
     icon: FileText,
-    color: "#e11d48",
+    color: "var(--bad)",
     badge: "Target 3",
     description: "Direct local PDF parsing & in-browser CV extraction with offline OCR.",
     targets: [
@@ -126,7 +126,7 @@ const SCOUT_PLATFORM_CATEGORIES = [
     id: "staffing",
     name: "Staffing & Search Portals",
     icon: Users,
-    color: "#d4d4d8",
+    color: "var(--brand)",
     badge: "Target 9",
     description: "Retained search, executive recruitment & specialized staffing agency talent rosters.",
     targets: [
@@ -154,25 +154,25 @@ const TRUST_PILLARS = [
   {
     title: "No Passwords Stored on Device",
     icon: Lock,
-    color: "#e4e4e7",
+    color: "var(--brand)",
     desc: "Scout never accesses password managers, authentication sessions, or personal browsing data. Only candidate cards on approved recruiting platforms are processed."
   },
   {
     title: "Offline SQLite Resilience",
     icon: Database,
-    color: "#d4d4d8",
+    color: "var(--sky)",
     desc: "Built-in local SQLite buffer queue (local_queue.db) holds captured candidates safely on your hard drive if internet disconnects, auto-syncing when back online."
   },
   {
     title: "Zero Admin Rights Needed",
     icon: ShieldCheck,
-    color: "#d4d4d8",
+    color: "var(--good)",
     desc: "Installs cleanly into %LOCALAPPDATA%\\Programs\\TalentOpsScout in under 5 seconds with standard user privileges. No IT administrator prompt required."
   },
   {
     title: "Strict Privacy DLP Gating",
     icon: EyeOff,
-    color: "#a1a1aa",
+    color: "var(--violet)",
     desc: "Personal email, banking, social media, shopping, and entertainment windows are permanently blacklisted and automatically discarded without inspection."
   }
 ];
@@ -222,10 +222,10 @@ export default function DownloadScout() {
   });
   const provisionableUsers = provUsersData || [];
 
-  // Dynamic Release Info from Authoritative DB Registry (Defaults match exact v2.11.0 build)
+  // Dynamic Release Info from Authoritative DB Registry (Defaults match current v2.14.7 release)
   const [releaseInfo, setReleaseInfo] = useState({
-    version: '2.14.1',
-    extractor_version: '4.8.0',
+    version: '2.14.7',
+    extractor_version: '5.1.2',
     download_url: 'https://qpetzpxmuofuepvrqedk.supabase.co/storage/v1/object/public/data-assets/TalentOpsScoutSetup.exe',
     size_bytes: 50084798,
     sha256: 'f060e23435a40fc369206b25d97e139295fe39da737361cd30d06e52f32f6cc7',
@@ -525,41 +525,41 @@ export default function DownloadScout() {
     switch (st) {
       case 'CONTRIBUTING':
       case 'CONTRIBUTING_OFFLINE':
-        return { bg: 'rgba(255, 255, 255, 0.1)', text: '#e4e4e7', border: 'rgba(255, 255, 255, 0.2)', icon: Sparkles };
+        return { bg: 'var(--brand-bg)', text: 'var(--brand)', border: 'var(--brand-border)', icon: Sparkles };
       case 'ACTIVE':
-        return { bg: 'rgba(255, 255, 255, 0.12)', text: '#ffffff', border: 'rgba(255, 255, 255, 0.12)', icon: Activity };
+        return { bg: 'var(--brand-bg)', text: 'var(--good)', border: 'var(--brand-border)', icon: Activity };
       case 'PAIRED':
       case 'PAIRED_IDLE':
-        return { bg: 'rgba(228, 228, 231, 0.15)', text: '#e4e4e7', border: 'rgba(228, 228, 231, 0.35)', icon: Zap };
+        return { bg: 'color-mix(in oklab, var(--sky) 16%, transparent)', text: 'var(--sky)', border: 'color-mix(in oklab, var(--sky) 35%, transparent)', icon: Zap };
       case 'INSTALLED':
-        return { bg: 'rgba(161, 161, 170, 0.15)', text: '#a1a1aa', border: 'rgba(161, 161, 170, 0.35)', icon: Laptop };
+        return { bg: 'var(--well)', text: 'var(--text-secondary)', border: 'var(--card-border)', icon: Laptop };
       case 'DOWNLOAD_ONLY':
-        return { bg: 'rgba(234, 179, 8, 0.15)', text: '#d4d4d8', border: 'rgba(234, 179, 8, 0.35)', icon: Clock };
+        return { bg: 'color-mix(in oklab, var(--sand) 18%, transparent)', text: 'var(--warning)', border: 'color-mix(in oklab, var(--sand) 38%, transparent)', icon: Clock };
       case 'REGISTERED':
-        return { bg: 'rgba(148, 163, 184, 0.15)', text: '#a1a1aa', border: 'rgba(148, 163, 184, 0.3)', icon: UserCheck };
+        return { bg: 'var(--well)', text: 'var(--text-muted)', border: 'var(--card-border)', icon: UserCheck };
       case 'REVOKED':
-        return { bg: 'rgba(244, 63, 94, 0.2)', text: '#fb7185', border: 'rgba(244, 63, 94, 0.4)', icon: ShieldAlert };
+        return { bg: 'color-mix(in oklab, var(--coral) 18%, transparent)', text: 'var(--bad)', border: 'color-mix(in oklab, var(--coral) 38%, transparent)', icon: ShieldAlert };
       default:
-        return { bg: 'rgba(100, 116, 139, 0.2)', text: '#a1a1aa', border: 'rgba(100, 116, 139, 0.3)', icon: AlertCircle };
+        return { bg: 'var(--well)', text: 'var(--text-muted)', border: 'var(--card-border)', icon: AlertCircle };
     }
   };
 
   const getQualityBadge = (tier, score) => {
-    let color = '#a1a1aa';
-    let bg = 'rgba(148, 163, 184, 0.15)';
+    let color = 'var(--text-muted)';
+    let bg = 'var(--well)';
     const t = (tier || '').toUpperCase();
     if (t === 'ELITE') {
-      color = '#a1a1aa';
-      bg = 'rgba(161, 161, 170, 0.2)';
+      color = 'var(--brand)';
+      bg = 'var(--brand-bg)';
     } else if (t === 'HIGH') {
-      color = '#ffffff';
-      bg = 'rgba(255, 255, 255, 0.1)';
+      color = 'var(--good)';
+      bg = 'var(--brand-bg)';
     } else if (t === 'MEDIUM' || t === 'MODERATE') {
-      color = '#e4e4e7';
-      bg = 'rgba(228, 228, 231, 0.2)';
+      color = 'var(--sky)';
+      bg = 'color-mix(in oklab, var(--sky) 16%, transparent)';
     } else if (t === 'LOW' || t === 'DEVELOPING') {
-      color = '#d4d4d8';
-      bg = 'rgba(255, 255, 255, 0.05)';
+      color = 'var(--warning)';
+      bg = 'color-mix(in oklab, var(--sand) 16%, transparent)';
     }
     return (
       <span style={{
@@ -585,7 +585,7 @@ export default function DownloadScout() {
   const avgQualScore = summary.avg_quality_score ?? summary.average_quality_score ?? 0;
   const latestProdVer = contribData?.latest_production_version || releaseInfo?.version || '';
 
-  const displayVersion = releaseInfo.version ? `v${releaseInfo.version}` : (latestProdVer ? `v${latestProdVer}` : 'v2.11.0');
+  const displayVersion = releaseInfo.version ? `v${releaseInfo.version}` : (latestProdVer ? `v${latestProdVer}` : 'v2.14.7');
   const displaySize = releaseInfo.size_bytes
     ? `${(releaseInfo.size_bytes / (1024 * 1024)).toFixed(1)} MB`
     : '51.6 MB';
@@ -595,17 +595,13 @@ export default function DownloadScout() {
     : SCOUT_PLATFORM_CATEGORIES.filter(c => c.id === activePlatformCategory);
 
   return (
-    <div className="page-container page-enter" style={{ padding: '0 32px 80px', maxWidth: 1400, margin: '0 auto', width: '100%' }}>
+    <div className="page-container page-enter" style={{ padding: '0 clamp(8px, 2vw, 28px) 80px', maxWidth: 1400, margin: '0 auto', width: '100%', boxSizing: 'border-box' }}>
       {/* Top Header */}
       <header style={{ paddingTop: 32, marginBottom: 20 }}>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: 16 }}>
           <div>
-            <div style={{
-              display: 'inline-flex', alignItems: 'center', gap: 6,
-              background: 'rgba(255, 255, 255, 0.06)', border: '1px solid rgba(255, 255, 255, 0.15)',
-              color: '#e4e4e7', padding: '4px 12px', borderRadius: 20, fontSize: 11, fontWeight: 700, marginBottom: 8
-            }}>
-              <span style={{ width: 6, height: 6, borderRadius: '50%', background: '#ffffff' }} />
+            <div className="sylva-badge sylva-badge--lime" style={{ fontSize: 11, fontWeight: 700, marginBottom: 8 }}>
+              <span style={{ width: 6, height: 6, borderRadius: '50%', background: 'var(--good)' }} />
               {!user
                 ? 'OFFICIAL DESKTOP INSTALLER • WIN32 COMPANION'
                 : (isAdmin ? 'OFFICIAL DESKTOP CLIENT • FLEET GOVERNANCE' : 'DESKTOP SOURCING CLIENT • WORKSPACE PIPELINE')}
@@ -689,7 +685,7 @@ export default function DownloadScout() {
               }}
               disabled={isFetching || loadingMyDevice}
               style={{
-                padding: '8px 14px', background: 'var(--card-bg, #232326)', border: '1px solid var(--card-border, #27272a)',
+                padding: '8px 14px', background: 'var(--well)', border: '1px solid var(--card-border)',
                 color: 'var(--text-primary, #fafafa)', borderRadius: 8, fontSize: 12, fontWeight: 600,
                 cursor: 'pointer', display: 'flex', alignItems: 'center', gap: 6,
                 opacity: isFetching || loadingMyDevice ? 0.6 : 1
@@ -709,83 +705,82 @@ export default function DownloadScout() {
         <div>
           {/* Companion Welcome & Status Banner */}
           {!user ? (
-            <div style={{
-              background: 'linear-gradient(135deg, rgba(228, 228, 231, 0.08) 0%, rgba(255, 255, 255, 0.04) 100%)',
-              border: '1px solid rgba(228, 228, 231, 0.25)', borderRadius: 14, padding: '24px 28px',
+            <div className="sylva-card" style={{
+              background: 'var(--glass)',
+              border: '1px solid var(--line)', borderRadius: 16, padding: '24px 28px',
               marginBottom: 24, display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 20
             }}>
               <div>
                 <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 8, flexWrap: 'wrap' }}>
-                  <span style={{
-                    background: 'rgba(255, 255, 255, 0.08)', color: '#e4e4e7', border: '1px solid rgba(255, 255, 255, 0.18)',
-                    padding: '3px 10px', borderRadius: 20, fontSize: 11, fontWeight: 700, letterSpacing: 0.5, display: 'inline-flex', alignItems: 'center', gap: 6
+                  <span className="sylva-badge" style={{
+                    background: 'var(--brand-bg)', color: 'var(--brand)', border: '1px solid var(--brand-border)',
+                    padding: '4px 10px', fontSize: 11, fontWeight: 700, letterSpacing: 0.4, display: 'inline-flex', alignItems: 'center', gap: 6
                   }}>
                     <Laptop size={12} />
                     OFFICIAL DESKTOP INSTALLER &amp; SETUP
                   </span>
-                  <span style={{ fontSize: 12, color: '#a1a1aa' }}>
+                  <span style={{ fontSize: 12, color: 'var(--muted)' }}>
                     Windows 10/11 64-bit • {displayVersion} Production • {displaySize}
                   </span>
                 </div>
-                <h2 style={{ fontSize: 24, fontWeight: 800, color: 'var(--text-primary, #fafafa)', margin: '0 0 6px 0', letterSpacing: '-0.3px' }}>
+                <h2 style={{ fontSize: 24, fontWeight: 800, color: 'var(--text)', margin: '0 0 6px 0', letterSpacing: '-0.3px' }}>
                   Download TalentOps Scout Desktop Setup
                 </h2>
-                <p style={{ color: 'var(--text-secondary, #a1a1aa)', fontSize: 14, margin: 0, maxWidth: 780, lineHeight: 1.5 }}>
+                <p style={{ color: 'var(--muted)', fontSize: 14, margin: 0, maxWidth: 780, lineHeight: 1.5 }}>
                   Windows desktop companion for candidate capture. Operates locally in the background using native Windows OCR, an offline SQLite queue, and secure device pairing to stage candidate profiles across 9 platforms directly to your workspace.
                 </p>
               </div>
 
               <div style={{
-                background: 'var(--panel-bg, #0b0b0c)', border: '1px solid var(--card-border, #232326)', borderRadius: 10, padding: '14px 20px',
+                background: 'var(--well)', border: '1px solid var(--line)', borderRadius: 12, padding: '14px 20px',
                 display: 'flex', alignItems: 'center', gap: 14
               }}>
-                <div style={{ width: 10, height: 10, borderRadius: '50%', background: '#ffffff', boxShadow: '0 0 10px #ffffff' }} />
+                <div style={{ width: 10, height: 10, borderRadius: '50%', background: 'var(--good)' }} />
                 <div>
-                  <div style={{ fontSize: 10, fontWeight: 700, color: 'var(--text-muted, #a1a1aa)', textTransform: 'uppercase' }}>Current Release</div>
-                  <div style={{ fontSize: 14, fontWeight: 700, color: '#e4e4e7' }}>{displayVersion} • Production Stable</div>
+                  <div style={{ fontSize: 10, fontWeight: 700, color: 'var(--faint)', textTransform: 'uppercase' }}>Current Release</div>
+                  <div style={{ fontSize: 14, fontWeight: 700, color: 'var(--text)' }}>{displayVersion} • Production Stable</div>
                 </div>
               </div>
             </div>
           ) : (
-            <div style={{
-              background: 'linear-gradient(135deg, rgba(228, 228, 231, 0.08) 0%, rgba(255, 255, 255, 0.04) 100%)',
-              border: '1px solid rgba(228, 228, 231, 0.25)', borderRadius: 14, padding: '24px 28px',
+            <div className="sylva-card" style={{
+              background: 'var(--glass)',
+              border: '1px solid var(--line)', borderRadius: 16, padding: '24px 28px',
               marginBottom: 24, display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 20
             }}>
               <div>
                 <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 8, flexWrap: 'wrap' }}>
-                  <span style={{
-                    background: 'rgba(255, 255, 255, 0.06)', color: '#ffffff', border: '1px solid rgba(255, 255, 255, 0.15)',
-                    padding: '3px 10px', borderRadius: 20, fontSize: 11, fontWeight: 700, letterSpacing: 0.5, display: 'inline-flex', alignItems: 'center', gap: 6
+                  <span className="sylva-badge sylva-badge--lime" style={{
+                    padding: '4px 10px', fontSize: 11, fontWeight: 700, letterSpacing: 0.4, display: 'inline-flex', alignItems: 'center', gap: 6
                   }}>
                     <Laptop size={12} />
                     DESKTOP SCOUT COMPANION
                   </span>
-                  <span style={{ fontSize: 12, color: '#a1a1aa' }}>
+                  <span style={{ fontSize: 12, color: 'var(--muted)' }}>
                     Account: <b>{user?.email || 'Authenticated User'}</b>
                   </span>
                 </div>
-                <h2 style={{ fontSize: 22, fontWeight: 800, color: 'var(--text-primary, #fafafa)', margin: '0 0 6px 0', letterSpacing: '-0.3px' }}>
+                <h2 style={{ fontSize: 22, fontWeight: 800, color: 'var(--text)', margin: '0 0 6px 0', letterSpacing: '-0.3px' }}>
                   Welcome, {user?.first_name || user?.name || user?.email?.split('@')[0] || 'Recruiter'}!
                 </h2>
-                <p style={{ color: 'var(--text-secondary, #a1a1aa)', fontSize: 13, margin: 0, maxWidth: 740, lineHeight: 1.5 }}>
+                <p style={{ color: 'var(--muted)', fontSize: 13, margin: 0, maxWidth: 740, lineHeight: 1.5 }}>
                   Your Desktop Scout companion runs quietly in the background to capture candidate profiles and contact details while you browse LinkedIn, ZoomInfo, GitHub, ATS, and job boards, staging verified records directly into your workspace.
                 </p>
               </div>
 
               {/* Live Device Status Pill */}
               <div style={{
-                background: 'var(--panel-bg, #0b0b0c)', border: '1px solid var(--card-border, #232326)', borderRadius: 10, padding: '12px 18px',
-                display: 'flex', alignItems: 'center', gap: 14
+                background: 'var(--well)', border: '1px solid var(--line)', borderRadius: 12, padding: '12px 18px',
+                display: 'flex', alignItems: 'center', gap: 14, flexWrap: 'wrap'
               }}>
                 <div style={{
                   width: 10, height: 10, borderRadius: '50%',
-                  background: myDeviceData?.devices?.some(d => d.is_online) ? '#ffffff' : '#71717a',
-                  boxShadow: myDeviceData?.devices?.some(d => d.is_online) ? '0 0 10px #ffffff' : 'none'
+                  background: myDeviceData?.devices?.some(d => d.is_online) ? 'var(--good)' : 'var(--faint)',
+                  boxShadow: 'none'
                 }} />
                 <div>
-                  <div style={{ fontSize: 10, fontWeight: 700, color: 'var(--text-muted, #a1a1aa)', textTransform: 'uppercase' }}>Companion Status</div>
-                  <div style={{ fontSize: 14, fontWeight: 700, color: myDeviceData?.devices?.some(d => d.is_online) ? '#e4e4e7' : 'var(--text-primary, #fafafa)' }}>
+                  <div style={{ fontSize: 10, fontWeight: 700, color: 'var(--faint)', textTransform: 'uppercase' }}>Companion Status</div>
+                  <div style={{ fontSize: 14, fontWeight: 700, color: myDeviceData?.devices?.some(d => d.is_online) ? 'var(--good)' : 'var(--text)' }}>
                     {myDeviceData?.devices?.some(d => d.is_online)
                       ? 'Active & Streaming'
                       : (myDeviceData?.devices?.length > 0 ? 'Device Paired (Standby)' : 'Not Connected')}
@@ -862,44 +857,44 @@ export default function DownloadScout() {
           )}
 
           {/* 2-Column Action Cards: Download (Left) & Enter Code / Sign In (Right) */}
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(360px, 1fr))', gap: 20, marginBottom: 28 }}>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 340px), 1fr))', gap: 20, marginBottom: 28 }}>
             {/* CARD 1: DOWNLOAD INSTALLER */}
-            <div style={{
-              background: 'var(--card-bg, #121214)', border: '1px solid var(--card-border, #232326)', borderRadius: 14, padding: '24px 26px',
+            <div className="sylva-card" style={{
+              borderRadius: 16, padding: '24px 26px',
               display: 'flex', flexDirection: 'column', justifyContent: 'space-between', boxShadow: 'var(--shadow)'
             }}>
               <div>
                 <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginBottom: 14 }}>
                   <div style={{
-                    width: 44, height: 44, borderRadius: 10, background: 'rgba(255, 255, 255, 0.08)',
-                    border: '1px solid rgba(255, 255, 255, 0.15)', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#ffffff'
+                    width: 44, height: 44, borderRadius: 10, background: 'var(--brand-bg)',
+                    border: '1px solid var(--brand-border)', display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'var(--brand)'
                   }}>
                     <Download size={22} />
                   </div>
                   <div>
-                    <div style={{ fontSize: 11, fontWeight: 700, color: '#ffffff', letterSpacing: 0.5 }}>STEP 1: GET DESKTOP COMPANION</div>
-                    <div style={{ fontSize: 18, fontWeight: 800, color: 'var(--text-primary, #fafafa)' }}>TalentOps Scout Setup</div>
+                    <div style={{ fontSize: 11, fontWeight: 700, color: 'var(--brand)', letterSpacing: 0.5 }}>STEP 1: GET DESKTOP COMPANION</div>
+                    <div style={{ fontSize: 18, fontWeight: 800, color: 'var(--text)' }}>TalentOps Scout Setup</div>
                   </div>
                 </div>
 
-                <p style={{ color: 'var(--text-secondary, #a1a1aa)', fontSize: 13, lineHeight: 1.5, marginBottom: 16 }}>
+                <p style={{ color: 'var(--muted)', fontSize: 13, lineHeight: 1.5, marginBottom: 16 }}>
                   Download and run the official Windows installer. Installs cleanly in 5 seconds into your user profile (%LOCALAPPDATA%\Programs\TalentOpsScout) without needing IT administrator privileges.
                 </p>
 
                 <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, marginBottom: 16 }}>
-                  <span style={{ padding: '3px 8px', borderRadius: 6, background: 'var(--panel-bg, #232326)', border: '1px solid var(--card-border, transparent)', color: 'var(--text-secondary, #a1a1aa)', fontSize: 11, fontWeight: 600 }}>
+                  <span style={{ padding: '4px 9px', borderRadius: 8, background: 'var(--well)', border: '1px solid var(--line)', color: 'var(--muted)', fontSize: 11, fontWeight: 600 }}>
                     Windows 10/11 64-bit
                   </span>
-                  <span style={{ padding: '3px 8px', borderRadius: 6, background: 'rgba(255, 255, 255, 0.08)', color: '#e4e4e7', fontSize: 11, fontWeight: 700 }}>
+                  <span className="sylva-badge sylva-badge--lime" style={{ fontSize: 11, fontWeight: 700 }}>
                     {displayVersion} Production
                   </span>
-                  <span style={{ padding: '3px 8px', borderRadius: 6, background: 'var(--panel-bg, #232326)', border: '1px solid var(--card-border, transparent)', color: 'var(--text-secondary, #a1a1aa)', fontSize: 11, fontWeight: 600 }}>
+                  <span style={{ padding: '4px 9px', borderRadius: 8, background: 'var(--well)', border: '1px solid var(--line)', color: 'var(--muted)', fontSize: 11, fontWeight: 600 }}>
                     {displaySize}
                   </span>
-                  <span style={{ padding: '3px 8px', borderRadius: 6, background: 'var(--panel-bg, #232326)', border: '1px solid var(--card-border, transparent)', color: 'var(--text-secondary, #a1a1aa)', fontSize: 11, fontWeight: 600 }}>
+                  <span style={{ padding: '4px 9px', borderRadius: 8, background: 'var(--well)', border: '1px solid var(--line)', color: 'var(--muted)', fontSize: 11, fontWeight: 600 }}>
                     Extractor {releaseInfo.extractor_version ? `v${releaseInfo.extractor_version}` : 'v4.6.2'}
                   </span>
-                  <span style={{ padding: '3px 8px', borderRadius: 6, background: 'rgba(255, 255, 255, 0.06)', color: '#d4d4d8', fontSize: 11, fontWeight: 600 }}>
+                  <span style={{ padding: '4px 9px', borderRadius: 8, background: 'var(--well)', border: '1px solid var(--line)', color: 'var(--text)', fontSize: 11, fontWeight: 600 }}>
                     SQLite Queue Buffer
                   </span>
                 </div>
@@ -907,12 +902,12 @@ export default function DownloadScout() {
                 {/* SHA-256 Checksum Pill */}
                 {releaseInfo?.sha256 && (
                   <div style={{
-                    background: 'var(--panel-bg, #0b0b0c)', border: '1px solid var(--card-border, #232326)',
-                    borderRadius: 8, padding: '8px 12px', marginBottom: 16, display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8
+                    background: 'var(--well)', border: '1px solid var(--line)',
+                    borderRadius: 10, padding: '8px 12px', marginBottom: 16, display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8
                   }}>
                     <div style={{ minWidth: 0, overflow: 'hidden' }}>
-                      <div style={{ fontSize: 10, color: 'var(--text-muted, #71717a)', textTransform: 'uppercase', fontWeight: 700 }}>SHA-256 Verified</div>
-                      <div style={{ fontSize: 11, fontFamily: 'monospace', color: 'var(--text-secondary, #a1a1aa)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                      <div style={{ fontSize: 10, color: 'var(--faint)', textTransform: 'uppercase', fontWeight: 700 }}>SHA-256 Verified</div>
+                      <div style={{ fontSize: 11, fontFamily: 'monospace', color: 'var(--muted)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
                         {releaseInfo.sha256}
                       </div>
                     </div>
@@ -921,10 +916,8 @@ export default function DownloadScout() {
                         navigator.clipboard.writeText(releaseInfo.sha256);
                         toast.success('SHA-256 copied to clipboard');
                       }}
-                      style={{
-                        padding: '4px 8px', background: 'var(--card-bg, #232326)', border: '1px solid var(--card-border, #27272a)',
-                        color: 'var(--text-secondary, #e4e4e7)', borderRadius: 6, fontSize: 10, fontWeight: 700, cursor: 'pointer', flexShrink: 0
-                      }}
+                      className="sylva-btn sylva-btn--sm"
+                      style={{ minHeight: 28, padding: '3px 10px', fontSize: 10, fontWeight: 700, flexShrink: 0 }}
                       title="Copy SHA-256 checksum"
                     >
                       Copy
@@ -937,12 +930,8 @@ export default function DownloadScout() {
                 <button
                   onClick={handleDownload}
                   disabled={downloading}
-                  style={{
-                    width: '100%', padding: '13px 20px', background: 'linear-gradient(135deg, #ffffff 0%, #d4d4d8 100%)',
-                    color: '#fff', border: 'none', borderRadius: 10, fontSize: 14, fontWeight: 700, cursor: 'pointer',
-                    display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 10,
-                    boxShadow: '0 4px 15px rgba(255, 255, 255, 0.18)', transition: 'all 0.15s ease'
-                  }}
+                  className="sylva-btn sylva-btn--primary"
+                  style={{ width: '100%' }}
                 >
                   <Download size={18} />
                   <span>{downloading ? 'Starting Download...' : `Download Scout Setup (${displayVersion})`}</span>
@@ -953,14 +942,14 @@ export default function DownloadScout() {
                     type="button"
                     onClick={handleDownloadZip}
                     style={{
-                      padding: '8px 10px', background: 'var(--panel-bg, #18181b)', color: 'var(--text-primary, #e4e4e7)',
-                      border: '1px solid var(--card-border, #27272a)', borderRadius: 8, fontSize: 11, fontWeight: 600,
+                      padding: '8px 10px', background: 'var(--well)', color: 'var(--text-primary)',
+                      border: '1px solid var(--card-border)', borderRadius: 10, fontSize: 11, fontWeight: 600,
                       cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 5,
                       transition: 'all 0.15s ease'
                     }}
                     title="Download as a ZIP archive if Chrome blocks the raw .exe file"
                   >
-                    <Download size={12} color="#ffffff" />
+                    <Download size={12} color="var(--brand)" />
                     <span>Download .ZIP</span>
                   </button>
 
@@ -972,26 +961,26 @@ export default function DownloadScout() {
                       toast.success('PowerShell command copied! Run in terminal to install directly.');
                     }}
                     style={{
-                      padding: '8px 10px', background: 'var(--panel-bg, #18181b)', color: 'var(--text-secondary, #a1a1aa)',
-                      border: '1px solid var(--card-border, #27272a)', borderRadius: 8, fontSize: 11, fontWeight: 600,
+                      padding: '8px 10px', background: 'var(--well)', color: 'var(--text-secondary)',
+                      border: '1px solid var(--card-border)', borderRadius: 10, fontSize: 11, fontWeight: 600,
                       cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 5,
                       transition: 'all 0.15s ease'
                     }}
                     title="Copy 1-line PowerShell install command (unblocks files and completely bypasses browser download warnings)"
                   >
-                    <Terminal size={12} color="#d4d4d8" />
+                    <Terminal size={12} color="var(--sky)" />
                     <span>PowerShell Install</span>
                   </button>
                 </div>
 
                 {/* Windows Defender / Code 225 Troubleshooting */}
                 <div style={{
-                  marginTop: 10, padding: '10px 12px', borderRadius: 8,
-                  background: 'rgba(239, 68, 68, 0.07)', border: '1px solid rgba(239, 68, 68, 0.22)',
-                  fontSize: 11, color: 'var(--text-secondary, #a1a1aa)', lineHeight: 1.4
+                  marginTop: 10, padding: '10px 12px', borderRadius: 10,
+                  background: 'color-mix(in oklab, var(--coral) 10%, transparent)', border: '1px solid color-mix(in oklab, var(--coral) 30%, transparent)',
+                  fontSize: 11, color: 'var(--text-secondary)', lineHeight: 1.4
                 }}>
                   <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 4 }}>
-                    <span style={{ color: '#e41937', fontWeight: 700, display: 'flex', alignItems: 'center', gap: 4 }}>
+                    <span style={{ color: 'var(--bad)', fontWeight: 700, display: 'flex', alignItems: 'center', gap: 4 }}>
                       <span>🛡️ Antivirus or Code 225 Warning?</span>
                     </span>
                     <button
@@ -1001,10 +990,8 @@ export default function DownloadScout() {
                         navigator.clipboard.writeText(fixCmd);
                         toast.success('10-second fix command copied! Paste into PowerShell to launch.');
                       }}
-                      style={{
-                        background: 'rgba(239, 68, 68, 0.2)', border: '1px solid rgba(239, 68, 68, 0.4)',
-                        color: '#fca5a5', padding: '2px 8px', borderRadius: 4, cursor: 'pointer', fontSize: 10, fontWeight: 700
-                      }}
+                      className="sylva-btn sylva-btn--danger sylva-btn--sm"
+                      style={{ minHeight: 24, padding: '2px 10px', fontSize: 10, fontWeight: 700 }}
                     >
                       Copy 10s Fix
                     </button>
@@ -1018,52 +1005,51 @@ export default function DownloadScout() {
 
             {/* CARD 2: PAIRING CODE / ACCOUNT LINKING */}
             {!user ? (
-              <div style={{
-                background: 'var(--card-bg, #121214)',
-                border: '1px solid var(--card-border, rgba(228, 228, 231, 0.35))', borderRadius: 14, padding: '24px 26px',
+              <div className="sylva-card" style={{
+                borderRadius: 16, padding: '24px 26px',
                 display: 'flex', flexDirection: 'column', justifyContent: 'space-between',
                 boxShadow: 'var(--shadow)'
               }}>
                 <div>
                   <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginBottom: 14 }}>
                     <div style={{
-                      width: 44, height: 44, borderRadius: 10, background: 'rgba(228, 228, 231, 0.15)',
-                      border: '1px solid var(--card-border, rgba(228, 228, 231, 0.3))', display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'var(--text-primary, #e4e4e7)'
+                      width: 44, height: 44, borderRadius: 10, background: 'var(--brand-bg)',
+                      border: '1px solid var(--brand-border)', display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'var(--brand)'
                     }}>
                       <Zap size={22} />
                     </div>
                     <div>
-                      <div style={{ fontSize: 11, fontWeight: 700, color: 'var(--text-secondary, #e4e4e7)', letterSpacing: 0.5 }}>STEP 2: LINK TO YOUR ACCOUNT</div>
-                      <div style={{ fontSize: 18, fontWeight: 800, color: 'var(--text-primary, #fafafa)' }}>Pair Desktop Scout</div>
+                      <div style={{ fontSize: 11, fontWeight: 700, color: 'var(--brand)', letterSpacing: 0.5 }}>STEP 2: LINK TO YOUR ACCOUNT</div>
+                      <div style={{ fontSize: 18, fontWeight: 800, color: 'var(--text)' }}>Pair Desktop Scout</div>
                     </div>
                   </div>
 
-                  <p style={{ color: 'var(--text-secondary, #a1a1aa)', fontSize: 13, lineHeight: 1.5, marginBottom: 16 }}>
+                  <p style={{ color: 'var(--muted)', fontSize: 13, lineHeight: 1.5, marginBottom: 16 }}>
                     When you run <b>TalentOpsScoutSetup.exe</b> and launch Scout, it displays a bold 4-character pairing code on your screen (e.g. <b>TOS-8492</b>). Sign in to your TalentOps account to connect your device:
                   </p>
 
                   <div style={{
-                    background: 'var(--panel-bg, #0b0b0c)',
-                    border: '1px dashed var(--card-border, #27272a)',
+                    background: 'var(--well)',
+                    border: '1px dashed var(--line-2)',
                     borderRadius: 10,
                     padding: '16px',
                     textAlign: 'center',
                     marginBottom: 16
                   }}>
-                    <div style={{ fontSize: 11, color: 'var(--text-muted, #a1a1aa)', marginBottom: 8, textTransform: 'uppercase', letterSpacing: 0.5 }}>
+                    <div style={{ fontSize: 11, color: 'var(--faint)', marginBottom: 8, textTransform: 'uppercase', letterSpacing: 0.5 }}>
                       Desktop Scout displays on screen:
                     </div>
                     <code style={{
                       display: 'inline-block',
                       padding: '8px 24px',
-                      background: '#09090b',
-                      border: '1px solid #27272a',
-                      borderRadius: 8,
-                      color: '#e4e4e7',
+                      background: 'var(--glass)',
+                      border: '1px solid var(--line)',
+                      borderRadius: 10,
+                      color: 'var(--text)',
                       fontSize: 22,
                       fontWeight: 800,
                       letterSpacing: 4,
-                      fontFamily: 'monospace'
+                      fontFamily: 'var(--mono)'
                     }}>
                       TOS-____
                     </code>
@@ -1073,24 +1059,16 @@ export default function DownloadScout() {
                 <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
                   <button
                     onClick={() => navigate({ to: '/login', search: { redirect: '/download-scout' } })}
-                    style={{
-                      width: '100%', padding: '12px 18px', background: 'linear-gradient(135deg, #a1a1aa 0%, #52525b 100%)',
-                      color: '#fff', border: 'none', borderRadius: 10, fontSize: 13, fontWeight: 700, cursor: 'pointer',
-                      display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8,
-                      boxShadow: '0 4px 15px rgba(161, 161, 170, 0.35)'
-                    }}
+                    className="sylva-btn sylva-btn--primary"
+                    style={{ width: '100%' }}
                   >
                     <UserCheck size={16} />
                     <span>Sign In to Enter Pairing Code</span>
                   </button>
                   <button
                     onClick={() => navigate({ to: '/register', search: { redirect: '/download-scout' } })}
-                    style={{
-                      width: '100%', padding: '10px 18px', background: 'var(--panel-bg, #18181b)',
-                      color: 'var(--text-secondary, #a1a1aa)', border: '1px solid var(--card-border, #27272a)',
-                      borderRadius: 10, fontSize: 12, fontWeight: 600, cursor: 'pointer',
-                      display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 6
-                    }}
+                    className="sylva-btn sylva-btn--glass"
+                    style={{ width: '100%' }}
                   >
                     <span>Need an account? Create Workspace</span>
                     <ArrowRight size={13} />
@@ -1098,43 +1076,42 @@ export default function DownloadScout() {
                 </div>
               </div>
             ) : (
-              <div style={{
-                background: 'var(--card-bg, #121214)',
-                border: '1px solid var(--card-border, rgba(228, 228, 231, 0.35))', borderRadius: 14, padding: '24px 26px',
+              <div className="sylva-card" style={{
+                borderRadius: 16, padding: '24px 26px',
                 display: 'flex', flexDirection: 'column', justifyContent: 'space-between',
                 boxShadow: 'var(--shadow)'
               }}>
                 <div>
                   <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginBottom: 14 }}>
                     <div style={{
-                      width: 44, height: 44, borderRadius: 10, background: 'rgba(228, 228, 231, 0.15)',
-                      border: '1px solid var(--card-border, rgba(228, 228, 231, 0.3))', display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'var(--text-primary, #e4e4e7)'
+                      width: 44, height: 44, borderRadius: 10, background: 'var(--brand-bg)',
+                      border: '1px solid var(--brand-border)', display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'var(--brand)'
                     }}>
                       <Zap size={22} />
                     </div>
                     <div>
-                      <div style={{ fontSize: 11, fontWeight: 700, color: 'var(--text-secondary, #e4e4e7)', letterSpacing: 0.5 }}>STEP 2: LINK TO YOUR ACCOUNT</div>
-                      <div style={{ fontSize: 18, fontWeight: 800, color: 'var(--text-primary, #fafafa)' }}>Pair Desktop Scout</div>
+                      <div style={{ fontSize: 11, fontWeight: 700, color: 'var(--brand)', letterSpacing: 0.5 }}>STEP 2: LINK TO YOUR ACCOUNT</div>
+                      <div style={{ fontSize: 18, fontWeight: 800, color: 'var(--text)' }}>Pair Desktop Scout</div>
                     </div>
                   </div>
 
                   {/* Personal Dedicated Activation Code (if assigned) */}
                   {myDeviceData?.active_activation_code && (
                     <div style={{
-                      background: 'rgba(255, 255, 255, 0.06)',
-                      border: '1px solid rgba(255, 255, 255, 0.06)',
+                      background: 'var(--well)',
+                      border: '1px solid var(--line)',
                       borderRadius: 10,
                       padding: '14px 16px',
                       marginBottom: 16
                     }}>
                       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 8 }}>
                         <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-                          <Key size={14} color="#d4d4d8" />
-                          <span style={{ fontSize: 11, fontWeight: 700, color: '#ffffff', textTransform: 'uppercase', letterSpacing: 0.5 }}>
+                          <Key size={14} color="var(--brand)" />
+                          <span style={{ fontSize: 11, fontWeight: 700, color: 'var(--brand)', textTransform: 'uppercase', letterSpacing: 0.5 }}>
                             Your Dedicated Activation Code
                           </span>
                         </div>
-                        <span style={{ fontSize: 10, padding: '2px 8px', borderRadius: 4, background: 'rgba(255, 255, 255, 0.06)', color: '#e4e4e7', fontWeight: 700 }}>
+                        <span className="sylva-badge sylva-badge--lime" style={{ fontSize: 10, fontWeight: 700 }}>
                           {myDeviceData.active_activation_label || 'Permanent'}
                         </span>
                       </div>
@@ -1143,14 +1120,14 @@ export default function DownloadScout() {
                         <code style={{
                           flex: 1,
                           padding: '10px 14px',
-                          background: 'var(--bg-base, #09090b)',
-                          border: '1px dashed rgba(255, 255, 255, 0.06)',
+                          background: 'var(--glass)',
+                          border: '1px dashed var(--line-2)',
                           borderRadius: 8,
-                          color: '#d4d4d8',
+                          color: 'var(--text)',
                           fontSize: 16,
                           fontWeight: 800,
                           letterSpacing: 2,
-                          fontFamily: 'monospace',
+                          fontFamily: 'var(--mono)',
                           textAlign: 'center'
                         }}>
                           {myDeviceData.active_activation_code}
@@ -1161,39 +1138,27 @@ export default function DownloadScout() {
                             navigator.clipboard.writeText(myDeviceData.active_activation_code);
                             toast.success('Activation code copied to clipboard!');
                           }}
-                          style={{
-                            padding: '10px 14px',
-                            background: '#e4e4e7',
-                            color: '#fff',
-                            border: 'none',
-                            borderRadius: 8,
-                            fontSize: 12,
-                            fontWeight: 700,
-                            cursor: 'pointer',
-                            display: 'flex',
-                            alignItems: 'center',
-                            gap: 6
-                          }}
+                          className="sylva-btn sylva-btn--primary sylva-btn--sm"
                         >
                           <Copy size={14} />
                           <span>Copy</span>
                         </button>
                       </div>
 
-                      <p style={{ color: 'var(--text-muted, #d4d4d8)', fontSize: 11, lineHeight: 1.4, margin: 0 }}>
+                      <p style={{ color: 'var(--muted)', fontSize: 11, lineHeight: 1.4, margin: 0 }}>
                         💡 <b>Where to enter in Scout:</b> In Desktop Scout, click <b>&quot;Switch Account&quot;</b> at top-right (or <b>Settings → Node Identity</b>), click <i>&quot;Have an admin activation code? Enter it manually&quot;</i>, paste this code, and click <b>Connect Account</b>.
                       </p>
                     </div>
                   )}
 
-                  <p style={{ color: 'var(--text-secondary, #a1a1aa)', fontSize: 13, lineHeight: 1.5, marginBottom: 16 }}>
+                  <p style={{ color: 'var(--muted)', fontSize: 13, lineHeight: 1.5, marginBottom: 16 }}>
                     {myDeviceData?.active_activation_code
                       ? 'Alternatively, enter the 4-character code shown on your Desktop Scout app (e.g. TOS-8492) below:'
                       : 'Launch Desktop Scout on your PC. It displays a 4-character pairing code on your screen (e.g. TOS-8492). Enter that code below to connect your device:'}
                   </p>
 
                   <form onSubmit={handleVerifyPairingCode} style={{ marginBottom: 12 }}>
-                    <div style={{ display: 'flex', gap: 10, alignItems: 'center' }}>
+                    <div style={{ display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap' }}>
                       <input
                         type="text"
                         placeholder="TOS-____"
@@ -1203,22 +1168,18 @@ export default function DownloadScout() {
                           setPairingError('');
                         }}
                         maxLength={10}
+                        className="sylva-input"
                         style={{
-                          flex: 1, padding: '12px 16px', background: 'var(--bg-base, #0b0b0c)', border: '1px solid var(--card-border, rgba(228, 228, 231, 0.4))',
-                          borderRadius: 10, color: 'var(--text-primary, #e4e4e7)', fontSize: 18, fontWeight: 800, letterSpacing: 3,
-                          fontFamily: 'monospace', textTransform: 'uppercase', textAlign: 'center', outline: 'none'
+                          flex: 1, padding: '12px 16px',
+                          fontSize: 18, fontWeight: 800, letterSpacing: 3,
+                          fontFamily: 'var(--mono)', textTransform: 'uppercase', textAlign: 'center'
                         }}
                       />
                       <button
                         type="submit"
                         disabled={pairingLoading || !pairingCodeInput.trim()}
-                        style={{
-                          padding: '13px 22px', background: 'linear-gradient(135deg, #a1a1aa 0%, #52525b 100%)',
-                          color: '#fff', border: 'none', borderRadius: 10, fontSize: 13, fontWeight: 700,
-                          cursor: pairingLoading || !pairingCodeInput.trim() ? 'not-allowed' : 'pointer',
-                          display: 'flex', alignItems: 'center', gap: 8, opacity: pairingLoading || !pairingCodeInput.trim() ? 0.6 : 1,
-                          boxShadow: '0 4px 15px rgba(161, 161, 170, 0.35)', whiteSpace: 'nowrap'
-                        }}
+                        className="sylva-btn sylva-btn--primary"
+                        style={{ opacity: pairingLoading || !pairingCodeInput.trim() ? 0.6 : 1, whiteSpace: 'nowrap' }}
                       >
                         {pairingLoading ? <RefreshCw size={16} className="animate-spin" /> : <CheckCircle2 size={16} />}
                         <span>{pairingLoading ? 'Linking...' : 'Connect Device'}</span>
@@ -1228,8 +1189,8 @@ export default function DownloadScout() {
 
                   {pairingError && (
                     <div style={{
-                      background: 'rgba(239, 68, 68, 0.12)', border: '1px solid rgba(228, 25, 55, 0.35)',
-                      borderRadius: 8, padding: '10px 14px', color: '#e41937', fontSize: 12, display: 'flex', alignItems: 'center', gap: 8, marginBottom: 12
+                      background: 'color-mix(in oklab, var(--coral) 14%, transparent)', border: '1px solid color-mix(in oklab, var(--coral) 36%, transparent)',
+                      borderRadius: 10, padding: '10px 14px', color: 'var(--bad)', fontSize: 12, display: 'flex', alignItems: 'center', gap: 8, marginBottom: 12
                     }}>
                       <AlertCircle size={15} flexShrink={0} />
                       <span>{pairingError}</span>
@@ -1238,8 +1199,8 @@ export default function DownloadScout() {
 
                   {pairingSuccess && (
                     <div style={{
-                      background: 'rgba(255, 255, 255, 0.06)', border: '1px solid rgba(255, 255, 255, 0.18)',
-                      borderRadius: 8, padding: '10px 14px', color: '#e4e4e7', fontSize: 12, display: 'flex', alignItems: 'center', gap: 8, marginBottom: 12
+                      background: 'var(--brand-bg)', border: '1px solid var(--brand-border)',
+                      borderRadius: 10, padding: '10px 14px', color: 'var(--good)', fontSize: 12, display: 'flex', alignItems: 'center', gap: 8, marginBottom: 12
                     }}>
                       <CheckCircle2 size={15} flexShrink={0} />
                       <span>{pairingSuccess}</span>
@@ -1248,7 +1209,7 @@ export default function DownloadScout() {
                 </div>
 
                 <div style={{ fontSize: 11, color: '#71717a', display: 'flex', alignItems: 'center', gap: 6 }}>
-                  <ShieldCheck size={14} color="#ffffff" />
+                  <ShieldCheck size={14} color="var(--good)" />
                   <span>Encrypted end-to-end device token bound strictly to your user profile.</span>
                 </div>
               </div>
@@ -1272,7 +1233,7 @@ export default function DownloadScout() {
                   onClick={() => refetchMyDevice()}
                   disabled={loadingMyDevice}
                   style={{
-                    padding: '6px 12px', background: 'var(--panel-bg, #232326)', border: '1px solid var(--card-border, #27272a)',
+                    padding: '6px 12px', background: 'var(--well)', border: '1px solid var(--card-border)',
                     color: 'var(--text-secondary, #a1a1aa)', borderRadius: 6, fontSize: 11, fontWeight: 600, cursor: 'pointer',
                     display: 'flex', alignItems: 'center', gap: 6
                   }}
@@ -1283,12 +1244,13 @@ export default function DownloadScout() {
               </div>
 
               {myDeviceData?.devices && myDeviceData.devices.length > 0 ? (
-                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(320px, 1fr))', gap: 16 }}>
+                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(min(100%, 320px), 1fr))', gap: 16 }}>
                   {myDeviceData.devices.map((dev) => (
                     <div
                       key={dev.device_id}
+                      className="sylva-card"
                       style={{
-                        background: 'var(--card-bg, #121214)', border: '1px solid var(--card-border, #232326)', borderRadius: 12,
+                        borderRadius: 12,
                         padding: '18px 20px', display: 'flex', flexDirection: 'column', justifyContent: 'space-between'
                       }}
                     >
@@ -1296,31 +1258,27 @@ export default function DownloadScout() {
                         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: 12 }}>
                           <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
                             <div style={{
-                              width: 36, height: 36, borderRadius: 8, background: 'var(--panel-bg, #232326)',
-                              display: 'flex', alignItems: 'center', justifyContent: 'center', color: dev.is_online ? '#e4e4e7' : 'var(--text-muted, #a1a1aa)'
+                              width: 36, height: 36, borderRadius: 8, background: 'var(--well)', border: '1px solid var(--line)',
+                              display: 'flex', alignItems: 'center', justifyContent: 'center', color: dev.is_online ? 'var(--good)' : 'var(--muted)'
                             }}>
                               <Laptop size={18} />
                             </div>
                             <div>
-                              <div style={{ fontSize: 14, fontWeight: 700, color: 'var(--text-primary, #fafafa)' }}>
+                              <div style={{ fontSize: 14, fontWeight: 700, color: 'var(--text)' }}>
                                 {dev.name || 'Windows Desktop'}
                               </div>
-                              <div style={{ fontSize: 11, color: 'var(--text-muted, #71717a)', fontFamily: 'monospace' }}>
+                              <div style={{ fontSize: 11, color: 'var(--faint)', fontFamily: 'monospace' }}>
                                 {dev.device_id?.substring(0, 16)}...
                               </div>
                             </div>
                           </div>
 
-                          <span style={{
-                            padding: '3px 8px', borderRadius: 12, fontSize: 10, fontWeight: 700,
-                            background: dev.is_online ? 'rgba(255, 255, 255, 0.08)' : 'rgba(100, 116, 139, 0.15)',
-                            color: dev.is_online ? '#e4e4e7' : 'var(--text-muted, #a1a1aa)',
-                            border: `1px solid ${dev.is_online ? 'rgba(255, 255, 255, 0.15)' : 'rgba(100, 116, 139, 0.3)'}`,
-                            display: 'flex', alignItems: 'center', gap: 5
+                          <span className={`sylva-badge ${dev.is_online ? 'sylva-badge--lime' : ''}`} style={{
+                            fontSize: 10, fontWeight: 700, display: 'inline-flex', alignItems: 'center', gap: 5
                           }}>
                             <span style={{
                               width: 6, height: 6, borderRadius: '50%',
-                              background: dev.is_online ? '#ffffff' : 'var(--text-muted, #71717a)'
+                              background: dev.is_online ? 'var(--good)' : 'var(--faint)'
                             }} />
                             {dev.is_online ? 'ONLINE & STREAMING' : 'STANDBY'}
                           </span>
@@ -1331,26 +1289,26 @@ export default function DownloadScout() {
                           padding: '10px 14px', display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10, marginBottom: 16
                         }}>
                           <div>
-                            <div style={{ fontSize: 10, color: 'var(--text-muted, #71717a)', textTransform: 'uppercase' }}>Version</div>
-                            <div style={{ fontSize: 12, fontWeight: 700, color: 'var(--text-primary, #e4e4e7)', fontFamily: 'monospace' }}>
+                            <div style={{ fontSize: 10, color: 'var(--faint)', textTransform: 'uppercase' }}>Version</div>
+                            <div style={{ fontSize: 12, fontWeight: 700, color: 'var(--text)', fontFamily: 'monospace' }}>
                               v{dev.version || displayVersion}
                             </div>
                           </div>
                           <div>
-                            <div style={{ fontSize: 10, color: 'var(--text-muted, #71717a)', textTransform: 'uppercase' }}>Last Active</div>
-                            <div style={{ fontSize: 12, fontWeight: 600, color: 'var(--text-primary, #fafafa)' }}>
+                            <div style={{ fontSize: 10, color: 'var(--faint)', textTransform: 'uppercase' }}>Last Active</div>
+                            <div style={{ fontSize: 12, fontWeight: 600, color: 'var(--text)' }}>
                               {formatTimeAgo(dev.last_seen_at)}
                             </div>
                           </div>
                           <div>
-                            <div style={{ fontSize: 10, color: 'var(--text-muted, #71717a)', textTransform: 'uppercase' }}>Candidates Added</div>
-                            <div style={{ fontSize: 12, fontWeight: 700, color: '#e4e4e7' }}>
+                            <div style={{ fontSize: 10, color: 'var(--faint)', textTransform: 'uppercase' }}>Candidates Added</div>
+                            <div style={{ fontSize: 12, fontWeight: 700, color: 'var(--good)' }}>
                               {dev.total_accepted || 0}
                             </div>
                           </div>
                           <div>
-                            <div style={{ fontSize: 10, color: 'var(--text-muted, #71717a)', textTransform: 'uppercase' }}>Observations</div>
-                            <div style={{ fontSize: 12, fontWeight: 600, color: 'var(--text-secondary, #a1a1aa)' }}>
+                            <div style={{ fontSize: 10, color: 'var(--faint)', textTransform: 'uppercase' }}>Observations</div>
+                            <div style={{ fontSize: 12, fontWeight: 600, color: 'var(--muted)' }}>
                               {dev.total_submitted || 0}
                             </div>
                           </div>
@@ -1361,11 +1319,8 @@ export default function DownloadScout() {
                         <button
                           onClick={() => handleDisconnectDevice(dev.device_id)}
                           disabled={disconnectingId === dev.device_id}
-                          style={{
-                            padding: '6px 12px', background: 'transparent', border: '1px solid rgba(228, 25, 55, 0.35)',
-                            color: '#e41937', borderRadius: 6, fontSize: 11, fontWeight: 600, cursor: 'pointer',
-                            display: 'flex', alignItems: 'center', gap: 5
-                          }}
+                          className="sylva-btn sylva-btn--danger sylva-btn--sm"
+                          style={{ fontSize: 11, fontWeight: 600 }}
                         >
                           <Trash2 size={12} />
                           <span>{disconnectingId === dev.device_id ? 'Disconnecting...' : 'Disconnect'}</span>
@@ -1375,30 +1330,27 @@ export default function DownloadScout() {
                   ))}
                 </div>
               ) : (
-                <div style={{
-                  background: 'var(--card-bg, #121214)', border: '1px dashed var(--card-border, #232326)', borderRadius: 14,
+                <div className="sylva-card" style={{
+                  borderStyle: 'dashed', borderRadius: 14,
                   padding: '36px 24px', textAlign: 'center'
                 }}>
                   <div style={{
-                    width: 48, height: 48, borderRadius: 12, background: 'rgba(228, 228, 231, 0.1)',
-                    border: '1px solid var(--card-border, rgba(228, 228, 231, 0.2))', display: 'flex', alignItems: 'center',
-                    justifyContent: 'center', color: 'var(--text-primary, #e4e4e7)', margin: '0 auto 14px'
+                    width: 48, height: 48, borderRadius: 12, background: 'var(--brand-bg)',
+                    border: '1px solid var(--brand-border)', display: 'flex', alignItems: 'center',
+                    justifyContent: 'center', color: 'var(--brand)', margin: '0 auto 14px'
                   }}>
                     <Laptop size={24} />
                   </div>
-                  <div style={{ fontSize: 15, fontWeight: 700, color: 'var(--text-primary, #fafafa)', marginBottom: 6 }}>
+                  <div style={{ fontSize: 15, fontWeight: 700, color: 'var(--text)', marginBottom: 6 }}>
                     No Desktop Companion Connected Yet
                   </div>
-                  <p style={{ color: 'var(--text-secondary, #a1a1aa)', fontSize: 13, maxWidth: 520, margin: '0 auto 18px', lineHeight: 1.5 }}>
+                  <p style={{ color: 'var(--muted)', fontSize: 13, maxWidth: 520, margin: '0 auto 18px', lineHeight: 1.5 }}>
                     Download the installer above and launch Desktop Scout. Enter the pairing code displayed on your desktop into the box above to link this computer in seconds.
                   </p>
                   <div style={{ display: 'flex', justifyContent: 'center', gap: 12, flexWrap: 'wrap' }}>
                     <button
                       onClick={handleDownload}
-                      style={{
-                        padding: '8px 16px', background: '#ffffff', color: '#fff', border: 'none',
-                        borderRadius: 8, fontSize: 12, fontWeight: 700, cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: 6
-                      }}
+                      className="sylva-btn sylva-btn--primary sylva-btn--sm"
                     >
                       <Download size={14} />
                       <span>Download Scout {displayVersion}</span>
@@ -1415,14 +1367,14 @@ export default function DownloadScout() {
           <div style={{ marginBottom: 36 }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: 14, marginBottom: 16 }}>
               <div>
-                <div style={{ display: 'inline-flex', alignItems: 'center', gap: 6, color: '#e4e4e7', fontSize: 11, fontWeight: 700, letterSpacing: 0.5, marginBottom: 4 }}>
+                <div style={{ display: 'inline-flex', alignItems: 'center', gap: 6, color: 'var(--brand)', fontSize: 11, fontWeight: 700, letterSpacing: 0.5, marginBottom: 4 }}>
                   <Globe size={13} />
                   <span>NATIVE BROWSER &amp; WINDOW MONITORING ALLOWLIST</span>
                 </div>
-                <h3 style={{ fontSize: 18, fontWeight: 800, color: 'var(--text-primary, #fafafa)', margin: '0 0 4px 0' }}>
+                <h3 style={{ fontSize: 18, fontWeight: 800, color: 'var(--text-primary)', margin: '0 0 4px 0' }}>
                   Supported Sourcing Platforms (9 Categories)
                 </h3>
-                <p style={{ color: 'var(--text-secondary, #a1a1aa)', fontSize: 13, margin: 0, maxWidth: 840, lineHeight: 1.5 }}>
+                <p style={{ color: 'var(--text-secondary)', fontSize: 13, margin: 0, maxWidth: 840, lineHeight: 1.5 }}>
                   Scout Desktop automatically identifies active recruiting windows across these verified domains, extracts candidate fields via OCR and DOM parsing, and safely ignores all non-work applications.
                 </p>
               </div>
@@ -1432,10 +1384,10 @@ export default function DownloadScout() {
                 <button
                   onClick={() => setActivePlatformCategory('ALL')}
                   style={{
-                    padding: '5px 12px', borderRadius: 6, fontSize: 11, fontWeight: 700, cursor: 'pointer',
-                    background: activePlatformCategory === 'ALL' ? 'var(--text-primary, #e4e4e7)' : 'var(--panel-bg, #0b0b0c)',
-                    color: activePlatformCategory === 'ALL' ? 'var(--bg-base, #09090b)' : 'var(--text-secondary, #a1a1aa)',
-                    border: activePlatformCategory === 'ALL' ? 'none' : '1px solid var(--card-border, #27272a)'
+                    padding: '5px 12px', borderRadius: 999, fontSize: 11, fontWeight: 700, cursor: 'pointer',
+                    background: activePlatformCategory === 'ALL' ? 'var(--accent)' : 'var(--well)',
+                    color: activePlatformCategory === 'ALL' ? 'var(--on-accent)' : 'var(--text-secondary)',
+                    border: activePlatformCategory === 'ALL' ? 'none' : '1px solid var(--card-border)'
                   }}
                 >
                   All Platforms (9)
@@ -1447,10 +1399,10 @@ export default function DownloadScout() {
                       key={cat.id}
                       onClick={() => setActivePlatformCategory(cat.id)}
                       style={{
-                        padding: '5px 11px', borderRadius: 6, fontSize: 11, fontWeight: 600, cursor: 'pointer',
-                        background: isActive ? cat.color : 'var(--panel-bg, #0b0b0c)',
-                        color: isActive ? '#fff' : 'var(--text-secondary, #a1a1aa)',
-                        border: isActive ? `1px solid ${cat.color}` : '1px solid var(--card-border, #27272a)'
+                        padding: '5px 11px', borderRadius: 999, fontSize: 11, fontWeight: 600, cursor: 'pointer',
+                        background: isActive ? 'var(--brand-bg)' : 'var(--well)',
+                        color: isActive ? 'var(--brand)' : 'var(--text-secondary)',
+                        border: isActive ? '1px solid var(--brand-border)' : '1px solid var(--card-border)'
                       }}
                     >
                       {cat.name}
@@ -1461,40 +1413,41 @@ export default function DownloadScout() {
             </div>
 
             {/* Platform Categories Grid */}
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(320px, 1fr))', gap: 16 }}>
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 300px), 1fr))', gap: 16 }}>
               {displayedPlatforms.map(cat => {
                 const CatIcon = cat.icon;
                 return (
                   <div
                     key={cat.id}
+                    className="sylva-card"
                     style={{
-                      background: 'var(--card-bg, #121214)', border: '1px solid var(--card-border, #232326)', borderRadius: 12,
+                      borderRadius: 14,
                       padding: '20px 22px', display: 'flex', flexDirection: 'column', justifyContent: 'space-between',
                       boxShadow: 'var(--shadow)'
                     }}
                   >
                     <div>
-                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10 }}>
-                        <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10, gap: 8 }}>
+                        <div style={{ display: 'flex', alignItems: 'center', gap: 8, minWidth: 0 }}>
                           <div style={{
-                            width: 32, height: 32, borderRadius: 8, background: `${cat.color}20`,
-                            border: `1px solid ${cat.color}40`, display: 'flex', alignItems: 'center', justifyContent: 'center', color: cat.color
+                            width: 32, height: 32, borderRadius: 8, background: `color-mix(in srgb, ${cat.color} 14%, transparent)`,
+                            border: `1px solid color-mix(in srgb, ${cat.color} 32%, transparent)`, display: 'flex', alignItems: 'center', justifyContent: 'center', color: cat.color, flexShrink: 0
                           }}>
                             <CatIcon size={16} />
                           </div>
-                          <span style={{ fontSize: 14, fontWeight: 800, color: 'var(--text-primary, #fafafa)' }}>
+                          <span style={{ fontSize: 14, fontWeight: 800, color: 'var(--text)' }}>
                             {cat.name}
                           </span>
                         </div>
                         <span style={{
-                          padding: '2px 8px', borderRadius: 12, fontSize: 10, fontWeight: 700,
-                          background: `${cat.color}15`, color: cat.color, border: `1px solid ${cat.color}35`
+                          padding: '2px 8px', borderRadius: 12, fontSize: 10, fontWeight: 700, flexShrink: 0,
+                          background: `color-mix(in srgb, ${cat.color} 14%, transparent)`, color: cat.color, border: `1px solid color-mix(in srgb, ${cat.color} 32%, transparent)`
                         }}>
                           {cat.badge}
                         </span>
                       </div>
 
-                      <p style={{ color: 'var(--text-secondary, #a1a1aa)', fontSize: 12, margin: '0 0 14px 0', lineHeight: 1.4 }}>
+                      <p style={{ color: 'var(--muted)', fontSize: 12, margin: '0 0 14px 0', lineHeight: 1.4 }}>
                         {cat.description}
                       </p>
 
@@ -1503,19 +1456,24 @@ export default function DownloadScout() {
                           <div
                             key={idx}
                             style={{
-                              background: 'var(--panel-bg, #0b0b0c)', border: '1px solid var(--card-border, #1f1f23)',
+                              background: 'var(--well)', border: '1px solid var(--line)',
                               borderRadius: 8, padding: '8px 12px'
                             }}
                           >
-                            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 3 }}>
-                              <span style={{ fontSize: 12, fontWeight: 700, color: 'var(--text-primary, #e4e4e7)' }}>
+                            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 3, gap: 8, flexWrap: 'wrap' }}>
+                              <span style={{ fontSize: 12, fontWeight: 700, color: 'var(--text)' }}>
                                 {t.name}
                               </span>
-                              <code style={{ fontSize: 10, color: cat.color, background: 'rgba(0,0,0,0.3)', padding: '1px 6px', borderRadius: 4 }}>
+                              <code style={{
+                                fontSize: 10, color: cat.color,
+                                background: `color-mix(in srgb, ${cat.color} 12%, var(--glass))`,
+                                border: `1px solid color-mix(in srgb, ${cat.color} 25%, transparent)`,
+                                padding: '2px 6px', borderRadius: 4
+                              }}>
                                 {t.scope}
                               </code>
                             </div>
-                            <div style={{ fontSize: 11, color: 'var(--text-muted, #71717a)', lineHeight: 1.3 }}>
+                            <div style={{ fontSize: 11, color: 'var(--faint)', lineHeight: 1.3 }}>
                               {t.details}
                             </div>
                           </div>
@@ -1533,41 +1491,42 @@ export default function DownloadScout() {
           {/* ========================================================================= */}
           <div style={{ marginBottom: 36 }}>
             <div style={{ marginBottom: 16 }}>
-              <div style={{ display: 'inline-flex', alignItems: 'center', gap: 6, color: '#d4d4d8', fontSize: 11, fontWeight: 700, letterSpacing: 0.5, marginBottom: 4 }}>
+              <div style={{ display: 'inline-flex', alignItems: 'center', gap: 6, color: 'var(--brand)', fontSize: 11, fontWeight: 700, letterSpacing: 0.5, marginBottom: 4 }}>
                 <Monitor size={13} />
                 <span>NATIVE OBSIDIAN WORKSPACE &amp; ENGINE ARCHITECTURE</span>
               </div>
-              <h3 style={{ fontSize: 18, fontWeight: 800, color: 'var(--text-primary, #fafafa)', margin: '0 0 4px 0' }}>
+              <h3 style={{ fontSize: 18, fontWeight: 800, color: 'var(--text)', margin: '0 0 4px 0' }}>
                 Desktop Scout Command Center (7 Left-Rail Views • 9 Stacked Pages)
               </h3>
-              <p style={{ color: 'var(--text-secondary, #a1a1aa)', fontSize: 13, margin: 0, maxWidth: 840, lineHeight: 1.5 }}>
+              <p style={{ color: 'var(--muted)', fontSize: 13, margin: 0, maxWidth: 840, lineHeight: 1.5 }}>
                 Every download of TalentOps Scout includes the full Obsidian Command Center GUI built natively in PySide6 with 7 operational navigation tabs and 9 interactive workspace views:
               </p>
             </div>
 
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: 14 }}>
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 280px), 1fr))', gap: 14 }}>
               {COMMAND_CENTER_VIEWS.map(v => {
                 const VIcon = v.icon;
                 return (
                   <div
                     key={v.id}
+                    className="sylva-card"
                     style={{
-                      background: 'var(--card-bg, #121214)', border: '1px solid var(--card-border, #232326)', borderRadius: 10,
+                      borderRadius: 12,
                       padding: '16px 18px', display: 'flex', gap: 12, alignItems: 'flex-start'
                     }}
                   >
                     <div style={{
-                      width: 34, height: 34, borderRadius: 8, background: 'rgba(228, 228, 231, 0.1)',
-                      border: '1px solid var(--card-border, rgba(228, 228, 231, 0.2))', display: 'flex', alignItems: 'center',
-                      justifyContent: 'center', color: 'var(--text-primary, #e4e4e7)', flexShrink: 0
+                      width: 34, height: 34, borderRadius: 8, background: 'var(--brand-bg)',
+                      border: '1px solid var(--brand-border)', display: 'flex', alignItems: 'center',
+                      justifyContent: 'center', color: 'var(--brand)', flexShrink: 0
                     }}>
                       <VIcon size={16} />
                     </div>
                     <div>
-                      <div style={{ fontSize: 13, fontWeight: 700, color: 'var(--text-primary, #fafafa)', marginBottom: 4 }}>
+                      <div style={{ fontSize: 13, fontWeight: 700, color: 'var(--text)', marginBottom: 4 }}>
                         {v.name}
                       </div>
-                      <div style={{ fontSize: 12, color: 'var(--text-secondary, #a1a1aa)', lineHeight: 1.45 }}>
+                      <div style={{ fontSize: 12, color: 'var(--muted)', lineHeight: 1.45 }}>
                         {v.desc}
                       </div>
                     </div>
@@ -1582,41 +1541,44 @@ export default function DownloadScout() {
           {/* ========================================================================= */}
           <div style={{ marginBottom: 36 }}>
             <div style={{ marginBottom: 16 }}>
-              <div style={{ display: 'inline-flex', alignItems: 'center', gap: 6, color: '#ffffff', fontSize: 11, fontWeight: 700, letterSpacing: 0.5, marginBottom: 4 }}>
+              <div style={{ display: 'inline-flex', alignItems: 'center', gap: 6, color: 'var(--brand)', fontSize: 11, fontWeight: 700, letterSpacing: 0.5, marginBottom: 4 }}>
                 <ShieldCheck size={13} />
                 <span>ENTERPRISE PRIVACY &amp; SECURITY GUARANTEES</span>
               </div>
-              <h3 style={{ fontSize: 18, fontWeight: 800, color: 'var(--text-primary, #fafafa)', margin: '0 0 4px 0' }}>
+              <h3 style={{ fontSize: 18, fontWeight: 800, color: 'var(--text)', margin: '0 0 4px 0' }}>
                 Zero Passwords • Local SQLite Buffering • Signed Releases
               </h3>
-              <p style={{ color: 'var(--text-secondary, #a1a1aa)', fontSize: 13, margin: 0, maxWidth: 840, lineHeight: 1.5 }}>
+              <p style={{ color: 'var(--muted)', fontSize: 13, margin: 0, maxWidth: 840, lineHeight: 1.5 }}>
                 Built with zero-trust local isolation. Designed for enterprise compliance with zero intrusion into private browser data.
               </p>
             </div>
 
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))', gap: 14 }}>
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 250px), 1fr))', gap: 14 }}>
               {TRUST_PILLARS.map((p, idx) => {
                 const PIcon = p.icon;
                 return (
                   <div
                     key={idx}
+                    className="sylva-card"
                     style={{
-                      background: 'var(--card-bg, #121214)', border: '1px solid var(--card-border, #232326)', borderRadius: 10,
+                      borderRadius: 12,
                       padding: '18px 20px', display: 'flex', flexDirection: 'column'
                     }}
                   >
                     <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 8 }}>
                       <div style={{
-                        width: 32, height: 32, borderRadius: 8, background: `${p.color}20`,
-                        display: 'flex', alignItems: 'center', justifyContent: 'center', color: p.color
+                        width: 32, height: 32, borderRadius: 8,
+                        background: `color-mix(in srgb, ${p.color} 14%, transparent)`,
+                        border: `1px solid color-mix(in srgb, ${p.color} 30%, transparent)`,
+                        display: 'flex', alignItems: 'center', justifyContent: 'center', color: p.color, flexShrink: 0
                       }}>
                         <PIcon size={16} />
                       </div>
-                      <span style={{ fontSize: 13, fontWeight: 700, color: 'var(--text-primary, #fafafa)' }}>
+                      <span style={{ fontSize: 13, fontWeight: 700, color: 'var(--text)' }}>
                         {p.title}
                       </span>
                     </div>
-                    <p style={{ fontSize: 12, color: 'var(--text-secondary, #a1a1aa)', margin: 0, lineHeight: 1.5 }}>
+                    <p style={{ fontSize: 12, color: 'var(--muted)', margin: 0, lineHeight: 1.5 }}>
                       {p.desc}
                     </p>
                   </div>
@@ -1631,11 +1593,8 @@ export default function DownloadScout() {
           <div style={{ display: 'flex', gap: 12, marginBottom: 20, flexWrap: 'wrap' }}>
             <button
               onClick={() => setShowSetupGuide(!showSetupGuide)}
-              style={{
-                padding: '9px 14px', background: 'var(--panel-bg, #0b0b0c)', color: 'var(--text-secondary, #a1a1aa)',
-                border: '1px solid var(--card-border, #232326)', borderRadius: 8, fontSize: 12, fontWeight: 600,
-                cursor: 'pointer', display: 'flex', alignItems: 'center', gap: 6
-              }}
+              className="sylva-btn sylva-btn--sm"
+              style={{ fontSize: 12, fontWeight: 600 }}
             >
               <Info size={14} />
               <span>{showSetupGuide ? 'Hide 3-Step Setup Guide' : 'View 3-Step Setup Guide'}</span>
@@ -1644,11 +1603,8 @@ export default function DownloadScout() {
 
             <button
               onClick={() => setShowSecurityNotice(!showSecurityNotice)}
-              style={{
-                padding: '9px 14px', background: 'var(--panel-bg, #0b0b0c)', color: '#d4d4d8',
-                border: '1px solid rgba(255, 255, 255, 0.05)', borderRadius: 8, fontSize: 12, fontWeight: 600,
-                cursor: 'pointer', display: 'flex', alignItems: 'center', gap: 6
-              }}
+              className="sylva-btn sylva-btn--sm"
+              style={{ fontSize: 12, fontWeight: 600 }}
             >
               <ShieldAlert size={14} />
               <span>{showSecurityNotice ? 'Hide Windows SmartScreen Notice' : 'Windows SmartScreen & Trust Notice'}</span>
@@ -1658,23 +1614,23 @@ export default function DownloadScout() {
 
           {showSetupGuide && (
             <div style={{
-              marginBottom: 20, display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))', gap: 14
+              marginBottom: 20, display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 240px), 1fr))', gap: 14
             }}>
-              <div style={{ background: 'var(--panel-bg, #0b0b0c)', border: '1px solid var(--card-border, #232326)', borderRadius: 8, padding: 14 }}>
-                <div style={{ fontSize: 11, fontWeight: 700, color: 'var(--text-primary, #e4e4e7)', marginBottom: 4 }}>1. Download &amp; Run</div>
-                <div style={{ fontSize: 12, color: 'var(--text-secondary, #a1a1aa)', lineHeight: 1.5 }}>
+              <div style={{ background: 'var(--well)', border: '1px solid var(--line)', borderRadius: 10, padding: 14 }}>
+                <div style={{ fontSize: 11, fontWeight: 700, color: 'var(--text)', marginBottom: 4 }}>1. Download &amp; Run</div>
+                <div style={{ fontSize: 12, color: 'var(--muted)', lineHeight: 1.5 }}>
                   Run <code>TalentOpsScoutSetup.exe</code> (51.6 MB). Installs silently in 5 seconds into your user profile with no administrator prompt needed.
                 </div>
               </div>
-              <div style={{ background: 'var(--panel-bg, #0b0b0c)', border: '1px solid var(--card-border, #232326)', borderRadius: 8, padding: 14 }}>
-                <div style={{ fontSize: 11, fontWeight: 700, color: '#ffffff', marginBottom: 4 }}>2. Note the Pairing Code</div>
-                <div style={{ fontSize: 12, color: 'var(--text-secondary, #a1a1aa)', lineHeight: 1.5 }}>
+              <div style={{ background: 'var(--well)', border: '1px solid var(--line)', borderRadius: 10, padding: 14 }}>
+                <div style={{ fontSize: 11, fontWeight: 700, color: 'var(--brand)', marginBottom: 4 }}>2. Note the Pairing Code</div>
+                <div style={{ fontSize: 12, color: 'var(--muted)', lineHeight: 1.5 }}>
                   Scout Desktop launches and displays a bold code (e.g. <code>TOS-8492</code>). Enter that code into the box above to link to your account.
                 </div>
               </div>
-              <div style={{ background: 'var(--panel-bg, #0b0b0c)', border: '1px solid var(--card-border, #232326)', borderRadius: 8, padding: 14 }}>
-                <div style={{ fontSize: 11, fontWeight: 700, color: 'var(--text-muted, #a1a1aa)', marginBottom: 4 }}>3. Automatic Sourcing</div>
-                <div style={{ fontSize: 12, color: 'var(--text-secondary, #a1a1aa)', lineHeight: 1.5 }}>
+              <div style={{ background: 'var(--well)', border: '1px solid var(--line)', borderRadius: 10, padding: 14 }}>
+                <div style={{ fontSize: 11, fontWeight: 700, color: 'var(--text)', marginBottom: 4 }}>3. Automatic Sourcing</div>
+                <div style={{ fontSize: 12, color: 'var(--muted)', lineHeight: 1.5 }}>
                   Scout minimizes to your system tray. As you browse candidates on LinkedIn, ZoomInfo, GitHub, or ATS platforms, contacts are extracted and staged automatically.
                 </div>
               </div>
@@ -1683,31 +1639,31 @@ export default function DownloadScout() {
 
           {showSecurityNotice && (
             <div style={{
-              marginBottom: 20, background: 'rgba(255, 255, 255, 0.05)', border: '1px solid rgba(255, 255, 255, 0.05)',
-              borderRadius: 10, padding: 16
+              marginBottom: 20, background: 'var(--well)', border: '1px solid var(--card-border)',
+              borderRadius: 14, padding: 16
             }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 10, color: '#d4d4d8', fontSize: 13, fontWeight: 700 }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 10, color: 'var(--warning)', fontSize: 13, fontWeight: 700 }}>
                 <ShieldAlert size={16} />
                 <span>Browser Security &amp; Windows SmartScreen Notice</span>
               </div>
-              <div style={{ fontSize: 12, color: 'var(--text-secondary, #a1a1aa)', lineHeight: 1.6 }}>
-                <p style={{ margin: '0 0 8px 0', color: 'var(--text-primary, #fafafa)', fontWeight: 600 }}>
+              <div style={{ fontSize: 12, color: 'var(--text-secondary)', lineHeight: 1.6 }}>
+                <p style={{ margin: '0 0 8px 0', color: 'var(--text-primary)', fontWeight: 600 }}>
                   Why does Chrome show "Virus detected" or Edge/Windows show a warning?
                 </p>
                 <p style={{ margin: '0 0 8px 0' }}>
                   Newly published enterprise software undergoes a <b>reputation ramp-up period</b> with Google Safe Browsing and Microsoft SmartScreen.
                   This is standard for internal tooling and does <b>not</b> mean the file contains malware. TalentOps Scout has been scanned
-                  by Windows Defender with <span style={{ color: '#ffffff', fontWeight: 600 }}>zero threats detected</span>.
+                  by Windows Defender with <span style={{ color: 'var(--good)', fontWeight: 600 }}>zero threats detected</span>.
                 </p>
 
                 <div style={{
-                  background: 'var(--card-bg, #0b0b0c)', border: '1px solid var(--card-border, #232326)', borderRadius: 8, padding: 12, marginBottom: 10
+                  background: 'var(--card-bg)', border: '1px solid var(--card-border)', borderRadius: 10, padding: 12, marginBottom: 10
                 }}>
-                  <div style={{ fontSize: 11, fontWeight: 700, color: '#e41937', marginBottom: 6, display: 'flex', alignItems: 'center', gap: 6 }}>
+                  <div style={{ fontSize: 11, fontWeight: 700, color: 'var(--bad)', marginBottom: 6, display: 'flex', alignItems: 'center', gap: 6 }}>
                     <AlertTriangle size={13} />
                     Google Chrome — "Virus detected" or "Dangerous file"
                   </div>
-                  <ol style={{ margin: 0, paddingLeft: 18, fontSize: 12, color: 'var(--text-secondary, #d4d4d8)' }}>
+                  <ol style={{ margin: 0, paddingLeft: 18, fontSize: 12, color: 'var(--text-secondary)' }}>
                     <li>When the download bar shows "Virus detected", click the <b>⋮</b> (three-dot menu) on the download item.</li>
                     <li>Select <b>"Keep dangerous file"</b> from the dropdown.</li>
                     <li>In the confirmation dialog, click <b>"Keep anyway"</b>.</li>
@@ -1716,60 +1672,60 @@ export default function DownloadScout() {
                 </div>
 
                 <div style={{
-                  background: 'var(--card-bg, #0b0b0c)', border: '1px solid var(--card-border, #232326)', borderRadius: 8, padding: 12, marginBottom: 10
+                  background: 'var(--card-bg)', border: '1px solid var(--card-border)', borderRadius: 10, padding: 12, marginBottom: 10
                 }}>
-                  <div style={{ fontSize: 11, fontWeight: 700, color: '#e4e4e7', marginBottom: 6, display: 'flex', alignItems: 'center', gap: 6 }}>
+                  <div style={{ fontSize: 11, fontWeight: 700, color: 'var(--sky)', marginBottom: 6, display: 'flex', alignItems: 'center', gap: 6 }}>
                     <Shield size={13} />
                     Microsoft Edge — "This file isn't commonly downloaded"
                   </div>
-                  <ol style={{ margin: 0, paddingLeft: 18, fontSize: 12, color: 'var(--text-secondary, #d4d4d8)' }}>
+                  <ol style={{ margin: 0, paddingLeft: 18, fontSize: 12, color: 'var(--text-secondary)' }}>
                     <li>Click the <b>⋯</b> menu on the download bar → select <b>"Keep"</b>.</li>
                     <li>If prompted again, click <b>"Show more"</b> → <b>"Keep anyway"</b>.</li>
                   </ol>
                 </div>
 
                 <div style={{
-                  background: 'var(--card-bg, #0b0b0c)', border: '1px solid var(--card-border, #232326)', borderRadius: 8, padding: 12, marginBottom: 10
+                  background: 'var(--card-bg)', border: '1px solid var(--card-border)', borderRadius: 10, padding: 12, marginBottom: 10
                 }}>
-                  <div style={{ fontSize: 11, fontWeight: 700, color: '#d4d4d8', marginBottom: 6, display: 'flex', alignItems: 'center', gap: 6 }}>
+                  <div style={{ fontSize: 11, fontWeight: 700, color: 'var(--text-primary)', marginBottom: 6, display: 'flex', alignItems: 'center', gap: 6 }}>
                     <ShieldCheck size={13} />
                     Windows SmartScreen — "Windows protected your PC"
                   </div>
-                  <ol style={{ margin: 0, paddingLeft: 18, fontSize: 12, color: 'var(--text-secondary, #d4d4d8)' }}>
+                  <ol style={{ margin: 0, paddingLeft: 18, fontSize: 12, color: 'var(--text-secondary)' }}>
                     <li>Click <b>"More info"</b> (the small link text below the warning).</li>
                     <li>Click <b>"Run anyway"</b>.</li>
                   </ol>
-                  <div style={{ marginTop: 8, fontSize: 11, color: 'var(--text-muted, #71717a)', borderTop: '1px dashed var(--card-border, #232326)', paddingTop: 6 }}>
-                    💡 <b>Terminal shortcut:</b> Run <code style={{ fontSize: 10, color: 'var(--text-primary, #e4e4e7)' }}>Unblock-File "$env:USERPROFILE\Downloads\TalentOpsScoutSetup.exe"</code> in PowerShell to remove the download flag immediately.
+                  <div style={{ marginTop: 8, fontSize: 11, color: 'var(--text-muted)', borderTop: '1px dashed var(--card-border)', paddingTop: 6 }}>
+                    💡 <b>Terminal shortcut:</b> Run <code style={{ fontSize: 10, color: 'var(--text-primary)' }}>Unblock-File "$env:USERPROFILE\Downloads\TalentOpsScoutSetup.exe"</code> in PowerShell to remove the download flag immediately.
                   </div>
                 </div>
 
                 {releaseInfo?.sha256 && (
                   <div style={{
-                    background: 'rgba(255, 255, 255, 0.08)', border: '1px solid rgba(255, 255, 255, 0.1)',
-                    borderRadius: 8, padding: 10, marginTop: 4
+                    background: 'var(--brand-bg)', border: '1px solid var(--brand-border)',
+                    borderRadius: 10, padding: 10, marginTop: 4
                   }}>
-                    <div style={{ fontSize: 11, fontWeight: 700, color: '#ffffff', marginBottom: 4, display: 'flex', alignItems: 'center', gap: 6 }}>
+                    <div style={{ fontSize: 11, fontWeight: 700, color: 'var(--good)', marginBottom: 4, display: 'flex', alignItems: 'center', gap: 6 }}>
                       <CheckCircle2 size={13} />
                       File Integrity — SHA-256 Checksum
                     </div>
                     <code style={{
-                      fontSize: 10, color: 'var(--text-secondary, #a1a1aa)', wordBreak: 'break-all', lineHeight: 1.4,
-                      display: 'block', background: 'var(--panel-bg, #0b0b0c)', padding: 6, borderRadius: 4,
-                      fontFamily: 'monospace', cursor: 'pointer'
+                      fontSize: 10, color: 'var(--text-secondary)', wordBreak: 'break-all', lineHeight: 1.4,
+                      display: 'block', background: 'var(--well)', padding: 6, borderRadius: 6,
+                      fontFamily: 'var(--mono)', cursor: 'pointer'
                     }}
                       title="Click to copy"
                       onClick={() => { navigator.clipboard.writeText(releaseInfo.sha256); toast.success('SHA-256 copied to clipboard'); }}
                     >
                       {releaseInfo.sha256}
                     </code>
-                    <div style={{ fontSize: 10, color: '#71717a', marginTop: 4 }}>
+                    <div style={{ fontSize: 10, color: 'var(--text-muted)', marginTop: 4 }}>
                       Verify with PowerShell: <code style={{ fontSize: 10 }}>Get-FileHash TalentOpsScoutSetup.exe -Algorithm SHA256</code>
                     </div>
                   </div>
                 )}
 
-                <div style={{ marginTop: 8, fontSize: 11, color: '#71717a' }}>
+                <div style={{ marginTop: 8, fontSize: 11, color: 'var(--text-muted)' }}>
                   <b>Privacy Guardrail:</b> Scout never accesses passwords, cookies, financial info, or personal browsing data.
                   Only candidate profile fields (name, title, company) are captured from sourcing platforms.
                 </div>
@@ -1785,35 +1741,30 @@ export default function DownloadScout() {
       {isAdmin && currentView === 'contributors' && (
         <div>
           {/* Quick Companion Pairing Strip for Admins */}
-          <div style={{
-            background: 'linear-gradient(135deg, rgba(255, 255, 255, 0.04) 0%, rgba(228, 228, 231, 0.05) 100%)',
-            border: '1px solid rgba(255, 255, 255, 0.08)', borderRadius: 12, padding: '16px 20px',
-            marginBottom: 20, boxShadow: '0 4px 20px rgba(0,0,0,0.18)'
+          <div className="sylva-card" style={{
+            padding: '16px 20px',
+            marginBottom: 20
           }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 16 }}>
               <div style={{ display: 'flex', alignItems: 'center', gap: 14 }}>
                 <div style={{
                   width: 44, height: 44, borderRadius: 10,
-                  background: 'rgba(255, 255, 255, 0.08)', border: '1px solid rgba(255, 255, 255, 0.15)',
-                  display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#ffffff', flexShrink: 0
+                  background: 'var(--brand-bg)', border: '1px solid var(--brand-border)',
+                  display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'var(--brand)', flexShrink: 0
                 }}>
                   <Laptop size={22} />
                 </div>
                 <div>
                   <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
-                    <span style={{ fontSize: 15, fontWeight: 800, color: 'var(--text-primary, #fafafa)' }}>
+                    <span style={{ fontSize: 15, fontWeight: 800, color: 'var(--text)' }}>
                       TalentOps Scout Desktop
                     </span>
-                    <span style={{
-                      background: 'rgba(255, 255, 255, 0.1)', color: '#e4e4e7',
-                      border: '1px solid rgba(255, 255, 255, 0.18)', padding: '2px 7px',
-                      borderRadius: 5, fontSize: 11, fontWeight: 700, fontFamily: 'monospace'
-                    }}>
+                    <span className="sylva-badge sylva-badge--lime" style={{ fontSize: 11, fontWeight: 700, fontFamily: 'var(--mono)' }}>
                       {displayVersion} Production
                     </span>
-                    <span style={{ fontSize: 12, color: 'var(--text-muted, #71717a)' }}>• Windows 10/11 64-bit ({displaySize})</span>
+                    <span style={{ fontSize: 12, color: 'var(--faint)' }}>• Windows 10/11 64-bit ({displaySize})</span>
                   </div>
-                  <div style={{ fontSize: 12, color: 'var(--text-secondary, #a1a1aa)', marginTop: 2 }}>
+                  <div style={{ fontSize: 12, color: 'var(--text-secondary)', marginTop: 2 }}>
                     Native Win32 background engine with offline OCR and local SQLite buffer queue. Replaces legacy browser extension.
                   </div>
                 </div>
@@ -1823,13 +1774,8 @@ export default function DownloadScout() {
                 <button
                   onClick={handleDownload}
                   disabled={downloading}
-                  style={{
-                    padding: '9px 18px', background: 'linear-gradient(135deg, #ffffff 0%, #d4d4d8 100%)',
-                    color: '#fff', border: 'none', borderRadius: 8, fontSize: 12, fontWeight: 700,
-                    cursor: 'pointer', display: 'flex', alignItems: 'center', gap: 8,
-                    boxShadow: '0 2px 10px rgba(255, 255, 255, 0.18)',
-                    opacity: downloading ? 0.7 : 1
-                  }}
+                  className="sylva-btn sylva-btn--primary sylva-btn--sm"
+                  style={{ opacity: downloading ? 0.7 : 1 }}
                 >
                   <Download size={15} />
                   <span>{downloading ? 'Starting...' : `Download ${displayVersion}`}</span>
@@ -1837,10 +1783,10 @@ export default function DownloadScout() {
 
                 {/* Instant Inline Device Pairing Input */}
                 <div style={{
-                  display: 'flex', alignItems: 'center', gap: 6, background: 'var(--panel-bg, #020617)',
-                  border: '1px solid var(--card-border, #27272a)', borderRadius: 8, padding: '3px 8px'
+                  display: 'flex', alignItems: 'center', gap: 6, background: 'var(--well)',
+                  border: '1px solid var(--card-border)', borderRadius: 10, padding: '3px 8px'
                 }}>
-                  <Key size={14} color="var(--text-secondary, #e4e4e7)" />
+                  <Key size={14} color="var(--text-secondary)" />
                   <input
                     type="text"
                     placeholder="CODE: TOS-XXXX"
@@ -1854,18 +1800,15 @@ export default function DownloadScout() {
                     }}
                     style={{
                       width: 125, background: 'transparent', border: 'none',
-                      color: 'var(--text-primary, #e4e4e7)', fontFamily: 'monospace', fontWeight: 800,
+                      color: 'var(--text-primary)', fontFamily: 'var(--mono)', fontWeight: 800,
                       fontSize: 12, outline: 'none'
                     }}
                   />
                   <button
                     onClick={handleVerifyPairingCode}
                     disabled={pairingLoading || !pairingCodeInput.trim()}
-                    style={{
-                      padding: '5px 12px', background: 'var(--text-primary, #e4e4e7)', color: 'var(--bg-base, #fff)',
-                      border: 'none', borderRadius: 6, fontSize: 11, fontWeight: 700,
-                      cursor: 'pointer', opacity: (pairingLoading || !pairingCodeInput.trim()) ? 0.6 : 1
-                    }}
+                    className="sylva-btn sylva-btn--primary sylva-btn--sm"
+                    style={{ minHeight: 26, padding: '4px 10px', fontSize: 11, opacity: (pairingLoading || !pairingCodeInput.trim()) ? 0.6 : 1 }}
                   >
                     {pairingLoading ? 'Linking...' : 'Connect Device'}
                   </button>
@@ -1873,11 +1816,7 @@ export default function DownloadScout() {
 
                 <button
                   onClick={() => setShowAddModal(true)}
-                  style={{
-                    padding: '9px 14px', background: 'var(--panel-bg, #0b0b0c)', color: 'var(--text-secondary, #a1a1aa)',
-                    border: '1px solid var(--card-border, #232326)', borderRadius: 8, fontSize: 12, fontWeight: 600,
-                    cursor: 'pointer', display: 'flex', alignItems: 'center', gap: 6
-                  }}
+                  className="sylva-btn sylva-btn--glass sylva-btn--sm"
                 >
                   <Zap size={13} />
                   <span>Issue 10m Code</span>
@@ -1889,8 +1828,8 @@ export default function DownloadScout() {
               <div style={{ marginTop: 12 }}>
                 {pairingError && (
                   <div style={{
-                    background: 'rgba(239, 68, 68, 0.15)', border: '1px solid rgba(239, 68, 68, 0.4)',
-                    borderRadius: 8, padding: '8px 14px', color: '#e41937', fontSize: 12, display: 'flex', alignItems: 'center', gap: 8
+                    background: 'color-mix(in oklab, var(--coral) 14%, transparent)', border: '1px solid color-mix(in oklab, var(--coral) 36%, transparent)',
+                    borderRadius: 10, padding: '8px 14px', color: 'var(--bad)', fontSize: 12, display: 'flex', alignItems: 'center', gap: 8
                   }}>
                     <AlertCircle size={15} flexShrink={0} />
                     <span>{pairingError}</span>
@@ -1898,8 +1837,8 @@ export default function DownloadScout() {
                 )}
                 {pairingSuccess && (
                   <div style={{
-                    background: 'rgba(255, 255, 255, 0.08)', border: '1px solid rgba(255, 255, 255, 0.2)',
-                    borderRadius: 8, padding: '8px 14px', color: '#e4e4e7', fontSize: 12, display: 'flex', alignItems: 'center', gap: 8
+                    background: 'var(--brand-bg)', border: '1px solid var(--brand-border)',
+                    borderRadius: 10, padding: '8px 14px', color: 'var(--good)', fontSize: 12, display: 'flex', alignItems: 'center', gap: 8
                   }}>
                     <CheckCircle2 size={15} flexShrink={0} />
                     <span>{pairingSuccess}</span>
@@ -1910,10 +1849,8 @@ export default function DownloadScout() {
           </div>
 
           {/* Admin Force-Connection & Remote Provisioning Hub */}
-          <div style={{
-            background: 'var(--card-bg, #121214)',
-            border: '1px solid var(--card-border, rgba(228, 228, 231, 0.35))',
-            borderRadius: 14,
+          <div className="sylva-card" style={{
+            borderRadius: 16,
             padding: '22px 26px',
             marginBottom: 24,
             boxShadow: 'var(--shadow)'
@@ -1922,8 +1859,8 @@ export default function DownloadScout() {
               <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
                 <div style={{
                   width: 40, height: 40, borderRadius: 10,
-                  background: 'rgba(228, 228, 231, 0.15)', border: '1px solid rgba(228, 228, 231, 0.35)',
-                  display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'var(--text-primary, #e4e4e7)'
+                  background: 'var(--brand-bg)', border: '1px solid var(--brand-border)',
+                  display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'var(--brand)'
                 }}>
                   <Zap size={20} />
                 </div>
@@ -1950,9 +1887,9 @@ export default function DownloadScout() {
                     setAdminGeneratedCode(null);
                   }}
                   style={{
-                    background: 'var(--bg-base, #0b0b0c)', border: '1px solid var(--card-border, #e4e4e7)', borderRadius: 8,
-                    color: targetUserEmail ? 'var(--text-primary, #e4e4e7)' : 'var(--text-muted, #a1a1aa)', padding: '9px 14px', fontSize: 13,
-                    fontWeight: 700, outline: 'none', cursor: 'pointer', minWidth: 280
+                    background: 'var(--well)', border: '1px solid var(--line)', borderRadius: 8,
+                    color: targetUserEmail ? 'var(--text)' : 'var(--muted)', padding: '9px 14px', fontSize: 13,
+                    fontWeight: 700, outline: 'none', cursor: 'pointer', minWidth: 0, width: '100%', maxWidth: 320
                   }}
                 >
                   <option value="">-- Choose User to Force-Connect --</option>
@@ -1966,9 +1903,9 @@ export default function DownloadScout() {
             </div>
 
             {/* Two Operational Cards */}
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(340px, 1fr))', gap: 16 }}>
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 320px), 1fr))', gap: 16 }}>
               {/* Option A: Force-Pair 4-char Code from Remote Desktop */}
-              <div style={{ background: 'var(--card-bg, #0b0b0c)', border: '1px solid var(--card-border, #232326)', borderRadius: 10, padding: '16px 20px', boxShadow: 'var(--shadow)' }}>
+              <div className="sylva-card" style={{ borderRadius: 12, padding: '16px 20px', boxShadow: 'var(--shadow)' }}>
                 <div style={{ fontSize: 13, fontWeight: 700, color: 'var(--text-primary, #e4e4e7)', marginBottom: 4, display: 'flex', alignItems: 'center', gap: 6 }}>
                   <Key size={15} />
                   <span>Option 1: Force-Pair 4-Char Desktop Code</span>
@@ -1986,19 +1923,19 @@ export default function DownloadScout() {
                       setPairingError('');
                     }}
                     style={{
-                      flex: 1, padding: '9px 14px', background: 'var(--bg-base, #020617)', border: '1px solid var(--card-border, #27272a)',
-                      borderRadius: 8, color: 'var(--text-primary, #e4e4e7)', fontFamily: 'monospace', fontWeight: 800,
+                      flex: 1, padding: '9px 14px', background: 'var(--well)', border: '1px solid var(--card-border)',
+                      borderRadius: 10, color: 'var(--text-primary)', fontFamily: 'var(--mono)', fontWeight: 800,
                       fontSize: 15, textTransform: 'uppercase', outline: 'none'
                     }}
                   />
                   <button
                     onClick={handleVerifyPairingCode}
                     disabled={pairingLoading || !pairingCodeInput.trim() || !targetUserEmail}
+                    className="sylva-btn sylva-btn--primary sylva-btn--sm"
                     style={{
-                      padding: '9px 18px', background: targetUserEmail ? 'linear-gradient(135deg, #a1a1aa 0%, #52525b 100%)' : 'var(--panel-bg, #27272a)',
-                      color: '#fff', border: 'none', borderRadius: 8, fontSize: 12, fontWeight: 700,
+                      opacity: (pairingLoading || !pairingCodeInput.trim() || !targetUserEmail) ? 0.45 : 1,
                       cursor: (pairingLoading || !pairingCodeInput.trim() || !targetUserEmail) ? 'not-allowed' : 'pointer',
-                      display: 'flex', alignItems: 'center', gap: 6, whiteSpace: 'nowrap'
+                      whiteSpace: 'nowrap'
                     }}
                   >
                     {pairingLoading ? <RefreshCw size={14} className="animate-spin" /> : <Zap size={14} />}
@@ -2006,30 +1943,30 @@ export default function DownloadScout() {
                   </button>
                 </div>
                 {!targetUserEmail && (
-                  <div style={{ fontSize: 11, color: '#d4d4d8', marginTop: 8 }}>
+                  <div style={{ fontSize: 11, color: 'var(--text-muted)', marginTop: 8 }}>
                     ⚠️ Select a target team member in the dropdown above to enable force-pairing.
                   </div>
                 )}
               </div>
 
               {/* Option B: Generate Dedicated Activation Code */}
-              <div style={{ background: 'var(--card-bg, #0b0b0c)', border: '1px solid var(--card-border, #232326)', borderRadius: 10, padding: '16px 20px', boxShadow: 'var(--shadow)' }}>
-                <div style={{ fontSize: 13, fontWeight: 700, color: '#ffffff', marginBottom: 4, display: 'flex', alignItems: 'center', gap: 6 }}>
-                  <Sparkles size={15} />
+              <div className="sylva-card" style={{ padding: '16px 20px' }}>
+                <div style={{ fontSize: 13, fontWeight: 700, color: 'var(--text-primary)', marginBottom: 4, display: 'flex', alignItems: 'center', gap: 6 }}>
+                  <Sparkles size={15} color="var(--brand)" />
                   <span>Option 2: Generate Dedicated User Code (Permanent • Never Expires)</span>
                 </div>
-                <p style={{ fontSize: 11, color: 'var(--text-secondary, #a1a1aa)', margin: '0 0 12px 0', lineHeight: 1.5 }}>
+                <p style={{ fontSize: 11, color: 'var(--text-secondary)', margin: '0 0 12px 0', lineHeight: 1.5 }}>
                   Generates an authenticated <code>TOS-XXXX-XXXX</code> code bound to <b>{targetUserEmail || 'the selected user'}</b> for manual desktop entry. Once paired, the device remains paired forever.
                 </p>
                 <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
                   <button
                     onClick={handleAdminGenerateCode}
                     disabled={generatingCode || !targetUserEmail}
+                    className="sylva-btn sylva-btn--primary sylva-btn--sm"
                     style={{
-                      padding: '9px 18px', background: targetUserEmail ? 'linear-gradient(135deg, #ffffff 0%, #d4d4d8 100%)' : '#27272a',
-                      color: '#fff', border: 'none', borderRadius: 8, fontSize: 12, fontWeight: 700,
+                      opacity: (generatingCode || !targetUserEmail) ? 0.45 : 1,
                       cursor: (generatingCode || !targetUserEmail) ? 'not-allowed' : 'pointer',
-                      display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 6, whiteSpace: 'nowrap'
+                      whiteSpace: 'nowrap'
                     }}
                   >
                     {generatingCode ? <RefreshCw size={14} className="animate-spin" /> : <Sparkles size={14} />}
@@ -2039,9 +1976,9 @@ export default function DownloadScout() {
                   {adminGeneratedCode && (
                     <div style={{
                       flex: 1, minWidth: 200, display: 'flex', alignItems: 'center', justifyContent: 'space-between',
-                      background: 'var(--panel-bg, #020617)', border: '1px solid #ffffff', borderRadius: 8, padding: '7px 12px'
+                      background: 'var(--well)', border: '1px solid var(--brand-border)', borderRadius: 10, padding: '7px 12px'
                     }}>
-                      <span style={{ fontFamily: 'monospace', fontWeight: 800, color: '#e4e4e7', fontSize: 15, letterSpacing: 1 }}>
+                      <span style={{ fontFamily: 'var(--mono)', fontWeight: 800, color: 'var(--brand)', fontSize: 15, letterSpacing: 1 }}>
                         {adminGeneratedCode.code}
                       </span>
                       <button
@@ -2051,10 +1988,8 @@ export default function DownloadScout() {
                           toast.success('Activation code copied!');
                           setTimeout(() => setAdminCodeCopied(false), 2000);
                         }}
-                        style={{
-                          background: adminCodeCopied ? '#ffffff' : 'var(--card-bg, #232326)', border: 'none',
-                          borderRadius: 6, color: '#fff', fontSize: 11, fontWeight: 700, padding: '4px 10px', cursor: 'pointer'
-                        }}
+                        className={adminCodeCopied ? 'sylva-btn sylva-btn--primary sylva-btn--sm' : 'sylva-btn sylva-btn--glass sylva-btn--sm'}
+                        style={{ minHeight: 26, padding: '4px 10px', fontSize: 11 }}
                       >
                         {adminCodeCopied ? '✓ Copied' : 'Copy'}
                       </button>
@@ -2062,7 +1997,7 @@ export default function DownloadScout() {
                   )}
                 </div>
                 {adminGeneratedCode && (
-                  <div style={{ fontSize: 11, color: '#e4e4e7', marginTop: 8 }}>
+                  <div style={{ fontSize: 11, color: 'var(--good)', marginTop: 8 }}>
                     ✓ Pre-bound to {adminGeneratedCode.target_user_name || adminGeneratedCode.owner_email}. Permanent (Never Expires • Unlimited Uses).
                   </div>
                 )}
@@ -2077,7 +2012,7 @@ export default function DownloadScout() {
               borderRadius: 8, padding: '12px 18px', marginBottom: 16, display: 'flex',
               alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 12
             }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: 10, color: '#e41937', fontSize: 13 }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 10, color: 'var(--bad)', fontSize: 13 }}>
                 <AlertCircle size={18} />
                 <span>Backend telemetry engine is currently deploying or reconnecting. Telemetry will sync automatically.</span>
               </div>
@@ -2085,7 +2020,7 @@ export default function DownloadScout() {
                 onClick={() => refetch()}
                 disabled={isFetching}
                 style={{
-                  padding: '6px 14px', background: 'var(--card-bg, #232326)', border: '1px solid var(--card-border, #27272a)',
+                  padding: '6px 14px', background: 'var(--well)', border: '1px solid var(--card-border)',
                   color: 'var(--text-primary, #fafafa)', borderRadius: 6, fontSize: 11, fontWeight: 700, cursor: 'pointer'
                 }}
               >
@@ -2095,24 +2030,19 @@ export default function DownloadScout() {
           )}
 
           {/* Navigation Guidance Strip */}
-          <div style={{
+          <div className="sylva-card" style={{
             display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 12,
-            background: 'rgba(228, 228, 231, 0.08)', border: '1px solid rgba(228, 228, 231, 0.22)',
-            borderRadius: 10, padding: '10px 16px', marginBottom: 16, fontSize: 12
+            borderRadius: 14, padding: '12px 16px', marginBottom: 16, fontSize: 12
           }}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: 8, color: '#e4e4e7' }}>
-              <Users size={16} />
+            <div style={{ display: 'flex', alignItems: 'center', gap: 8, color: 'var(--text-secondary)' }}>
+              <Users size={16} color="var(--brand)" />
               <span>
                 Currently viewing <b>Contributor Directory (User Accounts)</b>. To inspect individual physical hardware machines, companion nodes &amp; live streams, switch to <b>Device Fleet &amp; Nodes</b>.
               </span>
             </div>
             <button
               onClick={() => setAdminView('fleet_nodes')}
-              style={{
-                padding: '5px 14px', background: '#a1a1aa', color: '#fff',
-                border: 'none', borderRadius: 6, fontSize: 11, fontWeight: 700, cursor: 'pointer',
-                display: 'flex', alignItems: 'center', gap: 6, boxShadow: '0 2px 8px rgba(161, 161, 170, 0.3)'
-              }}
+              className="sylva-btn sylva-btn--glass sylva-btn--sm"
             >
               <Laptop size={13} />
               <span>View Device Fleet &amp; Nodes ({summary.total_devices || summary.active_devices || 0})</span>
@@ -2122,30 +2052,31 @@ export default function DownloadScout() {
           {/* KPI Cards Strip */}
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(170px, 1fr))', gap: 14, marginBottom: 20 }}>
             {[
-              { label: 'TOTAL SCOUT USERS', value: totalUsersCount, icon: Users, color: '#e4e4e7', sub: 'Registered & active' },
-              { label: 'ACTIVE USERS', value: activeUsersCount, icon: Activity, color: '#ffffff', sub: 'Seen last 24h' },
+              { label: 'TOTAL SCOUT USERS', value: totalUsersCount, icon: Users, color: 'var(--text-primary)', sub: 'Registered & active' },
+              { label: 'ACTIVE USERS', value: activeUsersCount, icon: Activity, color: 'var(--good)', sub: 'Seen last 24h' },
               {
                 label: 'ACTIVE DEVICES',
                 value: activeDevicesCount,
                 icon: Laptop,
-                color: '#ffffff',
+                color: 'var(--brand)',
                 sub: `${totalDevicesCount} nodes (Click to view fleet)`,
                 clickable: true,
                 onClick: () => setAdminView('fleet_nodes')
               },
-              { label: 'CONTRIBUTING USERS', value: contributingUsersCount, icon: Sparkles, color: '#a1a1aa', sub: 'Added / enriched data' },
-              { label: 'OFFLINE USERS', value: offlineUsersCount, icon: Clock, color: '#a1a1aa', sub: 'No signal > 7d' },
-              { label: 'UPDATE REQUIRED', value: updateReqCount, icon: AlertTriangle, color: '#d4d4d8', sub: `Prod is v${latestProdVer}` },
-              { label: 'REVOKED', value: revokedCount, icon: ShieldAlert, color: '#e41937', sub: 'Blocked or quarantined' },
+              { label: 'CONTRIBUTING USERS', value: contributingUsersCount, icon: Sparkles, color: 'var(--sky)', sub: 'Added / enriched data' },
+              { label: 'OFFLINE USERS', value: offlineUsersCount, icon: Clock, color: 'var(--text-muted)', sub: 'No signal > 7d' },
+              { label: 'UPDATE REQUIRED', value: updateReqCount, icon: AlertTriangle, color: 'var(--warning)', sub: `Prod is v${latestProdVer}` },
+              { label: 'REVOKED', value: revokedCount, icon: ShieldAlert, color: 'var(--bad)', sub: 'Blocked or quarantined' },
             ].map((card, idx) => {
               const Icon = card.icon;
               return (
                 <div
                   key={idx}
                   onClick={card.onClick}
+                  className="sylva-card"
                   style={{
-                    background: 'var(--card-bg, #121214)', border: card.clickable ? '1px solid rgba(255, 255, 255, 0.12)' : '1px solid var(--card-border, #232326)',
-                    borderRadius: 12, padding: '16px 18px',
+                    border: card.clickable ? '1px solid var(--brand-border)' : undefined,
+                    padding: '16px 18px',
                     display: 'flex', flexDirection: 'column', position: 'relative', overflow: 'hidden',
                     cursor: card.clickable ? 'pointer' : 'default',
                     transition: 'all 0.15s ease',
@@ -2153,13 +2084,13 @@ export default function DownloadScout() {
                   title={card.clickable ? 'Click to open Device Fleet & Nodes panel' : undefined}
                 >
                   <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 }}>
-                    <span style={{ fontSize: 10, fontWeight: 700, color: 'var(--text-muted, #a1a1aa)', letterSpacing: 0.5 }}>{card.label}</span>
+                    <span style={{ fontSize: 10, fontWeight: 700, color: 'var(--text-muted)', letterSpacing: 0.5 }}>{card.label}</span>
                     <Icon size={16} color={card.color} />
                   </div>
-                  <div style={{ fontSize: 24, fontWeight: 800, color: 'var(--text-primary, #fafafa)', lineHeight: 1.1, marginBottom: 4 }}>
+                  <div style={{ fontSize: 24, fontWeight: 800, color: 'var(--text-primary)', lineHeight: 1.1, marginBottom: 4 }}>
                     {card.value.toLocaleString()}
                   </div>
-                  <div style={{ fontSize: 11, color: card.clickable ? '#ffffff' : 'var(--text-muted, #71717a)', fontWeight: card.clickable ? 600 : 400 }}>
+                  <div style={{ fontSize: 11, color: card.clickable ? 'var(--brand)' : 'var(--text-muted)', fontWeight: card.clickable ? 600 : 400 }}>
                     {card.sub}
                   </div>
                 </div>
@@ -2168,38 +2099,37 @@ export default function DownloadScout() {
           </div>
 
           {/* Pipeline Impact Ribbon & Version Distribution */}
-          <div style={{
-            background: 'linear-gradient(135deg, rgba(255, 255, 255, 0.04) 0%, rgba(228, 228, 231, 0.05) 100%)',
-            border: '1px solid rgba(255, 255, 255, 0.08)', borderRadius: 12, padding: '16px 20px',
-            display: 'grid', gridTemplateColumns: '1.4fr 1fr', gap: 24, marginBottom: 20, alignItems: 'center'
+          <div className="sylva-card" style={{
+            padding: '16px 20px',
+            display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 280px), 1fr))', gap: 24, marginBottom: 20, alignItems: 'center'
           }}>
             {/* Left: Canonical Enrichment Stats */}
             <div style={{ display: 'flex', gap: 24, alignItems: 'center', flexWrap: 'wrap' }}>
               <div>
-                <div style={{ fontSize: 11, fontWeight: 700, color: '#ffffff', textTransform: 'uppercase', letterSpacing: 0.5, marginBottom: 4 }}>
+                <div style={{ fontSize: 11, fontWeight: 700, color: 'var(--brand)', textTransform: 'uppercase', letterSpacing: 0.5, marginBottom: 4 }}>
                   Pipeline Ingestion Impact
                 </div>
-                <div style={{ fontSize: 13, color: 'var(--text-secondary, #a1a1aa)' }}>
+                <div style={{ fontSize: 13, color: 'var(--text-secondary)' }}>
                   True database modifications produced by desktop fleet
                 </div>
               </div>
 
-              <div style={{ display: 'flex', gap: 16 }}>
-                <div style={{ background: 'var(--panel-bg, #0b0b0c)', border: '1px solid var(--card-border, #232326)', borderRadius: 8, padding: '8px 14px' }}>
-                  <div style={{ fontSize: 11, color: 'var(--text-muted, #a1a1aa)' }}>People Added</div>
-                  <div style={{ fontSize: 16, fontWeight: 800, color: '#e4e4e7' }}>
+              <div style={{ display: 'flex', gap: 16, flexWrap: 'wrap' }}>
+                <div style={{ background: 'var(--well)', border: '1px solid var(--card-border)', borderRadius: 10, padding: '8px 14px' }}>
+                  <div style={{ fontSize: 11, color: 'var(--text-muted)' }}>People Added</div>
+                  <div style={{ fontSize: 16, fontWeight: 800, color: 'var(--good)' }}>
                     {canonicalCreated.toLocaleString()}
                   </div>
                 </div>
-                <div style={{ background: 'var(--panel-bg, #0b0b0c)', border: '1px solid var(--card-border, #232326)', borderRadius: 8, padding: '8px 14px' }}>
-                  <div style={{ fontSize: 11, color: 'var(--text-muted, #a1a1aa)' }}>Contacts Enriched</div>
-                  <div style={{ fontSize: 16, fontWeight: 800, color: 'var(--text-primary, #e4e4e7)' }}>
+                <div style={{ background: 'var(--well)', border: '1px solid var(--card-border)', borderRadius: 10, padding: '8px 14px' }}>
+                  <div style={{ fontSize: 11, color: 'var(--text-muted)' }}>Contacts Enriched</div>
+                  <div style={{ fontSize: 16, fontWeight: 800, color: 'var(--text-primary)' }}>
                     {canonicalEnriched.toLocaleString()}
                   </div>
                 </div>
-                <div style={{ background: 'var(--panel-bg, #0b0b0c)', border: '1px solid var(--card-border, #232326)', borderRadius: 8, padding: '8px 14px' }}>
-                  <div style={{ fontSize: 11, color: 'var(--text-muted, #a1a1aa)' }}>Fleet Quality Avg</div>
-                  <div style={{ fontSize: 16, fontWeight: 800, color: 'var(--text-secondary, #a1a1aa)' }}>
+                <div style={{ background: 'var(--well)', border: '1px solid var(--card-border)', borderRadius: 10, padding: '8px 14px' }}>
+                  <div style={{ fontSize: 11, color: 'var(--text-muted)' }}>Fleet Quality Avg</div>
+                  <div style={{ fontSize: 16, fontWeight: 800, color: 'var(--text-secondary)' }}>
                     {avgQualScore} / 100
                   </div>
                 </div>
@@ -2209,22 +2139,22 @@ export default function DownloadScout() {
             {/* Right: Version Distribution Breakdown */}
             <div>
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 6 }}>
-                <span style={{ fontSize: 11, fontWeight: 700, color: 'var(--text-muted, #a1a1aa)' }}>
+                <span style={{ fontSize: 11, fontWeight: 700, color: 'var(--text-muted)' }}>
                   Fleet Version Distribution (Latest: v{latestProdVer})
                 </span>
               </div>
               <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
                 {Object.entries(versionDistribution).length === 0 ? (
-                  <span style={{ fontSize: 12, color: 'var(--text-muted, #71717a)' }}>No device versions reported</span>
+                  <span style={{ fontSize: 12, color: 'var(--text-muted)' }}>No device versions reported</span>
                 ) : (
                   Object.entries(versionDistribution).map(([ver, count]) => {
                     const isLatest = ver === latestProdVer;
                     return (
                       <span key={ver} style={{
-                        padding: '4px 10px', borderRadius: 6, fontSize: 11, fontWeight: 600,
-                        background: isLatest ? 'rgba(255, 255, 255, 0.08)' : 'rgba(255, 255, 255, 0.05)',
-                        color: isLatest ? '#e4e4e7' : '#d4d4d8',
-                        border: `1px solid ${isLatest ? 'rgba(255, 255, 255, 0.15)' : 'rgba(255, 255, 255, 0.05)'}`
+                        padding: '4px 10px', borderRadius: 999, fontSize: 11, fontWeight: 600,
+                        background: isLatest ? 'var(--brand-bg)' : 'var(--well)',
+                        color: isLatest ? 'var(--brand)' : 'var(--text-secondary)',
+                        border: `1px solid ${isLatest ? 'var(--brand-border)' : 'var(--card-border)'}`
                       }}>
                         v{ver}: <b>{count}</b> {isLatest ? '✓ current' : '⚠ outdated'}
                       </span>
@@ -2297,19 +2227,19 @@ export default function DownloadScout() {
           </div>
 
           {/* Contributors Table */}
-          <div style={{
-            background: 'var(--card-bg, #121214)', border: '1px solid var(--card-border, #232326)', borderRadius: 12,
+          <div className="sylva-card" style={{
+            borderRadius: 14,
             overflow: 'hidden', boxShadow: 'var(--shadow)'
           }}>
             {isLoading ? (
-              <div style={{ padding: 60, textAlign: 'center', color: '#a1a1aa' }}>
+              <div style={{ padding: 60, textAlign: 'center', color: 'var(--muted)' }}>
                 <RefreshCw size={24} className="animate-spin" style={{ margin: '0 auto 12px' }} />
                 <div>Loading Scout Contributors...</div>
               </div>
             ) : users.length === 0 ? (
-              <div style={{ padding: 60, textAlign: 'center', color: '#71717a' }}>
+              <div style={{ padding: 60, textAlign: 'center', color: 'var(--faint)' }}>
                 <Users size={32} style={{ margin: '0 auto 12px', opacity: 0.5 }} />
-                <div style={{ fontSize: 15, fontWeight: 600, color: '#a1a1aa', marginBottom: 4 }}>No Scout users match this query</div>
+                <div style={{ fontSize: 15, fontWeight: 600, color: 'var(--text)', marginBottom: 4 }}>No Scout users match this query</div>
                 <div style={{ fontSize: 12 }}>Try clearing the search query or selecting a different status filter.</div>
               </div>
             ) : (
@@ -2399,27 +2329,27 @@ export default function DownloadScout() {
                             <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
                               <span style={{
                                 fontFamily: 'monospace', fontSize: 12,
-                                color: isOutdated ? '#d4d4d8' : '#e4e4e7', fontWeight: 600
+                                color: isOutdated ? 'var(--warning)' : 'var(--good)', fontWeight: 600
                               }}>
                                 v{versionStr}
                               </span>
                               {isOutdated && (
                                 <span title={`Latest production release is v${latestProdVer}`}>
-                                  <AlertTriangle size={13} color="#d4d4d8" />
+                                  <AlertTriangle size={13} color="var(--warning)" />
                                 </span>
                               )}
                             </div>
-                            <div style={{ fontSize: 11, color: 'var(--text-muted, #71717a)', marginTop: 2 }}>
+                            <div style={{ fontSize: 11, color: 'var(--faint)', marginTop: 2 }}>
                               {u.primary_platform || 'Windows 64-bit'}
                             </div>
                           </td>
 
                           {/* Last Seen */}
                           <td style={{ padding: '14px 18px' }}>
-                            <div style={{ color: 'var(--text-primary, #fafafa)', fontWeight: 500 }}>
+                            <div style={{ color: 'var(--text)', fontWeight: 500 }}>
                               {lastSeenDisplay}
                             </div>
-                            <div style={{ fontSize: 11, color: 'var(--text-muted, #71717a)', marginTop: 2 }}>
+                            <div style={{ fontSize: 11, color: 'var(--faint)', marginTop: 2 }}>
                               Contrib: {lastContribDisplay}
                             </div>
                           </td>
@@ -2427,20 +2357,14 @@ export default function DownloadScout() {
                           {/* Data Impact */}
                           <td style={{ padding: '14px 18px' }}>
                             <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
-                              <span style={{
-                                padding: '2px 6px', borderRadius: 4, fontSize: 11,
-                                background: 'rgba(52, 211, 153, 0.15)', color: '#e4e4e7', fontWeight: 600
-                              }}>
+                              <span className="sylva-badge sylva-badge--lime" style={{ fontSize: 11, fontWeight: 600 }}>
                                 +{newPeople} new
                               </span>
-                              <span style={{
-                                padding: '2px 6px', borderRadius: 4, fontSize: 11,
-                                background: 'var(--hover-bg, rgba(228, 228, 231, 0.15))', color: 'var(--text-primary, #e4e4e7)', fontWeight: 600
-                              }}>
+                              <span className="sylva-badge" style={{ fontSize: 11, fontWeight: 600 }}>
                                 +{enrichedPeople} enriched
                               </span>
                             </div>
-                            <div style={{ fontSize: 11, color: 'var(--text-muted, #71717a)', marginTop: 3 }}>
+                            <div style={{ fontSize: 11, color: 'var(--faint)', marginTop: 3 }}>
                               {rawObs.toLocaleString()} observations
                             </div>
                           </td>
@@ -2457,11 +2381,7 @@ export default function DownloadScout() {
                                 e.stopPropagation();
                                 setSelectedUserId(u.user_id);
                               }}
-                              style={{
-                                padding: '6px 12px', background: 'var(--panel-bg, #232326)', border: '1px solid var(--card-border, #27272a)',
-                                color: 'var(--text-primary, #e4e4e7)', borderRadius: 6, fontSize: 11, fontWeight: 700,
-                                cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: 4
-                              }}
+                              className="sylva-btn sylva-btn--glass sylva-btn--sm"
                             >
                               <span>Inspect</span>
                               <ChevronRight size={13} />

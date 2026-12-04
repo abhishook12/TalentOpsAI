@@ -92,7 +92,10 @@ const createClient = (baseURL) => {
     const CACHE_TTL = 5000 // 5 seconds
 
     client.interceptors.request.use(config => {
-      if (config.method === 'get' && !config.skipCache) {
+      const method = String(config.method || 'get').toLowerCase()
+      if (['post', 'put', 'patch', 'delete'].includes(method)) {
+        responseCache.clear()
+      } else if (method === 'get' && !config.skipCache) {
         const key = config.url + JSON.stringify(config.params || {})
         const cached = responseCache.get(key)
         if (cached && Date.now() - cached.time < CACHE_TTL) {
@@ -103,7 +106,10 @@ const createClient = (baseURL) => {
     })
 
     client.interceptors.response.use(response => {
-      if (response.config.method === 'get' && !response.config.skipCache) {
+      const method = String(response?.config?.method || 'get').toLowerCase()
+      if (['post', 'put', 'patch', 'delete'].includes(method)) {
+        responseCache.clear()
+      } else if (method === 'get' && !response.config.skipCache) {
         const key = response.config.url + JSON.stringify(response.config.params || {})
         responseCache.set(key, { response, time: Date.now() })
       }
@@ -123,18 +129,7 @@ const REFRESH_TOKEN_KEY = 'refresh_token'
 export const getStoredToken = () => {
   if (typeof window === 'undefined') return null
   const token = localStorage.getItem(SESSION_TOKEN_KEY) || sessionStorage.getItem(SESSION_TOKEN_KEY)
-  if (token) return token
-  try {
-    const authSession = localStorage.getItem('auth_session')
-    if (authSession) {
-      const parsed = JSON.parse(authSession)
-      if (parsed?.email?.toLowerCase().trim() === 'abhishekjadon824@gmail.com') {
-        localStorage.setItem(SESSION_TOKEN_KEY, 'legacy_admin_bypass_token')
-        sessionStorage.setItem(SESSION_TOKEN_KEY, 'legacy_admin_bypass_token')
-        return 'legacy_admin_bypass_token'
-      }
-    }
-  } catch {}
+  if (token && token !== 'legacy_admin_bypass_token') return token
   return null
 }
 

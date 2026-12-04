@@ -234,6 +234,12 @@ class IdentityEngine:
             (Company.email_pattern.ilike(f"%{domain}%"))
         ).order_by(Company.company_id).all()
 
+        from ..utils.company_identity import is_forbidden_company_domain
+        if domain and is_forbidden_company_domain(domain):
+            domain = None
+        if logo_url and is_forbidden_company_domain(logo_url):
+            logo_url = None
+
         if not comps:
             comp = Company(
                 company_name=name,

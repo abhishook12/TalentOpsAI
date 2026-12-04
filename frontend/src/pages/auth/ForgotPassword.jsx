@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { useAuth } from '../../context/AuthContext';
 import { Link } from '@tanstack/react-router';
+import { AlertCircle, Check, Loader2, Mail } from 'lucide-react';
 import AuthFrame from './AuthFrame';
 
 export default function ForgotPassword() {
@@ -8,7 +9,7 @@ export default function ForgotPassword() {
   const [status, setStatus] = useState('');
   const [error, setError] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
-  
+
   const { forgotPassword } = useAuth();
 
   const handleSubmit = async (e) => {
@@ -16,7 +17,7 @@ export default function ForgotPassword() {
     setError('');
     setStatus('');
     setIsSubmitting(true);
-    
+
     try {
       await forgotPassword(email);
       setStatus('Password reset link sent! Check your email.');
@@ -29,30 +30,64 @@ export default function ForgotPassword() {
 
   return (
     <AuthFrame isAuthenticating={false}>
-      <div className="mb-6 text-left">
-        <h1 className="text-2xl font-bold text-white m-0 mb-2 tracking-tight">Reset Password</h1>
-        <p className="text-sm text-[#a0a0a0] m-0 leading-relaxed">Enter your email to receive a password reset link</p>
+      <div style={{ marginBottom: 20 }}>
+        <h1 style={{ fontFamily: 'var(--font-display)', fontSize: 25, fontWeight: 700, color: 'var(--text)', margin: '0 0 6px' }}>
+          Reset Password
+        </h1>
+        <p style={{ fontSize: 13.5, color: 'var(--muted)', margin: 0 }}>
+          Enter your email to receive a password reset link
+        </p>
       </div>
 
       {error && (
-        <div className="bg-red-500/10 border border-red-500/20 text-red-400 p-3 rounded-lg text-sm mb-4 flex items-center gap-2">
-          <i className="ti ti-alert-circle text-base" />
+        <div
+          role="alert"
+          style={{
+            background: 'color-mix(in oklab, var(--coral) 16%, transparent)',
+            border: '1px solid color-mix(in oklab, var(--coral) 35%, transparent)',
+            color: 'var(--bad)',
+            padding: '10px 14px',
+            borderRadius: 14,
+            marginBottom: 14,
+            fontSize: 13,
+            display: 'flex',
+            alignItems: 'center',
+            gap: 8,
+          }}
+        >
+          <AlertCircle size={15} />
           <span>{error}</span>
         </div>
       )}
 
       {status && (
-        <div className="bg-white/10 border border-white/20 text-white p-3 rounded-lg text-sm mb-4 flex items-center gap-2">
-          <i className="ti ti-check text-base" />
+        <div
+          role="status"
+          style={{
+            background: 'var(--brand-bg)',
+            border: '1px solid var(--brand-border)',
+            color: 'var(--good)',
+            padding: '10px 14px',
+            borderRadius: 14,
+            marginBottom: 14,
+            fontSize: 13,
+            display: 'flex',
+            alignItems: 'center',
+            gap: 8,
+          }}
+        >
+          <Check size={15} />
           <span>{status}</span>
         </div>
       )}
 
-      <form onSubmit={handleSubmit} className="w-full flex flex-col gap-4">
-        <div className="flex flex-col gap-1.5">
-          <label className="text-[13px] text-[#a0a0a0]" htmlFor="email-input">Email address</label>
-          <div className="relative flex items-center group">
-            <i className="ti ti-mail absolute left-3.5 text-[#666] text-base pointer-events-none group-focus-within:text-white transition-colors" />
+      <form onSubmit={handleSubmit} style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+        <div className="sylva-field">
+          <label className="sylva-field__label" htmlFor="email-input">
+            Email address
+          </label>
+          <div style={{ position: 'relative', display: 'flex', alignItems: 'center' }}>
+            <Mail size={15} style={{ position: 'absolute', left: 14, color: 'var(--faint)', pointerEvents: 'none' }} />
             <input
               id="email-input"
               type="email"
@@ -60,7 +95,7 @@ export default function ForgotPassword() {
               value={email}
               onChange={(e) => setEmail(e.target.value)}
               placeholder="name@company.com"
-              className="pl-10"
+              style={{ width: '100%', paddingLeft: 40 }}
             />
           </div>
         </div>
@@ -68,26 +103,25 @@ export default function ForgotPassword() {
         <button
           type="submit"
           disabled={isSubmitting || !email}
-          className="w-full h-11 border-none rounded-lg bg-white text-zinc-950 text-sm font-semibold cursor-pointer transition-all flex items-center justify-center hover:not-disabled:bg-zinc-200 disabled:opacity-50 disabled:cursor-not-allowed shadow-sm mt-2"
+          className="sylva-btn sylva-btn--primary"
+          style={{ width: '100%', height: 44 }}
         >
           {isSubmitting ? (
-            <div className="flex items-center gap-2 text-zinc-950">
-              <i className="ti ti-loader animate-spin" />
+            <>
+              <Loader2 size={16} className="animate-spin" />
               <span>Sending link...</span>
-            </div>
+            </>
           ) : (
             <span>Send Reset Link</span>
           )}
         </button>
       </form>
 
-      <div className="mt-8 flex flex-col items-center gap-4">
-        <div className="flex gap-1.5 text-[13px]">
-          <span className="text-[#888]">Remember your password?</span>
-          <Link to="/login" className="text-white no-underline transition-colors hover:underline font-medium">
-            Sign in
-          </Link>
-        </div>
+      <div style={{ marginTop: 22, textAlign: 'center', fontSize: 13, color: 'var(--muted)' }}>
+        Remember your password?{' '}
+        <Link to="/login" style={{ color: 'var(--brand)', fontWeight: 650 }}>
+          Sign in
+        </Link>
       </div>
     </AuthFrame>
   );

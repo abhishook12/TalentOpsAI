@@ -89,43 +89,46 @@ export default function DeviceActionModal({ isOpen, onClose, onConfirm, actionTy
 
   const isValid = !config.requireReason || reason.trim().length > 0
 
+  const isDangerAction = actionType === 'Blocked' || actionType === 'Terminate'
+  const accentColor = isDangerAction ? 'var(--bad)' : 'var(--brand)'
+
   return (
     <>
-      <div 
-        className="fixed inset-0 z-50 bg-black/60 flex items-center justify-center p-4 animate-in fade-in duration-200"
-        style={{ backdropFilter: 'blur(4px)' }}
+      <div
+        className="fixed inset-0 z-50 flex items-center justify-center p-4 animate-in fade-in duration-200"
+        style={{ background: 'var(--scrim)', backdropFilter: 'blur(6px)' }}
         onClick={onClose}
       >
-        <div 
-          className="bg-[var(--main-bg)] border border-[var(--card-border)] rounded-xl shadow-2xl max-w-md w-full animate-in zoom-in-95 duration-200"
+        <div
+          className="sylva-card max-w-md w-full animate-in zoom-in-95 duration-200"
+          style={{ background: 'var(--float)', border: '1px solid var(--line)', padding: 0, overflow: 'hidden' }}
           onClick={e => e.stopPropagation()}
         >
-          <div className="p-6 border-b border-[var(--card-border)] flex items-start gap-4">
-            <div className="p-3 rounded-full" style={{ background: `color-mix(in srgb, ${config.color} 15%, transparent)` }}>
-              <Icon size={24} style={{ color: config.color }} />
+          <div className="p-6 flex items-start gap-4" style={{ borderBottom: '1px solid var(--line)' }}>
+            <div className="p-3 rounded-full" style={{ background: `color-mix(in srgb, ${accentColor} 14%, transparent)`, border: `1px solid color-mix(in srgb, ${accentColor} 28%, transparent)` }}>
+              <Icon size={22} style={{ color: accentColor }} />
             </div>
-            <div className="flex-1 pt-1">
-              <h2 className="text-xl font-bold text-[var(--text-primary)]">
+            <div className="flex-1 pt-0.5">
+              <h2 className="text-lg font-bold" style={{ color: 'var(--text)' }}>
                 {config.title} {count > 1 ? `(${count} devices)` : ''}
               </h2>
-              <p className="text-sm text-[var(--text-secondary)] mt-1">{config.consequence}</p>
+              <p className="text-sm mt-1" style={{ color: 'var(--muted)' }}>{config.consequence}</p>
             </div>
           </div>
 
-          <div className="p-6 space-y-5 bg-[var(--surface-container)]">
+          <div className="p-6 space-y-5">
             
             {config.showDuration && (
               <div>
-                <label className="block text-xs font-bold text-[var(--text-secondary)] uppercase tracking-wider mb-2">Trust Duration</label>
+                <label className="block text-xs font-bold uppercase tracking-wider mb-2" style={{ color: 'var(--faint)' }}>Trust Duration</label>
                 <div className="flex gap-2">
                   {['30', '90', '365', 'permanent'].map(val => (
                     <button
                       key={val}
+                      type="button"
                       onClick={() => setDuration(val)}
-                      className={`flex-1 py-1.5 text-xs font-bold rounded-md border transition-colors ${
-                        duration === val 
-                          ? 'bg-[var(--text-primary)] text-[var(--main-bg)] border-[var(--text-primary)]' 
-                          : 'bg-[var(--surface-container-high)] text-[var(--text-secondary)] border-[var(--card-border)] hover:text-[var(--text-primary)]'
+                      className={`sylva-btn sylva-btn--sm flex-1 justify-center ${
+                        duration === val ? 'sylva-btn--primary' : 'sylva-btn--glass'
                       }`}
                     >
                       {val === 'permanent' ? 'Forever' : `${val} Days`}
@@ -136,28 +139,30 @@ export default function DeviceActionModal({ isOpen, onClose, onConfirm, actionTy
             )}
 
             {config.showTerminate && (
-              <label className="flex items-center gap-3 p-3 rounded-lg border border-[var(--card-border-strong)] bg-[var(--surface-container-highest)] cursor-pointer hover:bg-[var(--surface-container-high)]">
-                <input 
-                  type="checkbox" 
+              <label className="flex items-center gap-3 p-3 rounded-xl cursor-pointer" style={{ border: '1px solid var(--line)', background: 'var(--well)' }}>
+                <input
+                  type="checkbox"
                   checked={terminateSessions}
                   onChange={e => setTerminateSessions(e.target.checked)}
-                  className="w-4 h-4 rounded border-[var(--card-border-strong)] bg-[var(--main-bg)] text-[var(--brand-strong)] focus:ring-[var(--brand-strong)]"
+                  className="w-4 h-4 rounded"
                 />
-                <span className="text-sm font-semibold text-[var(--text-primary)]">Terminate active sessions immediately</span>
+                <span className="text-sm font-semibold" style={{ color: 'var(--text)' }}>Terminate active sessions immediately</span>
               </label>
             )}
 
             <div>
-              <label className="flex items-center justify-between text-xs font-bold text-[var(--text-secondary)] uppercase tracking-wider mb-2">
-                Reason {config.requireReason ? <span className="text-[var(--brand-strong)]">*Required</span> : '(Optional)'}
+              <label className="flex items-center justify-between text-xs font-bold uppercase tracking-wider mb-2" style={{ color: 'var(--faint)' }}>
+                Reason {config.requireReason ? <span style={{ color: 'var(--bad)' }}>*Required</span> : '(Optional)'}
               </label>
               
               <div className="flex flex-wrap gap-2 mb-3">
                 {REASON_PRESETS.map(preset => (
                   <button
                     key={preset}
+                    type="button"
                     onClick={() => setReason(preset)}
-                    className="px-2 py-1 text-[11px] font-semibold rounded-full border border-[var(--card-border-strong)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:border-[var(--text-muted)] bg-[var(--surface-container-high)] transition-colors"
+                    className="sylva-btn sylva-btn--sm sylva-btn--glass"
+                    style={{ fontSize: 11.5 }}
                   >
                     {preset}
                   </button>
@@ -169,28 +174,26 @@ export default function DeviceActionModal({ isOpen, onClose, onConfirm, actionTy
                 onChange={e => setReason(e.target.value)}
                 placeholder="Type additional details here..."
                 rows={3}
-                className="w-full bg-[var(--bg-surface)] border border-[var(--card-border-strong)] rounded-lg p-3 text-sm text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:outline-none focus:border-[var(--text-muted)] resize-none"
+                className="sylva-input w-full p-3 text-sm resize-none"
+                style={{ minHeight: 84 }}
               />
             </div>
           </div>
 
-          <div className="p-4 border-t border-[var(--card-border)] flex gap-3">
+          <div className="p-4 flex gap-3" style={{ borderTop: '1px solid var(--line)', background: 'var(--well)' }}>
             <button
+              type="button"
               onClick={onClose}
-              className="flex-1 px-4 py-2 rounded-lg font-bold text-sm bg-[var(--surface-container)] border border-[var(--card-border)] text-[var(--text-primary)] hover:bg-[var(--surface-container-highest)]"
+              className="sylva-btn sylva-btn--glass flex-1 justify-center"
             >
               Cancel
             </button>
             <button
+              type="button"
               onClick={handleConfirm}
               disabled={!isValid}
-              className="flex-1 px-4 py-2 rounded-lg font-bold text-sm transition-all text-white flex justify-center items-center gap-2"
-              style={{
-                background: isValid ? config.color : 'var(--surface-container-highest)',
-                color: isValid ? (config.color === 'var(--text-primary)' ? 'var(--main-bg)' : '#fff') : 'var(--text-muted)',
-                opacity: isValid ? 1 : 0.6,
-                cursor: isValid ? 'pointer' : 'not-allowed'
-              }}
+              className={`sylva-btn flex-1 justify-center ${isDangerAction ? 'sylva-btn--danger' : 'sylva-btn--primary'}`}
+              style={{ opacity: isValid ? 1 : 0.5 }}
             >
               Confirm {actionType}
             </button>

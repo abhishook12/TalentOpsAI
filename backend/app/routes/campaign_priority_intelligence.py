@@ -11,9 +11,14 @@ from typing import Dict, Any, List
 
 from ..database import get_db
 from ..services.campaign_priority_intelligence_service import campaign_priority_service
+from ..services.auth_service import get_current_user_from_request
 from ..models.models import Recruiter, Company
 
-router = APIRouter(prefix="/api/campaigns/priority-intelligence", tags=["Campaign Priority Intelligence"])
+router = APIRouter(
+    prefix="/api/campaigns/priority-intelligence",
+    tags=["Campaign Priority Intelligence"],
+    dependencies=[Depends(get_current_user_from_request)],
+)
 
 
 @router.post("/sync", response_model=Dict[str, Any])

@@ -204,7 +204,21 @@ def _check_account_health(sender_account_id: int, user_id: int) -> tuple[bool, s
             else:
                 account = db.query(ConnectedEmailAccount).filter(ConnectedEmailAccount.user_id == user_id).first()
                 
-        if not account or account.status != "connected":
+        if not account:
+            return False, "Email account not connected"
+        if account.provider == "google":
+            if account.status in ("needs_reauth", "expired"):
+                return False, "Google authorization expired — click Reconnect Google to re-authorize your Gmail account"
+            if account.status != "connected":
+                return False, "Google email account not connected"
+        elif account.status != "connected":
+            # Allow microsoft/outlook if local Outlook COM is available
+            if account.provider in ("microsoft", "outlook"):
+                try:
+                    import win32com.client
+                    return True, "healthy (local outlook com fallback)"
+                except Exception:
+                    pass
             return False, "Email account not connected"
         if account.provider in ("microsoft", "outlook"):
             if account.smtp_host and account.smtp_pass:
@@ -299,8 +313,15 @@ MSAL_TENANT_ID = os.getenv("MSAL_TENANT_ID", "common")
 from ..config import GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET
 
 def _refresh_google_token(account) -> str:
+    """Attempt to refresh the Google OAuth access token using the stored refresh token.
+    
+    Returns the new access token on success, or None on failure.
+    On invalid_grant (revoked/expired refresh token), marks the account as needs_reauth
+    so the user is prompted to reconnect their Google account.
+    """
     from ..database import SessionLocal
     if not account.refresh_token:
+        logger.warning(f"[GOOGLE REFRESH] Account {account.account_id} ({account.email_address}) has no refresh token — cannot refresh.")
         return None
     token_url = "https://oauth2.googleapis.com/token"
     data = {
@@ -322,14 +343,46 @@ def _refresh_google_token(account) -> str:
                     fresh.access_token = new_access
                     if new_refresh:
                         fresh.refresh_token = new_refresh
+                    # Mark healthy on successful refresh
+                    fresh.status = "connected"
+                    fresh.health_status = "healthy"
                     db.commit()
             # Update the in-memory object too for the current request
             account.access_token = new_access
             if new_refresh:
                 account.refresh_token = new_refresh
+            account.status = "connected"
+            account.health_status = "healthy"
+            logger.info(f"[GOOGLE REFRESH] Token refreshed successfully for {account.email_address}")
             return new_access
-    except Exception:
-        pass
+        else:
+            # Inspect the error response
+            try:
+                err_json = r.json()
+                err_code = err_json.get("error", "")
+            except Exception:
+                err_code = ""
+            
+            if err_code == "invalid_grant":
+                # Refresh token has been revoked or has expired — user must re-authenticate
+                logger.error(
+                    f"[GOOGLE REFRESH] invalid_grant for account {account.account_id} ({account.email_address}). "
+                    f"Refresh token has been revoked. Marking account as needs_reauth."
+                )
+                with SessionLocal() as db:
+                    fresh = db.query(type(account)).filter_by(account_id=account.account_id).first()
+                    if fresh:
+                        fresh.status = "needs_reauth"
+                        fresh.health_status = "error"
+                        db.commit()
+                account.status = "needs_reauth"
+                account.health_status = "error"
+            else:
+                logger.error(
+                    f"[GOOGLE REFRESH] Token refresh HTTP {r.status_code} for {account.email_address}: {r.text[:200]}"
+                )
+    except Exception as e:
+        logger.error(f"[GOOGLE REFRESH] Exception refreshing token for {account.email_address}: {e}")
     return None
 
 def _refresh_msal_token(account) -> str:
@@ -495,7 +548,11 @@ async def _send_email_via_provider(sender_account_id: int, user_id: int, payload
                         new_token = _refresh_msal_token(account)
                         if new_token:
                             return _do_request(retry_auth=False)
-                        return False, "Token expired", "auth_expired"
+                        logger.warning(f"[SEND] MSAL token expired/unrefreshable for {account.email_address} — falling back to Local Outlook COM")
+                        com_ok, com_err = _send_via_local_outlook_com(payload)
+                        if com_ok:
+                            return True, None, None
+                        return False, f"Microsoft token expired and Outlook COM fallback failed: {com_err}", "auth_expired"
                     if resp.ok or resp.status_code == 202:
                         return True, None, None
                     else:
@@ -544,7 +601,11 @@ async def _send_email_via_provider(sender_account_id: int, user_id: int, payload
                             new_token = _refresh_google_token(account)
                             if new_token:
                                 return _do_request(retry_auth=False)
-                            return False, "Google token expired", "auth_expired"
+                            # Determine if it's revoked or just expired
+                            reauth_needed = getattr(account, 'status', '') == 'needs_reauth'
+                            if reauth_needed:
+                                return False, "Google token expired — reconnect your Google account in Settings → Email Accounts", "auth_revoked"
+                            return False, "Google token expired — please reconnect your Google account", "auth_expired"
                         if resp.ok:
                             return True, None, None
                         else:

@@ -1,5 +1,6 @@
 import { toast } from 'react-hot-toast'
 import React, { useEffect, useMemo, useRef, useState, memo, useCallback } from 'react'
+import { useLocation } from '@tanstack/react-router'
 import { createPortal } from 'react-dom'
 import { Pencil, FileText, Download, FolderPlus, Mail, X } from 'lucide-react'
 import api, { getErrorMessage } from '../services/api'
@@ -141,6 +142,17 @@ const _dirStatesCache = new Map()
 const _dirRecruitersCache = new Map()
 
 export default function Directory() {
+  const location = useLocation()
+  const urlCompanyParam = useMemo(() => {
+    try {
+      const sp = new URLSearchParams(location.search || window.location.search || '')
+      return (sp.get('company') || '').trim()
+    } catch {
+      return ''
+    }
+  }, [location.search])
+  const pendingAutoSelectRef = useRef('')
+
   const [companyQuery, setCompanyQuery] = useSessionState('dir_companyQuery', '')
   const [debouncedCompanyQuery, setDebouncedCompanyQuery] = useState(companyQuery)
   const [companies, setCompanies] = useState(() => {
@@ -267,6 +279,37 @@ export default function Directory() {
       controller.abort()
     }
   }, [debouncedCompanyQuery, setToast])
+
+  // When arriving from Dashboard company card (?company=...), replace stale selections and auto-select target company
+  useEffect(() => {
+    if (!urlCompanyParam) return
+    const targetLower = urlCompanyParam.toLowerCase()
+    pendingAutoSelectRef.current = targetLower
+    setCompanyQuery(urlCompanyParam)
+    setDebouncedCompanyQuery(urlCompanyParam)
+    setSelectedCompany(null)
+    setSelectedState(null)
+    setStateQuery('')
+    setRecruiterQuery('')
+    setDebouncedRecruiterQuery('')
+    setCompanyStates([])
+    setRecruiters([])
+    setSelectedRecruiters(new Map())
+    setPage(1)
+  }, [urlCompanyParam])
+
+  useEffect(() => {
+    if (!companiesReady || !pendingAutoSelectRef.current || !companies.length) return
+    const target = pendingAutoSelectRef.current
+    const match =
+      companies.find((c) => (c.company_name || '').trim().toLowerCase() === target) ||
+      companies.find((c) => (c.company_name || '').trim().toLowerCase().includes(target)) ||
+      companies[0]
+    if (match) {
+      pendingAutoSelectRef.current = ''
+      setSelectedCompany(match)
+    }
+  }, [companies, companiesReady, setSelectedCompany])
 
   // A selected company is persisted across visits. Validate it against the
   // current canonical catalogue before starting state/recruiter drill-downs,
@@ -810,7 +853,7 @@ export default function Directory() {
         <SylvaCard
           title="3. Recruiters"
           subtitle={selectedCompanyName ? `${selectedCompanyName} · ${activeFilterLabel}` : 'Select a company to load recruiters.'}
-          actions={<SylvaBadge tone="neutral">{recruitersTotal.toLocaleString()} recruiters</SylvaBadge>}
+          actions={<SylvaBadge tone="neutral">{recruitersLoading ? 'Loading...' : `${recruitersTotal.toLocaleString()} recruiters`}</SylvaBadge>}
           style={{ minHeight: 0, display: 'flex', flexDirection: 'column', gap: 10, padding: 16 }}
         >
           <input
@@ -883,7 +926,7 @@ export default function Directory() {
           {selectedCompany && (
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 10, fontSize: 12, color: 'var(--text-muted)', flexWrap: 'wrap' }}>
               <div>
-                Page {page} / {totalPages}
+                {recruitersLoading ? 'Loading pages...' : `Page ${page} / ${totalPages}`}
                 {selectedCount ? ` · ${selectedCount} selected` : ''}
               </div>
               <div style={{ display: 'flex', gap: 8 }}>

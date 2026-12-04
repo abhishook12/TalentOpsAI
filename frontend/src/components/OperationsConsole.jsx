@@ -58,14 +58,14 @@ export default function OperationsConsole() {
         <ShellCard title="Fleet Queue Backlog">
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
             <div>
-              <div style={{ fontSize: 26, fontWeight: 800, color: data?.queue_backlog_depth > 50 ? '#d4d4d8' : '#e4e4e7' }}>
+              <div style={{ fontSize: 26, fontWeight: 800, color: data?.queue_backlog_depth > 50 ? 'var(--warning)' : 'var(--text-primary)' }}>
                 <AnimatedNumber value={data?.queue_backlog_depth || 0} />
               </div>
               <div style={{ fontSize: 11, color: 'var(--text-secondary)', marginTop: 4 }}>
                 Pending staging observations
               </div>
             </div>
-            <div style={{ width: 42, height: 42, borderRadius: 10, background: 'rgba(228, 228, 231, 0.15)', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#e4e4e7' }}>
+            <div style={{ width: 42, height: 42, borderRadius: 10, background: 'var(--well)', border: '1px solid var(--card-border)', display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'var(--text-primary)' }}>
               <Server size={20} />
             </div>
           </div>
@@ -74,14 +74,14 @@ export default function OperationsConsole() {
         <ShellCard title="Sync Success Rate">
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
             <div>
-              <div style={{ fontSize: 26, fontWeight: 800, color: '#ffffff' }}>
+              <div style={{ fontSize: 26, fontWeight: 800, color: 'var(--good)' }}>
                 {data?.sync_success_rate || 99.1}%
               </div>
               <div style={{ fontSize: 11, color: 'var(--text-secondary)', marginTop: 4 }}>
                 Acknowledged delta packets
               </div>
             </div>
-            <div style={{ width: 42, height: 42, borderRadius: 10, background: 'rgba(255, 255, 255, 0.08)', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#ffffff' }}>
+            <div style={{ width: 42, height: 42, borderRadius: 10, background: 'var(--brand-bg)', border: '1px solid var(--brand-border)', display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'var(--good)' }}>
               <CheckCircle2 size={20} />
             </div>
           </div>
@@ -90,14 +90,14 @@ export default function OperationsConsole() {
         <ShellCard title="Avg Sync Latency">
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
             <div>
-              <div style={{ fontSize: 26, fontWeight: 800, color: '#a1a1aa' }}>
+              <div style={{ fontSize: 26, fontWeight: 800, color: 'var(--sky)' }}>
                 {data?.avg_sync_latency_sec || 1.4}s
               </div>
               <div style={{ fontSize: 11, color: 'var(--text-secondary)', marginTop: 4 }}>
                 Edge packet delivery time
               </div>
             </div>
-            <div style={{ width: 42, height: 42, borderRadius: 10, background: 'rgba(161, 161, 170, 0.15)', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#a1a1aa' }}>
+            <div style={{ width: 42, height: 42, borderRadius: 10, background: 'color-mix(in oklab, var(--sky) 16%, transparent)', border: '1px solid color-mix(in oklab, var(--sky) 35%, transparent)', display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'var(--sky)' }}>
               <Clock size={20} />
             </div>
           </div>
@@ -106,14 +106,14 @@ export default function OperationsConsole() {
         <ShellCard title="Active Edge Nodes">
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
             <div>
-              <div style={{ fontSize: 26, fontWeight: 800, color: '#d4d4d8' }}>
+              <div style={{ fontSize: 26, fontWeight: 800, color: 'var(--brand)' }}>
                 {data?.active_nodes_count || 0} / {data?.total_nodes_count || 0}
               </div>
               <div style={{ fontSize: 11, color: 'var(--text-secondary)', marginTop: 4 }}>
                 Scout 2.0 instances online
               </div>
             </div>
-            <div style={{ width: 42, height: 42, borderRadius: 10, background: 'rgba(212, 212, 216, 0.15)', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#d4d4d8' }}>
+            <div style={{ width: 42, height: 42, borderRadius: 10, background: 'var(--brand-bg)', border: '1px solid var(--brand-border)', display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'var(--brand)' }}>
               <Activity size={20} />
             </div>
           </div>
@@ -121,21 +121,16 @@ export default function OperationsConsole() {
       </div>
 
       {/* Remote Kill Switches Card */}
-      <div style={{
-        background: '#09090b',
-        border: '1px solid #232326',
-        borderRadius: 12,
-        padding: 20,
-      }}>
+      <div className="sylva-card" style={{ padding: 20 }}>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 16 }}>
           <div>
             <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-              <Power size={18} color="#e41937" />
-              <h4 style={{ margin: 0, fontSize: 15, fontWeight: 800, color: '#fafafa' }}>
+              <Power size={18} color="var(--bad)" />
+              <h4 style={{ margin: 0, fontSize: 15, fontWeight: 800, color: 'var(--text-primary)' }}>
                 Fleet Operations & Remote Kill Switches
               </h4>
             </div>
-            <p style={{ margin: '4px 0 0', fontSize: 11, color: '#a1a1aa' }}>
+            <p style={{ margin: '4px 0 0', fontSize: 11, color: 'var(--text-muted)' }}>
               Instantly control remote edge subsystems across all connected user instances without client redeployment.
             </p>
           </div>
@@ -144,32 +139,33 @@ export default function OperationsConsole() {
           </Badge>
         </div>
 
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: 14 }}>
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))', gap: 14 }}>
           {/* Switch 1: Capture Engine */}
           <div style={{
-            background: '#070d1e',
-            border: `1px solid ${killSwitches.capture_engine_enabled ? '#27272a' : '#7f1d1d'}`,
-            borderRadius: 10,
+            background: 'var(--well)',
+            border: `1px solid ${killSwitches.capture_engine_enabled ? 'var(--card-border)' : 'color-mix(in oklab, var(--coral) 45%, transparent)'}`,
+            borderRadius: 14,
             padding: 16,
             display: 'flex',
             justifyContent: 'space-between',
             alignItems: 'center',
           }}>
             <div>
-              <div style={{ fontWeight: 700, color: '#fafafa', fontSize: 13, display: 'flex', alignItems: 'center', gap: 6 }}>
+              <div style={{ fontWeight: 700, color: 'var(--text-primary)', fontSize: 13, display: 'flex', alignItems: 'center', gap: 6 }}>
                 <span>Screen Capture Engine</span>
                 <span style={{
                   fontSize: 10,
-                  padding: '1px 6px',
-                  borderRadius: 4,
-                  background: killSwitches.capture_engine_enabled ? 'rgba(255, 255, 255, 0.08)' : 'rgba(239,68,68,0.2)',
-                  color: killSwitches.capture_engine_enabled ? '#ffffff' : '#e41937',
+                  padding: '2px 7px',
+                  borderRadius: 999,
+                  background: killSwitches.capture_engine_enabled ? 'var(--brand-bg)' : 'color-mix(in oklab, var(--coral) 18%, transparent)',
+                  color: killSwitches.capture_engine_enabled ? 'var(--good)' : 'var(--bad)',
+                  border: `1px solid ${killSwitches.capture_engine_enabled ? 'var(--brand-border)' : 'color-mix(in oklab, var(--coral) 38%, transparent)'}`,
                   fontWeight: 800,
                 }}>
                   {killSwitches.capture_engine_enabled ? 'ENABLED' : 'PAUSED'}
                 </span>
               </div>
-              <div style={{ fontSize: 11, color: '#a1a1aa', marginTop: 4 }}>
+              <div style={{ fontSize: 11, color: 'var(--text-muted)', marginTop: 4 }}>
                 Win32 visual window tracking & OCR
               </div>
             </div>
@@ -179,9 +175,9 @@ export default function OperationsConsole() {
               style={{
                 padding: '6px 14px',
                 borderRadius: 6,
-                border: 'none',
-                background: killSwitches.capture_engine_enabled ? '#e41937' : '#ffffff',
-                color: '#fff',
+                border: killSwitches.capture_engine_enabled ? '1px solid color-mix(in oklab, var(--coral) 40%, transparent)' : '1px solid var(--brand-border)',
+                background: killSwitches.capture_engine_enabled ? 'color-mix(in oklab, var(--coral) 18%, transparent)' : 'var(--accent)',
+                color: killSwitches.capture_engine_enabled ? 'var(--bad)' : 'var(--on-accent)',
                 fontSize: 11,
                 fontWeight: 700,
                 cursor: 'pointer',
@@ -193,29 +189,30 @@ export default function OperationsConsole() {
 
           {/* Switch 2: Sync & Ingestion */}
           <div style={{
-            background: '#070d1e',
-            border: `1px solid ${killSwitches.sync_enabled ? '#27272a' : '#7f1d1d'}`,
-            borderRadius: 10,
+            background: 'var(--well)',
+            border: `1px solid ${killSwitches.sync_enabled ? 'var(--card-border)' : 'color-mix(in oklab, var(--coral) 45%, transparent)'}`,
+            borderRadius: 14,
             padding: 16,
             display: 'flex',
             justifyContent: 'space-between',
             alignItems: 'center',
           }}>
             <div>
-              <div style={{ fontWeight: 700, color: '#fafafa', fontSize: 13, display: 'flex', alignItems: 'center', gap: 6 }}>
+              <div style={{ fontWeight: 700, color: 'var(--text-primary)', fontSize: 13, display: 'flex', alignItems: 'center', gap: 6 }}>
                 <span>Fleet Ingestion Sync</span>
                 <span style={{
                   fontSize: 10,
-                  padding: '1px 6px',
-                  borderRadius: 4,
-                  background: killSwitches.sync_enabled ? 'rgba(255, 255, 255, 0.08)' : 'rgba(239,68,68,0.2)',
-                  color: killSwitches.sync_enabled ? '#ffffff' : '#e41937',
+                  padding: '2px 7px',
+                  borderRadius: 999,
+                  background: killSwitches.sync_enabled ? 'var(--brand-bg)' : 'color-mix(in oklab, var(--coral) 18%, transparent)',
+                  color: killSwitches.sync_enabled ? 'var(--good)' : 'var(--bad)',
+                  border: `1px solid ${killSwitches.sync_enabled ? 'var(--brand-border)' : 'color-mix(in oklab, var(--coral) 38%, transparent)'}`,
                   fontWeight: 800,
                 }}>
                   {killSwitches.sync_enabled ? 'ENABLED' : 'PAUSED'}
                 </span>
               </div>
-              <div style={{ fontSize: 11, color: '#a1a1aa', marginTop: 4 }}>
+              <div style={{ fontSize: 11, color: 'var(--text-muted)', marginTop: 4 }}>
                 Local SQLite buffer queue upload to cloud
               </div>
             </div>
@@ -224,10 +221,10 @@ export default function OperationsConsole() {
               onClick={() => handleToggleKillSwitch('sync_enabled', killSwitches.sync_enabled)}
               style={{
                 padding: '6px 14px',
-                borderRadius: 6,
-                border: 'none',
-                background: killSwitches.sync_enabled ? '#e41937' : '#ffffff',
-                color: '#fff',
+                borderRadius: 999,
+                border: killSwitches.sync_enabled ? '1px solid color-mix(in oklab, var(--coral) 40%, transparent)' : '1px solid var(--brand-border)',
+                background: killSwitches.sync_enabled ? 'color-mix(in oklab, var(--coral) 18%, transparent)' : 'var(--accent)',
+                color: killSwitches.sync_enabled ? 'var(--bad)' : 'var(--on-accent)',
                 fontSize: 11,
                 fontWeight: 700,
                 cursor: 'pointer',
@@ -239,29 +236,30 @@ export default function OperationsConsole() {
 
           {/* Switch 3: AI Signals & Enrichment */}
           <div style={{
-            background: '#070d1e',
-            border: `1px solid ${killSwitches.ai_signals_enabled ? '#27272a' : '#7f1d1d'}`,
-            borderRadius: 10,
+            background: 'var(--well)',
+            border: `1px solid ${killSwitches.ai_signals_enabled ? 'var(--card-border)' : 'color-mix(in oklab, var(--coral) 45%, transparent)'}`,
+            borderRadius: 14,
             padding: 16,
             display: 'flex',
             justifyContent: 'space-between',
             alignItems: 'center',
           }}>
             <div>
-              <div style={{ fontWeight: 700, color: '#fafafa', fontSize: 13, display: 'flex', alignItems: 'center', gap: 6 }}>
+              <div style={{ fontWeight: 700, color: 'var(--text-primary)', fontSize: 13, display: 'flex', alignItems: 'center', gap: 6 }}>
                 <span>AI Signals & Delta Inference</span>
                 <span style={{
                   fontSize: 10,
-                  padding: '1px 6px',
-                  borderRadius: 4,
-                  background: killSwitches.ai_signals_enabled ? 'rgba(255, 255, 255, 0.08)' : 'rgba(239,68,68,0.2)',
-                  color: killSwitches.ai_signals_enabled ? '#ffffff' : '#e41937',
+                  padding: '2px 7px',
+                  borderRadius: 999,
+                  background: killSwitches.ai_signals_enabled ? 'var(--brand-bg)' : 'color-mix(in oklab, var(--coral) 18%, transparent)',
+                  color: killSwitches.ai_signals_enabled ? 'var(--good)' : 'var(--bad)',
+                  border: `1px solid ${killSwitches.ai_signals_enabled ? 'var(--brand-border)' : 'color-mix(in oklab, var(--coral) 38%, transparent)'}`,
                   fontWeight: 800,
                 }}>
                   {killSwitches.ai_signals_enabled ? 'ENABLED' : 'PAUSED'}
                 </span>
               </div>
-              <div style={{ fontSize: 11, color: '#a1a1aa', marginTop: 4 }}>
+              <div style={{ fontSize: 11, color: 'var(--text-muted)', marginTop: 4 }}>
                 Intent detection & career velocity scoring
               </div>
             </div>
@@ -270,10 +268,10 @@ export default function OperationsConsole() {
               onClick={() => handleToggleKillSwitch('ai_signals_enabled', killSwitches.ai_signals_enabled)}
               style={{
                 padding: '6px 14px',
-                borderRadius: 6,
-                border: 'none',
-                background: killSwitches.ai_signals_enabled ? '#e41937' : '#ffffff',
-                color: '#fff',
+                borderRadius: 999,
+                border: killSwitches.ai_signals_enabled ? '1px solid color-mix(in oklab, var(--coral) 40%, transparent)' : '1px solid var(--brand-border)',
+                background: killSwitches.ai_signals_enabled ? 'color-mix(in oklab, var(--coral) 18%, transparent)' : 'var(--accent)',
+                color: killSwitches.ai_signals_enabled ? 'var(--bad)' : 'var(--on-accent)',
                 fontSize: 11,
                 fontWeight: 700,
                 cursor: 'pointer',
@@ -286,10 +284,7 @@ export default function OperationsConsole() {
       </div>
 
       {/* Security, DLP & Zero Secrets Architecture Card */}
-      <div style={{
-        background: 'linear-gradient(135deg, #121214 0%, #161618 100%)',
-        border: '1px solid var(--card-border)',
-        borderRadius: 12,
+      <div className="sylva-card" style={{
         padding: 18,
         display: 'flex',
         alignItems: 'flex-start',
@@ -298,12 +293,13 @@ export default function OperationsConsole() {
         <div style={{
           width: 36,
           height: 36,
-          borderRadius: 8,
-          background: 'rgba(161, 161, 170, 0.2)',
+          borderRadius: 10,
+          background: 'var(--brand-bg)',
+          border: '1px solid var(--brand-border)',
           display: 'flex',
           alignItems: 'center',
           justifyContent: 'center',
-          color: '#a1a1aa',
+          color: 'var(--brand)',
           flexShrink: 0,
           marginTop: 2,
         }}>
@@ -313,7 +309,7 @@ export default function OperationsConsole() {
           <div style={{ fontWeight: 800, fontSize: 13, color: 'var(--text-primary)' }}>
             Scout 2.0 Enterprise Privacy & Boundary Guardrails
           </div>
-          <div style={{ fontSize: 11, color: '#d4d4d8', marginTop: 4, lineHeight: 1.5 }}>
+          <div style={{ fontSize: 11, color: 'var(--text-secondary)', marginTop: 4, lineHeight: 1.5 }}>
             • <strong>Local Data Loss Prevention (DLP):</strong> Pre-upload regex scanning automatically masks credentials, private keys, and session tokens with <code>[REDACTED_SECRET]</code>.<br />
             • <strong>Scope-Aware Observation:</strong> Connectors strictly respect authorized profile views with zero DOM injection and zero bot automation.<br />
             • <strong>Cryptographic Provenance:</strong> Every observation packet carries a verifiable lineage signature for enterprise defense audits.

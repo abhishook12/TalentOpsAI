@@ -38,45 +38,40 @@ export default function DataIntelligence({ setToast }) {
 
   const statCards = [
     { label: 'Total Recruiters', value: stats?.total_recruiters, color: 'var(--brand)' },
-    { label: 'Profiles Processed', value: stats?.total_processed, color: '#d4d4d8' },
-    { label: 'Profiles Enriched', value: stats?.profiles_enriched, color: '#ffffff' },
-    { label: 'Duplicates Merged', value: stats?.duplicates_merged, color: '#e41937' },
-    { label: 'Domains Mapped', value: stats?.domains_mapped, color: '#ffffff' },
-    { label: 'Logos Assigned', value: stats?.logos_assigned, color: '#e4e4e7' },
-    { label: 'Needs Review', value: stats?.records_needing_review, color: '#e41937' },
-    { label: 'Avg Completeness', value: stats?.average_completeness != null ? `${stats.average_completeness}%` : null, color: 'var(--text-main)' },
+    { label: 'Profiles Processed', value: stats?.total_processed, color: 'var(--sky)' },
+    { label: 'Profiles Enriched', value: stats?.profiles_enriched, color: 'var(--good)' },
+    { label: 'Duplicates Merged', value: stats?.duplicates_merged, color: 'var(--bad)' },
+    { label: 'Domains Mapped', value: stats?.domains_mapped, color: 'var(--violet)' },
+    { label: 'Logos Assigned', value: stats?.logos_assigned, color: 'var(--sand)' },
+    { label: 'Needs Review', value: stats?.records_needing_review, color: 'var(--bad)' },
+    { label: 'Avg Completeness', value: stats?.average_completeness != null ? `${stats.average_completeness}%` : null, color: 'var(--text)' },
   ]
 
   return (
-    <div style={{
-      padding: '2rem',
-      maxWidth: '1200px',
-      margin: '0 auto',
-      animation: 'ccFadeUp 0.6s cubic-bezier(0.16, 1, 0.3, 1) forwards'
-    }}>
-      <div style={{ marginBottom: '2rem', display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: 12 }}>
+    <div className="page-enter" style={{ padding: '24px 16px', maxWidth: 1200, margin: '0 auto' }}>
+      <div style={{ marginBottom: '1.75rem', display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: 12 }}>
         <div>
-          <h1 style={{ margin: '0 0 0.5rem 0', color: 'var(--text-bright)' }}>Data Intelligence</h1>
-          <p style={{ margin: 0, color: 'var(--text-muted)' }}>Real-time metrics of the Sentinel Engine.</p>
+          <h1 style={{ margin: '0 0 0.4rem 0', color: 'var(--text)', fontSize: 26, fontWeight: 750 }}>Data Intelligence</h1>
+          <p style={{ margin: 0, color: 'var(--muted)' }}>Real-time metrics of the Sentinel Engine.</p>
         </div>
         {engineState && (
-          <div style={{ padding: '0.5rem 1rem', borderRadius: 8, background: 'var(--card-bg)', border: '1px solid var(--card-border)', fontSize: 13 }}>
-            <span style={{ color: 'var(--text-muted)' }}>Engine: </span>
-            <span style={{ color: engineState.status === 'Running' ? '#ffffff' : 'var(--text-secondary)', fontWeight: 600 }}>{engineState.status}</span>
+          <div className="sylva-card" style={{ padding: '8px 14px', fontSize: 13 }}>
+            <span style={{ color: 'var(--faint)' }}>Engine: </span>
+            <span style={{ color: engineState.status === 'Running' ? 'var(--brand)' : 'var(--muted)', fontWeight: 650 }}>{engineState.status}</span>
             {engineState.current_task && engineState.current_task !== 'No active task' && (
-              <span style={{ color: 'var(--text-muted)', marginLeft: 8 }}>— {engineState.current_task}</span>
+              <span style={{ color: 'var(--faint)', marginLeft: 8 }}>— {engineState.current_task}</span>
             )}
           </div>
         )}
       </div>
 
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '1.5rem' }}>
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: 16 }}>
         {statCards.map((card, i) => (
-          <div key={i} className="glass-panel" style={{ padding: '1.5rem' }}>
-            <div style={{ color: 'var(--text-muted)', fontSize: '0.85rem', textTransform: 'uppercase', letterSpacing: '1px', marginBottom: '1rem' }}>
+          <div key={i} className="sylva-card" style={{ padding: '20px 22px' }}>
+            <div style={{ color: 'var(--faint)', fontSize: 12, textTransform: 'uppercase', letterSpacing: '0.07em', marginBottom: 12, fontWeight: 650 }}>
               {card.label}
             </div>
-            <div style={{ fontSize: '2.5rem', fontWeight: 800, color: card.color }}>
+            <div style={{ fontSize: 34, fontWeight: 750, color: card.color }}>
               {card.value != null
                 ? (typeof card.value === 'string' ? card.value : card.value.toLocaleString())
                 : 0}

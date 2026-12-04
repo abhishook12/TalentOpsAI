@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { Code2, Loader2, Play } from 'lucide-react'
 import api from '../../services/api'
 import Section from './Section'
 import Badge from './Badge'
@@ -31,22 +32,23 @@ export default function SqlConsole() {
   const fmt = (n) => n?.toLocaleString?.() ?? '—';
 
   return (
-    <Section title="SQL Read Console" icon="ti-code" action={
+    <Section title="SQL Read Console" icon={Code2} action={
       <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
-        <Badge color="#ffffff">READ-ONLY</Badge>
-        <Badge color="#d4d4d8">SELECT only</Badge>
+        <Badge color="var(--brand)">READ-ONLY</Badge>
+        <Badge color="var(--muted)">SELECT only</Badge>
       </div>
     }>
       {/* Presets */}
       <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginBottom: 12 }}>
         {PRESET_QUERIES.map(q => (
-          <button key={q.label} onClick={() => setSql(q.sql)} style={{
-            background: 'var(--card-bg)', border: '1px solid var(--card-border)', color: 'var(--text-secondary)',
-            padding: '5px 12px', borderRadius: 6, fontSize: 11.5, cursor: 'pointer',
-          }}
-          onMouseEnter={e => { e.currentTarget.style.borderColor = '#e4e4e7'; e.currentTarget.style.color = '#e4e4e7' }}
-          onMouseLeave={e => { e.currentTarget.style.borderColor = '#27272a'; e.currentTarget.style.color = '#a1a1aa' }}
-          >{q.label}</button>
+          <button
+            key={q.label}
+            type="button"
+            onClick={() => setSql(q.sql)}
+            className="sylva-btn sylva-btn--sm sylva-btn--glass"
+          >
+            {q.label}
+          </button>
         ))}
       </div>
 
@@ -56,49 +58,50 @@ export default function SqlConsole() {
         onChange={e => setSql(e.target.value)}
         rows={5}
         style={{
-          width: '100%', fontFamily: "'DM Mono', monospace", fontSize: 12.5,
-          background: '#0b0b0c', border: '1px solid #27272a', color: '#e4e4e7',
-          borderRadius: 10, padding: 16, resize: 'vertical', outline: 'none',
+          width: '100%', fontFamily: 'var(--mono)', fontSize: 12.5,
+          background: 'var(--well)', border: '1px solid var(--line)', color: 'var(--text)',
+          borderRadius: 12, padding: 16, resize: 'vertical', outline: 'none',
           lineHeight: 1.7,
         }}
       />
 
       <div style={{ display: 'flex', gap: 10, marginTop: 10, alignItems: 'center' }}>
-        <button onClick={run} disabled={loading} style={{
-          background: loading ? '#27272a' : 'linear-gradient(135deg, #d4d4d8, #d4d4d8)',
-          color: 'var(--text-primary)', padding: '9px 22px', borderRadius: 8, fontSize: 13, fontWeight: 600,
-          border: 'none', cursor: loading ? 'not-allowed' : 'pointer', display: 'flex', alignItems: 'center', gap: 8,
-        }}>
-          {loading ? <i className="ti ti-loader" style={{ animation: 'spin 0.8s linear infinite' }} /> : <i className="ti ti-player-play" />}
+        <button
+          type="button"
+          onClick={run}
+          disabled={loading}
+          className="sylva-btn sylva-btn--primary"
+        >
+          {loading ? <Loader2 size={15} className="animate-spin" /> : <Play size={14} />}
           {loading ? 'Running...' : 'Run Query'}
         </button>
-        {result && <span style={{ fontSize: 11.5, color: '#71717a' }}>✓ {result.total} row{result.total !== 1 ? 's' : ''} in {result.query_ms}ms</span>}
+        {result && <span style={{ fontSize: 12, color: 'var(--muted)' }}>{result.total} row{result.total !== 1 ? 's' : ''} in {result.query_ms}ms</span>}
       </div>
 
       {error && (
-        <div style={{ marginTop: 12, background: '#300', border: '1px solid #7f1d1d', color: '#e41937', padding: '10px 14px', borderRadius: 8, fontSize: 12, fontFamily: "'DM Mono', monospace" }}>
-          ✗ {error}
+        <div style={{ marginTop: 12, background: 'color-mix(in srgb, var(--bad) 12%, transparent)', border: '1px solid color-mix(in srgb, var(--bad) 28%, transparent)', color: 'var(--bad)', padding: '10px 14px', borderRadius: 10, fontSize: 12, fontFamily: 'var(--mono)' }}>
+          {error}
         </div>
       )}
 
       {result && result.rows.length > 0 && (
         <div style={{ marginTop: 14, overflowX: 'auto' }}>
-          <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 12, fontFamily: "'DM Mono', monospace" }}>
+          <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 12, fontFamily: 'var(--mono)' }}>
             <thead>
-              <tr style={{ background: 'var(--panel-bg)' }}>
+              <tr style={{ background: 'var(--well)' }}>
                 {result.columns.map(c => (
-                  <th key={c} style={{ padding: '8px 14px', textAlign: 'left', color: '#e4e4e7', fontSize: 10.5, letterSpacing: '0.06em', textTransform: 'uppercase', borderBottom: '1px solid var(--card-border)', whiteSpace: 'nowrap' }}>{c}</th>
+                  <th key={c} style={{ padding: '8px 14px', textAlign: 'left', color: 'var(--text)', fontSize: 10.5, letterSpacing: '0.06em', textTransform: 'uppercase', borderBottom: '1px solid var(--line)', whiteSpace: 'nowrap' }}>{c}</th>
                 ))}
               </tr>
             </thead>
             <tbody>
               {result.rows.map((row, i) => (
-                <tr key={i} style={{ borderBottom: '1px solid var(--card-border)' }}
-                  onMouseEnter={e => e.currentTarget.style.background = '#1e1e22'}
-                  onMouseLeave={e => e.currentTarget.style.background = 'transparent'}
+                <tr key={i} style={{ borderBottom: '1px solid var(--line)' }}
+                  onMouseEnter={e => { e.currentTarget.style.background = 'var(--hover-bg)' }}
+                  onMouseLeave={e => { e.currentTarget.style.background = 'transparent' }}
                 >
                   {result.columns.map(c => (
-                    <td key={c} style={{ padding: '7px 14px', color: '#a1a1aa', maxWidth: 280, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                    <td key={c} style={{ padding: '7px 14px', color: 'var(--muted)', maxWidth: 280, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
                       {String(row[c] ?? '—')}
                     </td>
                   ))}
@@ -106,7 +109,7 @@ export default function SqlConsole() {
               ))}
             </tbody>
           </table>
-          {result.total > 200 && <div style={{ fontSize: 11, color: '#3f3f46', marginTop: 8 }}>Showing first 200 of {fmt(result.total)} rows</div>}
+          {result.total > 200 && <div style={{ fontSize: 11, color: 'var(--faint)', marginTop: 8 }}>Showing first 200 of {fmt(result.total)} rows</div>}
         </div>
       )}
     </Section>

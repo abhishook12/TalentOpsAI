@@ -783,19 +783,17 @@ class DatabaseSynchronizer:
             con.close()
             con = None
             
-            # Atomic file swap (close DuckDB connection first to release file lock on Windows)
+            # Atomic file swap with Windows mmap collision resilience
             if os.path.exists(temp_parquet) and os.path.getsize(temp_parquet) > 1000000:
-                import shutil
-                try:
-                    os.replace(temp_parquet, parquet_path)
-                except PermissionError:
-                    import time
-                    time.sleep(0.5)
-                    shutil.move(temp_parquet, parquet_path)
-                self.stats["parquet_sync"]["records_synced"] = len(pg_rows)
-                logger.info("[STAGE 5] Parquet store updated atomically (%d rows refreshed).", len(pg_rows))
+                from .parquet_writer import safe_replace_parquet
+                success = safe_replace_parquet(temp_parquet, parquet_path)
+                if success:
+                    self.stats["parquet_sync"]["records_synced"] = len(pg_rows)
+                    logger.info("[STAGE 5] Parquet store updated atomically (%d rows refreshed).", len(pg_rows))
+                else:
+                    logger.warning("[STAGE 5] Parquet store replacement deferred due to active file lock; will retry next cycle.")
         except Exception as e:
-            logger.error("[STAGE 5] Parquet sync exception: %s", e)
+            logger.warning("[STAGE 5] Parquet sync exception (non-fatal): %s", e)
             self.stats["errors"].append(str(e))
         finally:
             if con is not None:

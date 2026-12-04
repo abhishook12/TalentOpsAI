@@ -1,13 +1,13 @@
 import React, { useState } from 'react'
 import { toast } from 'react-hot-toast'
+import { Loader2, Mail, Phone, Sparkles, ArrowRight } from 'lucide-react'
 import api from '../../services/api'
 import EvidenceBadge from './EvidenceBadge'
 import AIExplainabilityModal from './AIExplainabilityModal'
+import { SylvaCard, SylvaButton, SylvaBadge } from '../sylva'
 
 /**
  * Natural-Language AI Command Center ("Ask TalentOps Anything")
- * Translates recruiter commands into parsed intent chips, multi-stage progress,
- * and live candidate records with explainable score cards.
  */
 export default function AICommandCenter({ onSelectCandidate }) {
   const [query, setQuery] = useState('')
@@ -36,7 +36,7 @@ export default function AICommandCenter({ onSelectCandidate }) {
     'Find senior software engineers in Texas with verified emails',
     'Show candidates with high career velocity in Chicago',
     'Find decision makers at companies hiring for data platforms',
-    'Identify unverified contacts for data cleaning'
+    'Identify unverified contacts for data cleaning',
   ]
 
   const handleRunCommand = async (commandToRun) => {
@@ -45,21 +45,20 @@ export default function AICommandCenter({ onSelectCandidate }) {
 
     try {
       setLoading(true)
-      setCurrentStage('✦ Understanding natural language request...')
+      setCurrentStage('Understanding natural language request...')
       setResponse(null)
 
-      // Simulate streaming progress stages for smooth AI feedback
       setTimeout(() => {
-        setCurrentStage('✓ Interpreted query structure & scanning intelligence database...')
+        setCurrentStage('Interpreted query structure & scanning intelligence database...')
       }, 350)
 
       setTimeout(() => {
-        setCurrentStage('◌ Evaluating calibrated uncertainty & ranking candidates...')
+        setCurrentStage('Evaluating calibrated uncertainty & ranking candidates...')
       }, 700)
 
       const res = await api.post('/ai/command', {
         query: activeQuery,
-        mode: 'search'
+        mode: 'search',
       })
 
       setResponse(res.data)
@@ -86,8 +85,8 @@ export default function AICommandCenter({ onSelectCandidate }) {
           email: candidate.email,
           phone: candidate.phone,
           linkedin: candidate.linkedin,
-          location: candidate.location
-        }
+          location: candidate.location,
+        },
       })
       setExplanationData(res.data)
     } catch (err) {
@@ -99,325 +98,197 @@ export default function AICommandCenter({ onSelectCandidate }) {
   }
 
   return (
-    <div
-      style={{
-        backgroundColor: 'var(--bg-card, var(--card-bg))',
-        border: '1px solid var(--border-ai, var(--card-border))',
-        borderRadius: '12px',
-        padding: '20px',
-        boxShadow: 'var(--shadow)',
-        display: 'flex',
-        flexDirection: 'column',
-        gap: '16px'
-      }}
-    >
-      {/* Header */}
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-          <div
+    <SylvaCard
+      title={
+        <span style={{ display: 'inline-flex', alignItems: 'center', gap: 10 }}>
+          <span
             style={{
-              width: '28px',
-              height: '28px',
-              borderRadius: '8px',
-              background: 'var(--brand)',
-              display: 'flex',
+              width: 28,
+              height: 28,
+              borderRadius: 9,
+              background: 'var(--accent)',
+              color: 'var(--accent-ink)',
+              display: 'inline-flex',
               alignItems: 'center',
               justifyContent: 'center',
-              color: 'var(--text-inverse)',
-              fontSize: '14px',
-              fontWeight: 900
             }}
           >
-            ✦
+            <Sparkles size={15} />
+          </span>
+          <span>Ask TalentOps AI Command Center</span>
+        </span>
+      }
+      subtitle="Natural language discovery, ranking explainability, and autonomous workflow orchestration."
+      actions={<EvidenceBadge status="VERIFIED" confidence={0.96} size="sm" />}
+    >
+      <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+        <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
+          <div style={{ position: 'relative', flex: '1 1 280px' }}>
+            <input
+              ref={inputRef}
+              type="text"
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+              onKeyDown={(e) => e.key === 'Enter' && handleRunCommand()}
+              placeholder="Ask anything... (e.g. 'Find Python engineers in Texas with verified emails')"
+            />
           </div>
-          <div>
-            <div style={{ fontSize: '15px', fontWeight: 800, color: 'var(--text-primary)' }}>
-              Command Center
-            </div>
-            <div style={{ fontSize: '11px', color: 'var(--text-secondary)' }}>
-              Ask TalentOps anything in natural language. Powered by Local Intelligence Engine.
-            </div>
-          </div>
+          <SylvaButton
+            type="button"
+            variant="primary"
+            onClick={() => handleRunCommand()}
+            disabled={loading || !query.trim()}
+            loading={loading}
+          >
+            <span>{loading ? 'Analyzing...' : 'Execute'}</span>
+            {!loading && <ArrowRight size={14} />}
+          </SylvaButton>
         </div>
 
-        {response?.model_used && (
-          <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-            <span style={{ fontSize: '10px', color: 'var(--text-secondary)', background: 'var(--brand-bg)', padding: '3px 8px', borderRadius: '4px', border: '1px solid var(--card-border)' }}>
-              ⚡ {response.model_used} ({response.latency_ms}ms)
-            </span>
+        {!response && !loading && (
+          <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', alignItems: 'center' }}>
+            <span style={{ fontSize: 11.5, color: 'var(--text-muted)', fontWeight: 600 }}>Try asking:</span>
+            {SUGGESTED_PROMPTS.map((promptText, i) => (
+              <button
+                key={i}
+                type="button"
+                onClick={() => {
+                  setQuery(promptText)
+                  handleRunCommand(promptText)
+                }}
+                className="sylva-btn sylva-btn--glass sylva-btn--sm"
+                style={{ height: 28, fontSize: 11.5 }}
+              >
+                {promptText}
+              </button>
+            ))}
+          </div>
+        )}
+
+        {loading && currentStage && (
+          <div
+            style={{
+              display: 'flex',
+              alignItems: 'center',
+              gap: 10,
+              background: 'var(--bg-elevated)',
+              border: '1px solid var(--card-border)',
+              borderRadius: 'var(--radius-sm)',
+              padding: '10px 14px',
+              fontSize: 12.5,
+              color: 'var(--text-primary)',
+              fontWeight: 600,
+            }}
+          >
+            <Loader2 size={14} className="animate-spin" style={{ color: 'var(--accent-ink)' }} />
+            <span>{currentStage}</span>
+          </div>
+        )}
+
+        {response && response.intent && (
+          <div
+            style={{
+              background: 'var(--bg-elevated)',
+              border: '1px solid var(--card-border)',
+              borderRadius: 'var(--radius-sm)',
+              padding: '12px 14px',
+              display: 'flex',
+              flexDirection: 'column',
+              gap: 8,
+            }}
+          >
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 8 }}>
+              <div style={{ display: 'flex', gap: 6, alignItems: 'center', flexWrap: 'wrap' }}>
+                <span style={{ fontSize: 11, fontWeight: 700, textTransform: 'uppercase', color: 'var(--text-muted)' }}>
+                  Extracted Intent:
+                </span>
+                {response.intent.role && <SylvaBadge tone="lime">Role: {response.intent.role}</SylvaBadge>}
+                {response.intent.location && <SylvaBadge tone="sky">Location: {response.intent.location}</SylvaBadge>}
+                {response.intent.company && <SylvaBadge tone="sand">Company: {response.intent.company}</SylvaBadge>}
+                {response.intent.action_type && <SylvaBadge tone="neutral">Action: {response.intent.action_type}</SylvaBadge>}
+              </div>
+              <EvidenceBadge status="VERIFIED" confidence={response.intent.confidence || 0.92} size="sm" />
+            </div>
+
+            {response.summary && (
+              <div style={{ fontSize: 12.5, color: 'var(--text-primary)' }}>
+                {response.summary}
+              </div>
+            )}
+          </div>
+        )}
+
+        {response && response.results && response.results.length > 0 && (
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+            <div style={{ fontSize: 11.5, fontWeight: 700, textTransform: 'uppercase', color: 'var(--text-muted)', letterSpacing: '0.05em' }}>
+              Matching Talent Records ({response.results.length})
+            </div>
+            <div style={{ display: 'grid', gap: 8 }}>
+              {response.results.map((cand) => (
+                <div
+                  key={cand.id}
+                  style={{
+                    display: 'flex',
+                    justifyContent: 'space-between',
+                    alignItems: 'center',
+                    flexWrap: 'wrap',
+                    gap: 10,
+                    background: 'var(--bg-elevated)',
+                    border: '1px solid var(--card-border)',
+                    borderRadius: 'var(--radius-sm)',
+                    padding: '12px 16px',
+                  }}
+                >
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: 3 }}>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                      <span style={{ fontSize: 14, fontWeight: 700, color: 'var(--text-primary)' }}>{cand.name}</span>
+                      <EvidenceBadge status={cand.uncertainty_status} confidence={cand.confidence} size="sm" />
+                    </div>
+                    <div style={{ fontSize: 12.5, color: 'var(--text-secondary)' }}>
+                      {cand.title} • <strong style={{ color: 'var(--text-primary)' }}>{cand.company}</strong> • {cand.location}
+                    </div>
+                    <div style={{ fontSize: 11.5, color: 'var(--text-muted)', display: 'flex', gap: 12, marginTop: 2, flexWrap: 'wrap' }}>
+                      {cand.email && (
+                        <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}>
+                          <Mail size={12} /> {cand.email}
+                        </span>
+                      )}
+                      {cand.phone && (
+                        <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}>
+                          <Phone size={12} /> {cand.phone}
+                        </span>
+                      )}
+                    </div>
+                  </div>
+
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                    <SylvaButton
+                      type="button"
+                      variant="glass"
+                      size="sm"
+                      onClick={() => handleExplain(cand)}
+                      disabled={explainLoading}
+                    >
+                      Why? Explain Score
+                    </SylvaButton>
+                    {onSelectCandidate && (
+                      <SylvaButton
+                        type="button"
+                        variant="primary"
+                        size="sm"
+                        onClick={() => onSelectCandidate(cand)}
+                      >
+                        View Profile
+                      </SylvaButton>
+                    )}
+                  </div>
+                </div>
+              ))}
+            </div>
           </div>
         )}
       </div>
 
-      {/* Input Bar */}
-      <div style={{ display: 'flex', gap: '8px' }}>
-        <div style={{ position: 'relative', flex: 1 }}>
-          <input
-            ref={inputRef}
-            type="text"
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-            onKeyDown={(e) => e.key === 'Enter' && handleRunCommand()}
-            placeholder="Ask TalentOps anything... (e.g. 'Find senior software engineers in Texas with verified emails')"
-            disabled={loading}
-            style={{
-              width: '100%',
-              backgroundColor: 'var(--bg-base, var(--bg-primary))',
-              border: '1px solid var(--card-border)',
-              borderRadius: '8px',
-              padding: '12px 16px',
-              fontSize: '13px',
-              color: 'var(--text-primary)',
-              outline: 'none',
-              transition: 'border 0.2s ease',
-              boxSizing: 'border-box'
-            }}
-          />
-          {query && (
-            <button
-              onClick={() => setQuery('')}
-              style={{
-                position: 'absolute',
-                right: '12px',
-                top: '50%',
-                transform: 'translateY(-50%)',
-                background: 'transparent',
-                border: 'none',
-                color: 'var(--text-secondary)',
-                cursor: 'pointer',
-                fontSize: '14px'
-              }}
-            >
-              ✕
-            </button>
-          )}
-        </div>
-
-        <button
-          onClick={() => handleRunCommand()}
-          disabled={loading || !query.trim()}
-          style={{
-            display: 'flex',
-            alignItems: 'center',
-            gap: '8px',
-            background: 'var(--brand)',
-            border: 'none',
-            borderRadius: '8px',
-            padding: '0 20px',
-            color: 'var(--text-inverse)',
-            fontSize: '13px',
-            fontWeight: 700,
-            cursor: loading || !query.trim() ? 'not-allowed' : 'pointer',
-            opacity: loading || !query.trim() ? 0.6 : 1,
-            transition: 'opacity 0.2s ease'
-          }}
-        >
-          {loading ? (
-            <>
-              <i className="ti ti-loader-2" style={{ animation: 'spin 1s linear infinite' }} />
-              <span>Analyzing...</span>
-            </>
-          ) : (
-            <>
-              <span>Execute</span>
-              <span style={{ fontSize: '11px', opacity: 0.8 }}>↵</span>
-            </>
-          )}
-        </button>
-      </div>
-
-      {/* Suggested Prompt Chips */}
-      {!response && !loading && (
-        <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap', alignItems: 'center' }}>
-          <span style={{ fontSize: '11px', color: 'var(--text-secondary)', fontWeight: 600 }}>Try asking:</span>
-          {SUGGESTED_PROMPTS.map((promptText, i) => (
-            <button
-              key={i}
-              onClick={() => {
-                setQuery(promptText)
-                handleRunCommand(promptText)
-              }}
-              style={{
-                background: 'var(--bg-base, var(--bg-primary))',
-                border: '1px solid var(--card-border)',
-                borderRadius: '6px',
-                padding: '4px 10px',
-                fontSize: '11px',
-                color: 'var(--text-secondary)',
-                cursor: 'pointer',
-                transition: 'all 0.15s ease'
-              }}
-              onMouseEnter={(e) => {
-                e.currentTarget.style.borderColor = 'var(--text-muted)'
-                e.currentTarget.style.color = 'var(--text-primary)'
-              }}
-              onMouseLeave={(e) => {
-                e.currentTarget.style.borderColor = 'var(--card-border)'
-                e.currentTarget.style.color = 'var(--text-secondary)'
-              }}
-            >
-              {promptText}
-            </button>
-          ))}
-        </div>
-      )}
-
-      {/* Streaming Stage Tracker */}
-      {loading && currentStage && (
-        <div
-          style={{
-            display: 'flex',
-            alignItems: 'center',
-            gap: '10px',
-            background: 'rgba(161, 161, 170, 0.08)',
-            border: '1px solid rgba(161, 161, 170, 0.2)',
-            borderRadius: '8px',
-            padding: '10px 14px',
-            fontSize: '12px',
-            color: '#e4e4e7',
-            fontWeight: 600
-          }}
-        >
-          <span style={{ animation: 'pulse 1.5s infinite' }}>{currentStage}</span>
-        </div>
-      )}
-
-      {/* Interpreted Intent Chips */}
-      {response && response.intent && (
-        <div
-          style={{
-            background: 'rgba(255, 255, 255, 0.02)',
-            border: '1px solid var(--border, #232326)',
-            borderRadius: '8px',
-            padding: '10px 14px',
-            display: 'flex',
-            flexDirection: 'column',
-            gap: '8px'
-          }}
-        >
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-            <div style={{ display: 'flex', gap: '8px', alignItems: 'center', flexWrap: 'wrap' }}>
-              <span style={{ fontSize: '11px', fontWeight: 800, textTransform: 'uppercase', color: 'var(--text-secondary)' }}>
-                Extracted Intent:
-              </span>
-              {response.intent.role && (
-                <span style={{ fontSize: '11px', background: 'rgba(228, 228, 231, 0.1)', color: '#e4e4e7', border: '1px solid rgba(228, 228, 231, 0.3)', padding: '2px 8px', borderRadius: '4px', fontWeight: 600 }}>
-                  Role: {response.intent.role}
-                </span>
-              )}
-              {response.intent.location && (
-                <span style={{ fontSize: '11px', background: 'rgba(255, 255, 255, 0.08)', color: '#ffffff', border: '1px solid rgba(255, 255, 255, 0.08)', padding: '2px 8px', borderRadius: '4px', fontWeight: 600 }}>
-                  Location: {response.intent.location}
-                </span>
-              )}
-              {response.intent.company && (
-                <span style={{ fontSize: '11px', background: 'rgba(161, 161, 170, 0.1)', color: '#a1a1aa', border: '1px solid rgba(161, 161, 170, 0.3)', padding: '2px 8px', borderRadius: '4px', fontWeight: 600 }}>
-                  Company: {response.intent.company}
-                </span>
-              )}
-              {response.intent.action_type && (
-                <span style={{ fontSize: '11px', background: 'rgba(255, 255, 255, 0.05)', color: '#d4d4d8', border: '1px solid rgba(255, 255, 255, 0.05)', padding: '2px 8px', borderRadius: '4px', fontWeight: 600 }}>
-                  Action: {response.intent.action_type}
-                </span>
-              )}
-            </div>
-
-            <EvidenceBadge status="VERIFIED" confidence={response.intent.confidence || 0.92} size="sm" />
-          </div>
-
-          {response.summary && (
-            <div style={{ fontSize: '12px', color: 'var(--text-primary)', fontStyle: 'italic' }}>
-              ✦ {response.summary}
-            </div>
-          )}
-        </div>
-      )}
-
-      {/* Candidate Results Grid */}
-      {response && response.results && response.results.length > 0 && (
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
-          <div style={{ fontSize: '12px', fontWeight: 800, textTransform: 'uppercase', color: 'var(--text-secondary)', letterSpacing: '0.05em' }}>
-            Matching Talent Records ({response.results.length})
-          </div>
-
-          <div style={{ display: 'grid', gap: '8px' }}>
-            {response.results.map((cand) => (
-              <div
-                key={cand.id}
-                style={{
-                  display: 'flex',
-                  justifyContent: 'space-between',
-                  alignItems: 'center',
-                  backgroundColor: 'var(--bg-base, #0b0b0c)',
-                  border: '1px solid var(--border, #232326)',
-                  borderRadius: '8px',
-                  padding: '12px 16px',
-                  transition: 'border 0.2s ease'
-                }}
-              >
-                <div style={{ display: 'flex', flexDirection: 'column', gap: '3px' }}>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                    <span style={{ fontSize: '14px', fontWeight: 700, color: 'var(--text-primary)' }}>
-                      {cand.name}
-                    </span>
-                    <EvidenceBadge status={cand.uncertainty_status} confidence={cand.confidence} size="sm" />
-                  </div>
-                  <div style={{ fontSize: '12px', color: 'var(--text-secondary)' }}>
-                    {cand.title} • <span style={{ color: '#e4e4e7' }}>{cand.company}</span> • {cand.location}
-                  </div>
-                  <div style={{ fontSize: '11px', color: 'var(--text-secondary)', display: 'flex', gap: '12px', marginTop: '2px' }}>
-                    {cand.email && <span>✉ {cand.email}</span>}
-                    {cand.phone && <span>☎ {cand.phone}</span>}
-                  </div>
-                </div>
-
-                <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                  <button
-                    onClick={() => handleExplain(cand)}
-                    disabled={explainLoading}
-                    style={{
-                      display: 'flex',
-                      alignItems: 'center',
-                      gap: '4px',
-                      background: 'rgba(161, 161, 170, 0.1)',
-                      border: '1px solid rgba(161, 161, 170, 0.3)',
-                      borderRadius: '6px',
-                      color: '#d4d4d8',
-                      fontSize: '11px',
-                      fontWeight: 700,
-                      padding: '6px 12px',
-                      cursor: 'pointer'
-                    }}
-                  >
-                    <span>[Why?]</span>
-                    <span>Explain Score</span>
-                  </button>
-
-                  {onSelectCandidate && (
-                    <button
-                      onClick={() => onSelectCandidate(cand)}
-                      style={{
-                        background: 'var(--bg-surface, #232326)',
-                        border: '1px solid var(--border, #27272a)',
-                        borderRadius: '6px',
-                        color: 'var(--text-primary)',
-                        fontSize: '11px',
-                        fontWeight: 600,
-                        padding: '6px 12px',
-                        cursor: 'pointer'
-                      }}
-                    >
-                      View Profile
-                    </button>
-                  )}
-                </div>
-              </div>
-            ))}
-          </div>
-        </div>
-      )}
-
-      {/* Deep Explainability Modal */}
       {selectedCandidateForExplanation && explanationData && (
         <AIExplainabilityModal
           isOpen={!!selectedCandidateForExplanation}
@@ -429,6 +300,6 @@ export default function AICommandCenter({ onSelectCandidate }) {
           explanationData={explanationData}
         />
       )}
-    </div>
+    </SylvaCard>
   )
 }

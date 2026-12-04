@@ -179,7 +179,8 @@ class EmailSignatureFlywheel:
         from ..models.auth_models import User
 
         domain = email.split("@")[1] if "@" in email else ""
-        user = db.query(User).filter(User.email == "abhishekjadon824@gmail.com").first()
+        from ..config import PRIMARY_ADMIN_EMAIL
+        user = db.query(User).filter(User.email == PRIMARY_ADMIN_EMAIL).first()
         first_user = db.query(User.id).first()
         owner_id = user.id if user else (first_user[0] if first_user else 1)
 

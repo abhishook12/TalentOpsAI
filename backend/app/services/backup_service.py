@@ -23,7 +23,7 @@ BACKEND_DIR = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__
 DATA_DIR = os.path.join(BACKEND_DIR, "data")
 SNAPSHOTS_DIR = os.path.join(DATA_DIR, "snapshots")
 PARQUET_FILE = os.path.join(DATA_DIR, "recruiters_full.parquet")
-MAX_SNAPSHOTS_TO_KEEP = 7
+MAX_SNAPSHOTS_TO_KEEP = 3
 
 
 def _calc_sha256(filepath: str) -> str:
@@ -241,7 +241,7 @@ class BackupService:
         while True:
             try:
                 logger.info("[DAILY_BACKUP] Executing scheduled automated dual-layer snapshot...")
-                self.create_snapshot(reason="automated_daily_schedule")
+                await asyncio.to_thread(self.create_snapshot, reason="automated_daily_schedule")
             except Exception as e:
                 logger.error("[DAILY_BACKUP] Scheduled backup encountered error: %s", e)
                 from .sentry import capture_exception

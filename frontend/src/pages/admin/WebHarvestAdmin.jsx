@@ -275,11 +275,11 @@ export default function WebHarvestAdmin() {
           <div style={{
             padding: '9px 16px', background: 'rgba(255, 255, 255, 0.08)',
             border: '1px solid rgba(255, 255, 255, 0.15)', borderRadius: 8,
-            display: 'flex', alignItems: 'center', gap: 8, color: '#ffffff', fontSize: 12, fontWeight: 700
+            display: 'flex', alignItems: 'center', gap: 8, color: 'var(--text)', fontSize: 12, fontWeight: 700
           }}>
             <span style={{
-              width: 8, height: 8, borderRadius: '50%', background: '#ffffff',
-              boxShadow: '0 0 8px #ffffff', display: 'inline-block'
+              width: 8, height: 8, borderRadius: '50%', background: 'var(--accent)',
+              boxShadow: '0 0 8px var(--accent)', display: 'inline-block'
             }} />
             <span>Autonomous Engine (Zero Manual Input)</span>
           </div>
@@ -289,12 +289,12 @@ export default function WebHarvestAdmin() {
       {/* 1. Cycle health ticker */}
       <div style={{ display: 'flex', gap: 20, padding: '10px 18px', background: 'rgba(255, 255, 255, 0.04)', border: '1px solid rgba(255, 255, 255, 0.1)', borderRadius: 10, marginBottom: 16, flexWrap: 'wrap', alignItems: 'center' }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-          <span style={{ width: 8, height: 8, borderRadius: '50%', background: stats?.is_running ? '#ffffff' : '#a1a1aa', boxShadow: stats?.is_running ? '0 0 8px #ffffff' : 'none', display: 'inline-block' }} />
-          <span style={{ fontSize: 12, fontWeight: 700, color: stats?.is_running ? '#ffffff' : '#a1a1aa' }}>
+          <span style={{ width: 8, height: 8, borderRadius: '50%', background: stats?.is_running ? 'var(--accent)' : 'var(--faint)', boxShadow: stats?.is_running ? '0 0 8px var(--accent)' : 'none', display: 'inline-block' }} />
+          <span style={{ fontSize: 12, fontWeight: 700, color: stats?.is_running ? 'var(--text)' : 'var(--faint)' }}>
             {stats?.is_running ? 'AUTONOMOUS ENGINE ACTIVE (24/7)' : 'ENGINE IDLE'}
           </span>
           {stats?.stats?.current_activity && stats?.is_running && (
-            <span style={{ fontSize: 11, color: '#fe063f', background: 'rgba(228, 25, 55, 0.1)', border: '1px solid rgba(228, 25, 55, 0.2)', padding: '2px 8px', borderRadius: 6, fontWeight: 500 }}>
+            <span style={{ fontSize: 11, color: 'var(--bad)', background: 'color-mix(in oklab, var(--bad) 10%, transparent)', border: '1px solid color-mix(in oklab, var(--bad) 22%, transparent)', padding: '2px 8px', borderRadius: 6, fontWeight: 500 }}>
               {stats.stats.current_activity}
             </span>
           )}
@@ -319,17 +319,17 @@ export default function WebHarvestAdmin() {
           const disc = stats?.stats?.profiles_discovered ?? 0;
           const promoted = stats?.stats?.profiles_promoted ?? 0;
           const rate = disc > 0 ? Math.round((promoted / disc) * 100) : 0;
-          const color = rate >= 40 ? '#ffffff' : rate >= 20 ? '#d4d4d8' : '#e41937';
+          const color = rate >= 40 ? 'var(--good)' : rate >= 20 ? 'var(--muted)' : 'var(--bad)';
           return (
             <span style={{ fontSize: 12, color: 'var(--text-secondary)' }}>
               Promotion rate: <strong style={{ color }}>{rate}%</strong>
-              {rate < 20 && <span style={{ fontSize: 10, color: '#e41937', marginLeft: 4 }}>(low — check quality gates)</span>}
+              {rate < 20 && <span style={{ fontSize: 10, color: 'var(--bad)', marginLeft: 4 }}>(low — check quality gates)</span>}
             </span>
           );
         })()}
         <span style={{ color: 'var(--card-border)', fontSize: 18 }}>|</span>
         <span style={{ fontSize: 12, color: 'var(--text-secondary)' }}>
-          Outreach ready: <strong style={{ color: '#ffffff' }}>
+          Outreach ready: <strong style={{ color: 'var(--text)' }}>
             {reports.filter(r => r.smtp_verification?.smtp_status === 'DELIVERABLE').length}
           </strong>
         </span>
@@ -346,63 +346,63 @@ export default function WebHarvestAdmin() {
           <>
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(140px, 1fr))', gap: 12, marginBottom: 16 }}>
               <div style={{ background: 'var(--card-bg, #121214)', border: '1px solid var(--card-border, #27272a)', borderRadius: 12, padding: '16px 14px' }}>
-                <div style={{ fontSize: 11, fontWeight: 700, color: '#a1a1aa', textTransform: 'uppercase', marginBottom: 4 }}>Cycles Run</div>
-                <div style={{ fontSize: 24, fontWeight: 800, color: '#f4f4f5' }}>
+                <div style={{ fontSize: 11, fontWeight: 700, color: 'var(--faint)', textTransform: 'uppercase', marginBottom: 4 }}>Cycles Run</div>
+                <div style={{ fontSize: 24, fontWeight: 800, color: 'var(--text)' }}>
                   {cycles.toLocaleString()}
                 </div>
-                <span style={{ fontSize: 11, color: '#ffffff', fontWeight: 600 }}>
+                <span style={{ fontSize: 11, color: 'var(--text)', fontWeight: 600 }}>
                   Active background worker
                 </span>
               </div>
 
               <div style={{ background: 'var(--card-bg, #121214)', border: '1px solid var(--card-border, #27272a)', borderRadius: 12, padding: '16px 14px' }}>
-                <div style={{ fontSize: 11, fontWeight: 700, color: '#a1a1aa', textTransform: 'uppercase', marginBottom: 4 }}>Profiles Discovered</div>
-                <div style={{ fontSize: 24, fontWeight: 800, color: '#ffffff' }}>
+                <div style={{ fontSize: 11, fontWeight: 700, color: 'var(--faint)', textTransform: 'uppercase', marginBottom: 4 }}>Profiles Discovered</div>
+                <div style={{ fontSize: 24, fontWeight: 800, color: 'var(--text)' }}>
                   {totalDiscovered.toLocaleString()}
                 </div>
-                <span style={{ fontSize: 11, color: '#fe063f', fontWeight: 600 }}>
+                <span style={{ fontSize: 11, color: 'var(--bad)', fontWeight: 600 }}>
                   Multi-source intelligence
                 </span>
               </div>
 
               <div style={{ background: 'var(--card-bg, #121214)', border: '1px solid var(--card-border, #27272a)', borderRadius: 12, padding: '16px 14px' }}>
-                <div style={{ fontSize: 11, fontWeight: 700, color: '#a1a1aa', textTransform: 'uppercase', marginBottom: 4 }}>Staged Intelligence</div>
-                <div style={{ fontSize: 24, fontWeight: 800, color: '#ffffff' }}>
+                <div style={{ fontSize: 11, fontWeight: 700, color: 'var(--faint)', textTransform: 'uppercase', marginBottom: 4 }}>Staged Intelligence</div>
+                <div style={{ fontSize: 24, fontWeight: 800, color: 'var(--text)' }}>
                   {totalStaged.toLocaleString()}
                 </div>
-                <span style={{ fontSize: 11, color: '#e4e4e7', fontWeight: 600 }}>
+                <span style={{ fontSize: 11, color: 'var(--muted)', fontWeight: 600 }}>
                   {totalDiscovered > 0 ? ((totalStaged / totalDiscovered) * 100).toFixed(0) : 100}% staged
                 </span>
               </div>
 
               <div style={{ background: 'var(--card-bg, #121214)', border: '1px solid var(--card-border, #27272a)', borderRadius: 12, padding: '16px 14px' }}>
-                <div style={{ fontSize: 11, fontWeight: 700, color: '#a1a1aa', textTransform: 'uppercase', marginBottom: 4 }}>Promoted to Catalog</div>
-                <div style={{ fontSize: 24, fontWeight: 800, color: '#ffffff' }}>
+                <div style={{ fontSize: 11, fontWeight: 700, color: 'var(--faint)', textTransform: 'uppercase', marginBottom: 4 }}>Promoted to Catalog</div>
+                <div style={{ fontSize: 24, fontWeight: 800, color: 'var(--text)' }}>
                   {totalPromoted.toLocaleString()}
                 </div>
                 {(() => {
                   const rate = totalDiscovered > 0 ? Math.round((totalPromoted / totalDiscovered) * 100) : 0;
-                  const color = rate >= 40 ? '#ffffff' : rate >= 20 ? '#fe063f' : '#e4e4e7';
+                  const color = rate >= 40 ? 'var(--good)' : rate >= 20 ? 'var(--bad)' : 'var(--muted)';
                   return <span style={{ fontSize: 11, color, fontWeight: 600 }}>{rate}% promotion rate</span>;
                 })()}
               </div>
 
               <div style={{ background: 'var(--card-bg, #121214)', border: '1px solid var(--card-border, #27272a)', borderRadius: 12, padding: '16px 14px' }}>
-                <div style={{ fontSize: 11, fontWeight: 700, color: '#a1a1aa', textTransform: 'uppercase', marginBottom: 4 }}>Domains Audited</div>
-                <div style={{ fontSize: 24, fontWeight: 800, color: '#f4f4f5' }}>
+                <div style={{ fontSize: 11, fontWeight: 700, color: 'var(--faint)', textTransform: 'uppercase', marginBottom: 4 }}>Domains Audited</div>
+                <div style={{ fontSize: 24, fontWeight: 800, color: 'var(--text)' }}>
                   {(stats?.stats?.domains_scraped ?? 0).toLocaleString()}
                 </div>
-                <span style={{ fontSize: 11, color: '#a1a1aa' }}>
+                <span style={{ fontSize: 11, color: 'var(--faint)' }}>
                   of {(stats?.stats?.domains_queued ?? 0).toLocaleString()} queued
                 </span>
               </div>
 
               <div style={{ background: 'var(--card-bg, #121214)', border: '1px solid var(--card-border, #27272a)', borderRadius: 12, padding: '16px 14px' }}>
-                <div style={{ fontSize: 11, fontWeight: 700, color: '#a1a1aa', textTransform: 'uppercase', marginBottom: 4 }}>Noise Filtered</div>
-                <div style={{ fontSize: 24, fontWeight: 800, color: '#f4f4f5' }}>
+                <div style={{ fontSize: 11, fontWeight: 700, color: 'var(--faint)', textTransform: 'uppercase', marginBottom: 4 }}>Noise Filtered</div>
+                <div style={{ fontSize: 24, fontWeight: 800, color: 'var(--text)' }}>
                   {((stats?.stats?.quality_gate_rejections ?? 0) + (stats?.stats?.dedup_rejections ?? 0)).toLocaleString()}
                 </div>
-                <span style={{ fontSize: 11, color: '#a1a1aa' }}>
+                <span style={{ fontSize: 11, color: 'var(--faint)' }}>
                   Rejected at gate
                 </span>
               </div>
@@ -420,29 +420,29 @@ export default function WebHarvestAdmin() {
               const dedupRejected = stats?.stats?.dedup_rejections ?? 0;
               return (
                 <div style={{ background: 'var(--card-bg, #121214)', border: '1px solid var(--card-border, #27272a)', borderRadius: 12, padding: '14px 20px', marginBottom: 20 }}>
-                  <div style={{ fontSize: 11, fontWeight: 700, color: '#a1a1aa', textTransform: 'uppercase', marginBottom: 10 }}>Pipeline Funnel — Discovery → Staging → Catalog</div>
+                  <div style={{ fontSize: 11, fontWeight: 700, color: 'var(--faint)', textTransform: 'uppercase', marginBottom: 10 }}>Pipeline Funnel — Discovery → Staging → Catalog</div>
                   <div style={{ display: 'flex', alignItems: 'center', gap: 0 }}>
                     {/* Discovered bar */}
                     <div style={{ flex: Math.max(disc, 1), background: 'rgba(228, 25, 55, 0.15)', border: '1px solid rgba(228, 25, 55, 0.3)', borderRadius: '6px 0 0 6px', padding: '6px 10px', textAlign: 'center' }}>
-                      <div style={{ fontSize: 13, fontWeight: 800, color: '#ffffff' }}>{disc.toLocaleString()}</div>
-                      <div style={{ fontSize: 9, color: '#fe063f', fontWeight: 700 }}>DISCOVERED</div>
+                      <div style={{ fontSize: 13, fontWeight: 800, color: 'var(--text)' }}>{disc.toLocaleString()}</div>
+                      <div style={{ fontSize: 9, color: 'var(--bad)', fontWeight: 700 }}>DISCOVERED</div>
                     </div>
                     <div style={{ fontSize: 10, color: '#a1a1aa', padding: '0 6px' }}>→</div>
                     {/* Staged */}
                     <div style={{ flex: Math.max(staged, 1), background: 'rgba(167, 139, 250, 0.15)', border: '1px solid rgba(167, 139, 250, 0.3)', padding: '6px 10px', textAlign: 'center', minWidth: 60 }}>
-                      <div style={{ fontSize: 13, fontWeight: 800, color: '#ffffff' }}>{staged.toLocaleString()}</div>
-                      <div style={{ fontSize: 9, color: '#fe063f', fontWeight: 700 }}>STAGED ({stagedPct}%)</div>
+                      <div style={{ fontSize: 13, fontWeight: 800, color: 'var(--text)' }}>{staged.toLocaleString()}</div>
+                      <div style={{ fontSize: 9, color: 'var(--bad)', fontWeight: 700 }}>STAGED ({stagedPct}%)</div>
                     </div>
                     <div style={{ fontSize: 10, color: '#a1a1aa', padding: '0 6px' }}>→</div>
                     {/* Promoted */}
                     <div style={{ flex: Math.max(promoted, 1), background: 'rgba(34, 197, 94, 0.15)', border: '1px solid rgba(255, 255, 255, 0.2)', borderRadius: '0 6px 6px 0', padding: '6px 10px', textAlign: 'center', minWidth: 60 }}>
-                      <div style={{ fontSize: 13, fontWeight: 800, color: '#ffffff' }}>{promoted.toLocaleString()}</div>
-                      <div style={{ fontSize: 9, color: '#ffffff', fontWeight: 700 }}>PROMOTED ({promotedPct}%)</div>
+                      <div style={{ fontSize: 13, fontWeight: 800, color: 'var(--text)' }}>{promoted.toLocaleString()}</div>
+                      <div style={{ fontSize: 9, color: 'var(--text)', fontWeight: 700 }}>PROMOTED ({promotedPct}%)</div>
                     </div>
                     {/* Drop-off reasons */}
                     {(geoRejected + qualityRejected + dedupRejected) > 0 && (
                       <div style={{ marginLeft: 16, fontSize: 11, color: '#a1a1aa', display: 'flex', flexDirection: 'column', gap: 2 }}>
-                        <span style={{ fontSize: 10, fontWeight: 700, color: '#f4f4f5' }}>Drop-offs:</span>
+                        <span style={{ fontSize: 10, fontWeight: 700, color: 'var(--text)' }}>Drop-offs:</span>
                         {geoRejected > 0 && <span>🌍 Geo gate: {geoRejected.toLocaleString()}</span>}
                         {qualityRejected > 0 && <span>⚡ Quality gate: {qualityRejected.toLocaleString()}</span>}
                         {dedupRejected > 0 && <span>🔁 Dedup: {dedupRejected.toLocaleString()}</span>}
@@ -476,25 +476,25 @@ export default function WebHarvestAdmin() {
         const pollLabel = (ob.current_poll_interval_sec ?? 30) >= 60
           ? `${Math.floor(ob.current_poll_interval_sec / 60)}m`
           : `${ob.current_poll_interval_sec ?? 30}s`;
-        const healthColor = isStable ? '#ffffff' : isWarming ? '#d4d4d8' : '#a1a1aa';
-        const borderColor = isStable ? 'rgba(255, 255, 255, 0.15)' : isWarming ? 'rgba(255, 255, 255, 0.06)' : 'rgba(245, 158, 11, 0.25)';
-        const bgColor = isStable ? 'rgba(255, 255, 255, 0.06)' : isWarming ? 'rgba(255, 255, 255, 0.06)' : 'rgba(245, 158, 11, 0.05)';
+        const healthColor = isStable ? 'var(--good)' : isWarming ? 'var(--warning)' : 'var(--muted)';
+        const borderColor = isStable ? 'var(--brand-border)' : isWarming ? 'color-mix(in srgb, var(--warning) 30%, var(--line))' : 'var(--line)';
+        const bgColor = isStable ? 'var(--brand-bg)' : isWarming ? 'color-mix(in srgb, var(--warning) 8%, var(--glass))' : 'var(--glass)';
 
         return (
-          <div style={{ background: bgColor, border: `1px solid ${borderColor}`, borderRadius: 14, padding: '14px 20px', marginBottom: 20 }}>
+          <div className="sylva-card" style={{ background: bgColor, border: `1px solid ${borderColor}`, padding: '14px 20px', marginBottom: 20 }}>
             {/* Header row */}
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 12 }}>
               <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-                {isStable ? <CloudUpload size={18} color="#ffffff" /> : isWarming ? <CloudUpload size={18} color="#d4d4d8" /> : <CloudOff size={18} color="#a1a1aa" />}
+                {isStable ? <CloudUpload size={18} style={{ color: 'var(--brand)' }} /> : isWarming ? <CloudUpload size={18} style={{ color: 'var(--warning)' }} /> : <CloudOff size={18} style={{ color: 'var(--muted)' }} />}
                 <div>
-                  <div style={{ fontSize: 12, fontWeight: 800, color: healthColor }}>
+                  <div style={{ fontSize: 12.5, fontWeight: 750, color: healthColor }}>
                     {isStable
-                      ? '● CLOUD SYNC ACTIVE — Direct PostgreSQL Auto-Flush'
+                      ? 'CLOUD SYNC ACTIVE — Direct PostgreSQL Auto-Flush'
                       : isWarming
-                      ? '◑ CLOUD SYNC WARMING — Circuit Half-Open · Trial Batches Active'
-                      : '⚡ LOCAL BUFFER MODE ACTIVE — Harvester Running 24/7 (Zero-Data-Loss SQLite Buffer)'}
+                      ? 'CLOUD SYNC WARMING — Circuit Half-Open · Trial Batches Active'
+                      : 'LOCAL BUFFER MODE ACTIVE — Harvester Running 24/7 (Zero-Data-Loss SQLite Buffer)'}
                   </div>
-                  <div style={{ fontSize: 11, color: 'var(--text-secondary)', marginTop: 2 }}>
+                  <div style={{ fontSize: 11.5, color: 'var(--muted)', marginTop: 2 }}>
                     {isStable
                       ? `${ob.total_flushed ?? 0} profiles flushed · ${ob.flush_sessions ?? 0} sessions · ${ob.render_uptime_pct ?? 100}% uptime`
                       : isWarming
@@ -508,17 +508,12 @@ export default function WebHarvestAdmin() {
               {/* Action buttons */}
               <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
                 <button
+                  type="button"
                   onClick={handleManualFlush}
                   disabled={isFlushing || (ob.pending_buffered ?? 0) === 0}
-                  style={{
-                    padding: '7px 13px', borderRadius: 8, fontSize: 11, fontWeight: 700, cursor: 'pointer',
-                    background: (ob.pending_buffered ?? 0) === 0 ? 'rgba(148,163,184,0.08)' : 'rgba(255, 255, 255, 0.1)',
-                    color: (ob.pending_buffered ?? 0) === 0 ? '#a1a1aa' : '#ffffff',
-                    border: `1px solid ${(ob.pending_buffered ?? 0) === 0 ? 'rgba(148,163,184,0.15)' : 'rgba(255, 255, 255, 0.15)'}`,
-                    display: 'flex', alignItems: 'center', gap: 5
-                  }}
+                  className="sylva-btn sylva-btn--sm sylva-btn--glass"
                 >
-                  <Database size={11} />
+                  <Database size={12} />
                   {isFlushing ? 'Flushing...' : 'Force Flush'}
                 </button>
               </div>
@@ -528,79 +523,79 @@ export default function WebHarvestAdmin() {
             <div style={{ display: 'flex', gap: 20, marginTop: 14, flexWrap: 'wrap', alignItems: 'flex-start' }}>
               {/* Pending */}
               <div style={{ textAlign: 'center', minWidth: 60 }}>
-                <div style={{ fontSize: 22, fontWeight: 800, color: (ob.pending_buffered ?? 0) > 0 ? '#d4d4d8' : '#ffffff' }}>
+                <div style={{ fontSize: 22, fontWeight: 800, color: (ob.pending_buffered ?? 0) > 0 ? 'var(--warning)' : 'var(--text)' }}>
                   {ob.pending_buffered ?? 0}
                 </div>
-                <div style={{ fontSize: 9, color: 'var(--text-muted)', fontWeight: 700, textTransform: 'uppercase' }}>Pending</div>
+                <div style={{ fontSize: 9.5, color: 'var(--faint)', fontWeight: 700, textTransform: 'uppercase' }}>Pending</div>
               </div>
 
               {/* In Retry Cooldown */}
               <div style={{ textAlign: 'center', minWidth: 60 }}>
-                <div style={{ fontSize: 22, fontWeight: 800, color: (ob.in_retry_cooldown ?? 0) > 0 ? '#d4d4d8' : '#52525b' }}>
+                <div style={{ fontSize: 22, fontWeight: 800, color: (ob.in_retry_cooldown ?? 0) > 0 ? 'var(--warning)' : 'var(--muted)' }}>
                   {ob.in_retry_cooldown ?? 0}
                 </div>
-                <div style={{ fontSize: 9, color: 'var(--text-muted)', fontWeight: 700, textTransform: 'uppercase' }}>In Backoff</div>
+                <div style={{ fontSize: 9.5, color: 'var(--faint)', fontWeight: 700, textTransform: 'uppercase' }}>In Backoff</div>
               </div>
 
               {/* Flushed */}
               <div style={{ textAlign: 'center', minWidth: 60 }}>
-                <div style={{ fontSize: 22, fontWeight: 800, color: '#ffffff' }}>
+                <div style={{ fontSize: 22, fontWeight: 800, color: 'var(--brand)' }}>
                   {ob.total_flushed ?? 0}
                 </div>
-                <div style={{ fontSize: 9, color: 'var(--text-muted)', fontWeight: 700, textTransform: 'uppercase' }}>Flushed</div>
+                <div style={{ fontSize: 9.5, color: 'var(--faint)', fontWeight: 700, textTransform: 'uppercase' }}>Flushed</div>
               </div>
 
               {/* DLQ / Failed */}
               <div style={{ textAlign: 'center', minWidth: 60 }}>
-                <div style={{ fontSize: 22, fontWeight: 800, color: (ob.total_failed ?? 0) > 0 ? '#e41937' : '#52525b' }}>
+                <div style={{ fontSize: 22, fontWeight: 800, color: (ob.total_failed ?? 0) > 0 ? 'var(--bad)' : 'var(--muted)' }}>
                   {ob.total_failed ?? 0}
                 </div>
-                <div style={{ fontSize: 9, color: 'var(--text-muted)', fontWeight: 700, textTransform: 'uppercase' }}>DLQ</div>
+                <div style={{ fontSize: 9.5, color: 'var(--faint)', fontWeight: 700, textTransform: 'uppercase' }}>DLQ</div>
               </div>
 
-              <div style={{ width: 1, background: 'var(--card-border)', alignSelf: 'stretch' }} />
+              <div style={{ width: 1, background: 'var(--line)', alignSelf: 'stretch' }} />
 
               {/* Render Health */}
               <div style={{ textAlign: 'center', minWidth: 60 }}>
                 <div style={{ fontSize: 14, fontWeight: 800, color: healthColor }}>{healthLabel}</div>
-                <div style={{ fontSize: 9, color: 'var(--text-muted)', fontWeight: 700, textTransform: 'uppercase' }}>Health</div>
+                <div style={{ fontSize: 9.5, color: 'var(--faint)', fontWeight: 700, textTransform: 'uppercase' }}>Health</div>
               </div>
 
               {/* Probe latency */}
               <div style={{ textAlign: 'center', minWidth: 60 }}>
-                <div style={{ fontSize: 14, fontWeight: 800, color: (ob.render_probe_ms ?? 0) > 2000 ? '#d4d4d8' : '#d4d4d8' }}>
+                <div style={{ fontSize: 14, fontWeight: 800, color: 'var(--text)' }}>
                   {ob.render_probe_ms > 0 ? `${ob.render_probe_ms}ms` : '—'}
                 </div>
-                <div style={{ fontSize: 9, color: 'var(--text-muted)', fontWeight: 700, textTransform: 'uppercase' }}>Probe RT</div>
+                <div style={{ fontSize: 9.5, color: 'var(--faint)', fontWeight: 700, textTransform: 'uppercase' }}>Probe RT</div>
               </div>
 
               {/* Uptime */}
               <div style={{ textAlign: 'center', minWidth: 60 }}>
-                <div style={{ fontSize: 14, fontWeight: 800, color: '#d4d4d8' }}>{ob.render_uptime_pct ?? 100}%</div>
-                <div style={{ fontSize: 9, color: 'var(--text-muted)', fontWeight: 700, textTransform: 'uppercase' }}>Uptime</div>
+                <div style={{ fontSize: 14, fontWeight: 800, color: 'var(--text)' }}>{ob.render_uptime_pct ?? 100}%</div>
+                <div style={{ fontSize: 9.5, color: 'var(--faint)', fontWeight: 700, textTransform: 'uppercase' }}>Uptime</div>
               </div>
 
               {/* Adaptive poll interval */}
               <div style={{ textAlign: 'center', minWidth: 60 }}>
-                <div style={{ fontSize: 14, fontWeight: 800, color: '#d4d4d8' }}>{pollLabel}</div>
-                <div style={{ fontSize: 9, color: 'var(--text-muted)', fontWeight: 700, textTransform: 'uppercase' }}>Poll Rate</div>
+                <div style={{ fontSize: 14, fontWeight: 800, color: 'var(--text)' }}>{pollLabel}</div>
+                <div style={{ fontSize: 9.5, color: 'var(--faint)', fontWeight: 700, textTransform: 'uppercase' }}>Poll Rate</div>
               </div>
 
               {/* DB size */}
               <div style={{ textAlign: 'center', minWidth: 60 }}>
-                <div style={{ fontSize: 14, fontWeight: 800, color: '#d4d4d8' }}>{ob.buffer_db_size_kb ?? 0} KB</div>
-                <div style={{ fontSize: 9, color: 'var(--text-muted)', fontWeight: 700, textTransform: 'uppercase' }}>Buffer DB</div>
+                <div style={{ fontSize: 14, fontWeight: 800, color: 'var(--text)' }}>{ob.buffer_db_size_kb ?? 0} KB</div>
+                <div style={{ fontSize: 9.5, color: 'var(--faint)', fontWeight: 700, textTransform: 'uppercase' }}>Buffer DB</div>
               </div>
 
               {/* Oct 1 countdown */}
               {!isOnline && secs > 0 && (
                 <>
-                  <div style={{ width: 1, background: 'var(--card-border)', alignSelf: 'stretch' }} />
+                  <div style={{ width: 1, background: 'var(--line)', alignSelf: 'stretch' }} />
                   <div style={{ textAlign: 'center', minWidth: 80 }}>
-                    <div style={{ fontSize: 13, fontWeight: 800, color: '#d4d4d8', fontVariantNumeric: 'tabular-nums' }}>
+                    <div style={{ fontSize: 13, fontWeight: 800, color: 'var(--text)', fontVariantNumeric: 'tabular-nums' }}>
                       {countdown}
                     </div>
-                    <div style={{ fontSize: 9, color: 'var(--text-muted)', fontWeight: 700, textTransform: 'uppercase' }}>
+                    <div style={{ fontSize: 9.5, color: 'var(--faint)', fontWeight: 700, textTransform: 'uppercase' }}>
                       Until Reset (Oct 1)
                     </div>
                   </div>
@@ -611,15 +606,10 @@ export default function WebHarvestAdmin() {
             {/* Source tier breakdown */}
             {(ob.tier_breakdown ?? []).length > 0 && (
               <div style={{ display: 'flex', gap: 8, marginTop: 10, flexWrap: 'wrap' }}>
-                <span style={{ fontSize: 10, color: 'var(--text-muted)', fontWeight: 700, alignSelf: 'center' }}>PRIORITY QUEUE:</span>
+                <span style={{ fontSize: 10, color: 'var(--faint)', fontWeight: 700, alignSelf: 'center' }}>PRIORITY QUEUE:</span>
                 {(ob.tier_breakdown ?? []).map(t => (
-                  <span key={t.tier} style={{
-                    fontSize: 10, fontWeight: 700, padding: '2px 8px', borderRadius: 20,
-                    background: t.tier === 1 ? 'rgba(251,191,36,0.15)' : t.tier === 2 ? 'rgba(255, 255, 255, 0.08)' : 'rgba(148,163,184,0.1)',
-                    color: t.tier === 1 ? '#d4d4d8' : t.tier === 2 ? '#e4e4e7' : '#d4d4d8',
-                    border: `1px solid ${t.tier === 1 ? 'rgba(251,191,36,0.3)' : t.tier === 2 ? 'rgba(255, 255, 255, 0.08)' : 'rgba(148,163,184,0.15)'}`,
-                  }}>
-                    {t.tier === 1 ? '🔴 Tier 1 (Scout)' : t.tier === 2 ? '🟡 Tier 2 (X-Ray)' : '⚪ Tier 3 (Web)'}: {t.count}
+                  <span key={t.tier} className={`sylva-badge ${t.tier === 1 ? 'sylva-badge--lime' : t.tier === 2 ? 'sylva-badge--sand' : ''}`} style={{ fontSize: 10.5 }}>
+                    {t.tier === 1 ? 'Tier 1 (Scout)' : t.tier === 2 ? 'Tier 2 (X-Ray)' : 'Tier 3 (Web)'}: {t.count}
                   </span>
                 ))}
               </div>
@@ -627,7 +617,7 @@ export default function WebHarvestAdmin() {
 
             {/* Flush feedback */}
             {flushResult && (
-              <div style={{ fontSize: 11, fontWeight: 600, marginTop: 8, color: flushResult.success ? '#ffffff' : '#e41937' }}>
+              <div style={{ fontSize: 11.5, fontWeight: 600, marginTop: 8, color: flushResult.success ? 'var(--good)' : 'var(--bad)' }}>
                 {flushResult.message}
               </div>
             )}
@@ -636,11 +626,11 @@ export default function WebHarvestAdmin() {
       })()}
 
       {/* Multi-Source Intelligence Ingestion Breakdown — upgraded */}
-      <div style={{ background: 'var(--card-bg)', border: '1px solid var(--card-border)', borderRadius: 14, padding: '16px 20px', marginBottom: 24 }}>
+      <div className="sylva-card" style={{ padding: '16px 20px', marginBottom: 22 }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 12 }}>
-          <Layers size={16} color="#e4e4e7" />
-          <span style={{ fontSize: 12, fontWeight: 800, color: 'var(--text-primary)', textTransform: 'uppercase', letterSpacing: '0.05em' }}>Multi-Source Intelligence Breakdown</span>
-          <span style={{ marginLeft: 'auto', fontSize: 12, color: '#a1a1aa' }}>Total Staged: <strong style={{ color: '#ffffff', fontSize: 13 }}>{(multiSourceStats?.total_staged_observations ?? 0).toLocaleString()}</strong></span>
+          <Layers size={16} style={{ color: 'var(--brand)' }} />
+          <span style={{ fontSize: 12, fontWeight: 750, color: 'var(--text)', textTransform: 'uppercase', letterSpacing: '0.05em' }}>Multi-Source Intelligence Breakdown</span>
+          <span style={{ marginLeft: 'auto', fontSize: 12, color: 'var(--muted)' }}>Total Staged: <strong style={{ color: 'var(--text)', fontSize: 13 }}>{(multiSourceStats?.total_staged_observations ?? 0).toLocaleString()}</strong></span>
         </div>
         {(() => {
           const raw = multiSourceStats?.source_breakdown || {};
@@ -667,29 +657,29 @@ export default function WebHarvestAdmin() {
 
           const total = Math.max(multiSourceStats?.total_staged_observations ?? 1, 1);
           const sources = [
-            { label: 'Visual DOM & OCR Extraction', key: 'visual_dom', count: visualCount, color: '#fe063f', icon: '👁️' },
-            { label: 'Web & Social Link Mining', key: 'web_link', count: webLinkCount, color: '#ffffff', icon: '🕷' },
-            { label: 'Search X-Ray & LinkedIn Dorking', key: 'search_xray', count: xrayCount, color: '#e4e4e7', icon: '🔍' },
-            { label: 'Email Signature & Direct Mailto', key: 'email_signature', count: emailSigCount, color: '#ffffff', icon: '✉️' },
-            { label: 'ATS & Careers Job Boards', key: 'ats_boards', count: atsCount, color: '#a78bfa', icon: '📋' },
+            { label: 'Visual DOM & OCR Extraction', key: 'visual_dom', count: visualCount, color: 'var(--coral)', icon: 'VD' },
+            { label: 'Web & Social Link Mining', key: 'web_link', count: webLinkCount, color: 'var(--brand)', icon: 'WL' },
+            { label: 'Search X-Ray & LinkedIn Dorking', key: 'search_xray', count: xrayCount, color: 'var(--sky)', icon: 'XR' },
+            { label: 'Email Signature & Direct Mailto', key: 'email_signature', count: emailSigCount, color: 'var(--sand)', icon: 'ES' },
+            { label: 'ATS & Careers Job Boards', key: 'ats_boards', count: atsCount, color: 'var(--violet)', icon: 'AT' },
           ];
           return (
             <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
               {sources.map(src => {
                 const pct = total > 0 ? Math.round((src.count / total) * 100) : 0;
                 return (
-                  <div key={src.key} style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
-                    <span style={{ fontSize: 14, minWidth: 22 }}>{src.icon}</span>
-                    <span style={{ fontSize: 12, fontWeight: 700, color: '#f4f4f5', minWidth: 220 }}>
+                  <div key={src.key} style={{ display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
+                    <span className="sylva-badge" style={{ fontSize: 10, fontFamily: 'var(--mono)', minWidth: 32, justifyContent: 'center' }}>{src.icon}</span>
+                    <span style={{ fontSize: 12.5, fontWeight: 650, color: 'var(--text)', minWidth: 210 }}>
                       {src.label}
                     </span>
-                    <div style={{ flex: 1, background: 'rgba(255,255,255,0.08)', borderRadius: 6, height: 8, overflow: 'hidden' }}>
-                      <div style={{ width: `${Math.max(pct, src.count > 0 ? 2 : 0)}%`, height: '100%', background: src.color, borderRadius: 6, transition: 'width 0.5s ease' }} />
+                    <div style={{ flex: '1 1 120px', background: 'var(--well)', borderRadius: 99, height: 8, overflow: 'hidden' }}>
+                      <div style={{ width: `${Math.max(pct, src.count > 0 ? 2 : 0)}%`, height: '100%', background: src.color, borderRadius: 99, transition: 'width 0.5s ease' }} />
                     </div>
-                    <span style={{ fontSize: 13, fontWeight: 800, color: '#ffffff', minWidth: 60, textAlign: 'right' }}>
+                    <span style={{ fontSize: 13, fontWeight: 750, color: 'var(--text)', minWidth: 54, textAlign: 'right' }}>
                       {src.count.toLocaleString()}
                     </span>
-                    <span style={{ fontSize: 11, fontWeight: 600, color: '#a1a1aa', minWidth: 42, textAlign: 'right' }}>
+                    <span style={{ fontSize: 11, fontWeight: 600, color: 'var(--faint)', minWidth: 38, textAlign: 'right' }}>
                       {pct}%
                     </span>
                   </div>
@@ -700,140 +690,115 @@ export default function WebHarvestAdmin() {
         })()}
       </div>
 
-      
       {/* Existing Candidate Deep Web Enrichment & Quality Healing Engine */}
-      <div style={{
-        background: 'linear-gradient(135deg, rgba(30, 27, 75, 0.4) 0%, rgba(15, 23, 42, 0.6) 100%)',
-        border: '1px solid rgba(99, 102, 241, 0.3)',
-        borderRadius: 14,
+      <div className="sylva-card" style={{
         padding: '20px 22px',
         marginBottom: 20,
-        boxShadow: '0 8px 32px -8px rgba(0, 0, 0, 0.5)'
+        borderColor: 'var(--brand-border)',
       }}>
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 12, marginBottom: 16 }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
             <div style={{
               width: 38,
               height: 38,
               borderRadius: 10,
-              background: 'rgba(99, 102, 241, 0.2)',
-              border: '1px solid rgba(129, 140, 248, 0.4)',
+              background: 'var(--brand-bg)',
+              border: '1px solid var(--brand-border)',
               display: 'flex',
               alignItems: 'center',
               justifyContent: 'center',
-              color: '#818cf8'
+              color: 'var(--brand)',
+              flexShrink: 0,
             }}>
-              <Sparkles style={{ width: 20, height: 20 }} />
+              <Sparkles size={19} />
             </div>
             <div>
-              <div style={{ fontSize: 16, fontWeight: 700, color: '#f8fafc', display: 'flex', alignItems: 'center', gap: 8 }}>
-                Existing Candidate Deep Web Enrichment & Quality Healing Engine
-                <span style={{
-                  fontSize: 10,
-                  padding: '2px 8px',
-                  borderRadius: 9999,
-                  background: 'rgba(52, 211, 153, 0.15)',
-                  color: '#34d399',
-                  border: '1px solid rgba(52, 211, 153, 0.3)',
-                  fontWeight: 600,
-                  textTransform: 'uppercase'
-                }}>Active 24/7 Flywheel</span>
+              <div style={{ fontSize: 15.5, fontWeight: 750, color: 'var(--text)', display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: 8 }}>
+                Existing Candidate Deep Web Enrichment &amp; Quality Healing Engine
+                <span className="sylva-badge sylva-badge--lime" style={{ fontSize: 10, textTransform: 'uppercase' }}>
+                  Active 24/7 Flywheel
+                </span>
               </div>
-              <div style={{ fontSize: 12, color: '#94a3b8', marginTop: 2 }}>
+              <div style={{ fontSize: 12.5, color: 'var(--muted)', marginTop: 2 }}>
                 Diverts zero-browser web harvesting to audit, repair, and enrich existing database candidates with live LinkedIn, phone, education, and skills.
               </div>
             </div>
           </div>
           <button
+            type="button"
             onClick={handleTriggerHealingPass}
             disabled={isHealingCycleRunning}
-            style={{
-              display: 'flex',
-              alignItems: 'center',
-              gap: 8,
-              padding: '9px 16px',
-              borderRadius: 10,
-              fontSize: 12,
-              fontWeight: 700,
-              background: 'linear-gradient(135deg, #6366f1 0%, #4f46e5 100%)',
-              color: '#ffffff',
-              border: '1px solid rgba(165, 180, 252, 0.3)',
-              cursor: isHealingCycleRunning ? 'not-allowed' : 'pointer',
-              opacity: isHealingCycleRunning ? 0.6 : 1,
-              boxShadow: '0 4px 14px rgba(79, 70, 229, 0.35)',
-              transition: 'all 0.15s ease'
-            }}
+            className="sylva-btn sylva-btn--sm sylva-btn--primary"
           >
-            <Sparkles style={{ width: 14, height: 14 }} className={isHealingCycleRunning ? 'animate-spin' : ''} />
+            <Sparkles size={14} className={isHealingCycleRunning ? 'animate-spin' : ''} />
             {isHealingCycleRunning ? 'Enriching Live Candidates...' : 'Run Healing Pass (5 Candidates)'}
           </button>
         </div>
 
         {/* Metric Badges */}
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(130px, 1fr))', gap: 10 }}>
-          <div style={{ background: 'rgba(15, 23, 42, 0.6)', border: '1px solid rgba(51, 65, 85, 0.7)', borderRadius: 10, padding: '12px 14px' }}>
-            <div style={{ fontSize: 10, fontWeight: 700, color: '#94a3b8', textTransform: 'uppercase' }}>Candidates Enriched</div>
-            <div style={{ fontSize: 20, fontWeight: 800, color: '#38bdf8', marginTop: 4 }}>
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(140px, 1fr))', gap: 10 }}>
+          <div style={{ background: 'var(--well)', border: '1px solid var(--line)', borderRadius: 10, padding: '12px 14px' }}>
+            <div style={{ fontSize: 10.5, fontWeight: 700, color: 'var(--faint)', textTransform: 'uppercase' }}>Candidates Enriched</div>
+            <div style={{ fontSize: 20, fontWeight: 800, color: 'var(--sky)', marginTop: 4 }}>
               {(existingEnricherStats?.candidates_enriched ?? 0).toLocaleString()}
             </div>
-            <div style={{ fontSize: 10, color: '#64748b', marginTop: 2 }}>Audited: {(existingEnricherStats?.total_candidates_audited ?? 0).toLocaleString()}</div>
+            <div style={{ fontSize: 10.5, color: 'var(--muted)', marginTop: 2 }}>Audited: {(existingEnricherStats?.total_candidates_audited ?? 0).toLocaleString()}</div>
           </div>
 
-          <div style={{ background: 'rgba(15, 23, 42, 0.6)', border: '1px solid rgba(51, 65, 85, 0.7)', borderRadius: 10, padding: '12px 14px' }}>
-            <div style={{ fontSize: 10, fontWeight: 700, color: '#94a3b8', textTransform: 'uppercase' }}>Names Sanitized</div>
-            <div style={{ fontSize: 20, fontWeight: 800, color: '#a78bfa', marginTop: 4 }}>
+          <div style={{ background: 'var(--well)', border: '1px solid var(--line)', borderRadius: 10, padding: '12px 14px' }}>
+            <div style={{ fontSize: 10.5, fontWeight: 700, color: 'var(--faint)', textTransform: 'uppercase' }}>Names Sanitized</div>
+            <div style={{ fontSize: 20, fontWeight: 800, color: 'var(--violet)', marginTop: 4 }}>
               {(existingEnricherStats?.names_sanitized ?? 0).toLocaleString()}
             </div>
-            <div style={{ fontSize: 10, color: '#64748b', marginTop: 2 }}>Certs Decoupled</div>
+            <div style={{ fontSize: 10.5, color: 'var(--muted)', marginTop: 2 }}>Certs Decoupled</div>
           </div>
 
-          <div style={{ background: 'rgba(15, 23, 42, 0.6)', border: '1px solid rgba(51, 65, 85, 0.7)', borderRadius: 10, padding: '12px 14px' }}>
-            <div style={{ fontSize: 10, fontWeight: 700, color: '#94a3b8', textTransform: 'uppercase' }}>Titles Cleaned</div>
-            <div style={{ fontSize: 20, fontWeight: 800, color: '#34d399', marginTop: 4 }}>
+          <div style={{ background: 'var(--well)', border: '1px solid var(--line)', borderRadius: 10, padding: '12px 14px' }}>
+            <div style={{ fontSize: 10.5, fontWeight: 700, color: 'var(--faint)', textTransform: 'uppercase' }}>Titles Cleaned</div>
+            <div style={{ fontSize: 20, fontWeight: 800, color: 'var(--good)', marginTop: 4 }}>
               {(existingEnricherStats?.titles_cleaned ?? 0).toLocaleString()}
             </div>
-            <div style={{ fontSize: 10, color: '#64748b', marginTop: 2 }}>Headlines Fixed</div>
+            <div style={{ fontSize: 10.5, color: 'var(--muted)', marginTop: 2 }}>Headlines Fixed</div>
           </div>
 
-          <div style={{ background: 'rgba(15, 23, 42, 0.6)', border: '1px solid rgba(51, 65, 85, 0.7)', borderRadius: 10, padding: '12px 14px' }}>
-            <div style={{ fontSize: 10, fontWeight: 700, color: '#94a3b8', textTransform: 'uppercase' }}>Phones Discovered</div>
-            <div style={{ fontSize: 20, fontWeight: 800, color: '#fbbf24', marginTop: 4 }}>
+          <div style={{ background: 'var(--well)', border: '1px solid var(--line)', borderRadius: 10, padding: '12px 14px' }}>
+            <div style={{ fontSize: 10.5, fontWeight: 700, color: 'var(--faint)', textTransform: 'uppercase' }}>Phones Discovered</div>
+            <div style={{ fontSize: 20, fontWeight: 800, color: 'var(--warning)', marginTop: 4 }}>
               {(existingEnricherStats?.phones_discovered ?? 0).toLocaleString()}
             </div>
-            <div style={{ fontSize: 10, color: '#64748b', marginTop: 2 }}>Direct & Office</div>
+            <div style={{ fontSize: 10.5, color: 'var(--muted)', marginTop: 2 }}>Direct &amp; Office</div>
           </div>
 
-          <div style={{ background: 'rgba(15, 23, 42, 0.6)', border: '1px solid rgba(51, 65, 85, 0.7)', borderRadius: 10, padding: '12px 14px' }}>
-            <div style={{ fontSize: 10, fontWeight: 700, color: '#94a3b8', textTransform: 'uppercase' }}>LinkedIn Repaired</div>
-            <div style={{ fontSize: 20, fontWeight: 800, color: '#60a5fa', marginTop: 4 }}>
+          <div style={{ background: 'var(--well)', border: '1px solid var(--line)', borderRadius: 10, padding: '12px 14px' }}>
+            <div style={{ fontSize: 10.5, fontWeight: 700, color: 'var(--faint)', textTransform: 'uppercase' }}>LinkedIn Repaired</div>
+            <div style={{ fontSize: 20, fontWeight: 800, color: 'var(--brand)', marginTop: 4 }}>
               {(existingEnricherStats?.linkedin_urls_repaired ?? 0).toLocaleString()}
             </div>
-            <div style={{ fontSize: 10, color: '#64748b', marginTop: 2 }}>URLs Verified</div>
+            <div style={{ fontSize: 10.5, color: 'var(--muted)', marginTop: 2 }}>URLs Verified</div>
           </div>
 
-          <div style={{ background: 'rgba(15, 23, 42, 0.6)', border: '1px solid rgba(51, 65, 85, 0.7)', borderRadius: 10, padding: '12px 14px' }}>
-            <div style={{ fontSize: 10, fontWeight: 700, color: '#94a3b8', textTransform: 'uppercase' }}>UI Noise Deactivated</div>
-            <div style={{ fontSize: 20, fontWeight: 800, color: '#f87171', marginTop: 4 }}>
+          <div style={{ background: 'var(--well)', border: '1px solid var(--line)', borderRadius: 10, padding: '12px 14px' }}>
+            <div style={{ fontSize: 10.5, fontWeight: 700, color: 'var(--faint)', textTransform: 'uppercase' }}>UI Noise Deactivated</div>
+            <div style={{ fontSize: 20, fontWeight: 800, color: 'var(--bad)', marginTop: 4 }}>
               {(existingEnricherStats?.junk_deactivated ?? 0).toLocaleString()}
             </div>
-            <div style={{ fontSize: 10, color: '#64748b', marginTop: 2 }}>Non-Human Junk</div>
+            <div style={{ fontSize: 10.5, color: 'var(--muted)', marginTop: 2 }}>Non-Human Junk</div>
           </div>
         </div>
       </div>
 
       {/* Demand-Driven Priority Harvest Queue */}
-      <div style={{
-        background: 'var(--card-bg, #121214)', border: '1px solid var(--card-border, #232326)', borderRadius: 14,
-        padding: '16px 20px', marginBottom: 24, display: 'flex', flexDirection: 'column', gap: 12
+      <div className="sylva-card" style={{
+        padding: '16px 20px', marginBottom: 22, display: 'flex', flexDirection: 'column', gap: 12
       }}>
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 10 }}>
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 12 }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-            <span style={{ fontSize: 16 }}>🎯</span>
+            <Sparkles size={16} style={{ color: 'var(--brand)' }} />
             <div>
-              <span style={{ fontSize: 13, fontWeight: 800, color: 'var(--text-primary)', textTransform: 'uppercase', letterSpacing: '0.05em' }}>
+              <span style={{ fontSize: 13, fontWeight: 750, color: 'var(--text)', textTransform: 'uppercase', letterSpacing: '0.05em' }}>
                 Demand-Driven Priority Harvest Queue
               </span>
-              <span style={{ fontSize: 11, color: 'var(--text-muted)', marginLeft: 8 }}>
+              <span style={{ fontSize: 11.5, color: 'var(--faint)', marginLeft: 8 }}>
                 (Instant target prioritization for next autonomous cycle)
               </span>
             </div>
@@ -841,38 +806,32 @@ export default function WebHarvestAdmin() {
 
           <form onSubmit={handleQueuePriorityTarget} style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: 8 }}>
             <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginBottom: 2 }}>
-              <span style={{ fontSize: 11, color: 'var(--text-muted)', alignSelf: 'center' }}>Quick targets:</span>
+              <span style={{ fontSize: 11, color: 'var(--faint)', alignSelf: 'center' }}>Quick targets:</span>
               {['Stripe', 'Databricks', 'Snowflake', 'Notion', 'Linear', 'Figma', 'Vercel'].map(co => (
                 <button
                   type="button"
                   key={co}
                   onClick={() => setPriorityTargetInput(co)}
-                  style={{ fontSize: 11, padding: '3px 8px', borderRadius: 6, border: '1px solid var(--card-border)', background: 'var(--panel-bg)', color: 'var(--text-secondary)', cursor: 'pointer', fontWeight: 600 }}
+                  className="sylva-btn sylva-btn--sm sylva-btn--glass"
+                  style={{ fontSize: 11, padding: '3px 8px' }}
                 >
                   {co}
                 </button>
               ))}
             </div>
-            <div style={{ display: 'flex', gap: 8 }}>
+            <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
               <input
                 type="text"
                 placeholder="e.g. Stripe, Datadog, Databricks..."
                 value={priorityTargetInput}
                 onChange={(e) => setPriorityTargetInput(e.target.value)}
-                style={{
-                  background: 'var(--input-bg, #1c1c1f)', border: '1px solid var(--card-border, #2d2d30)',
-                  color: 'var(--text-primary)', padding: '7px 12px', borderRadius: 8, fontSize: 12, outline: 'none', width: 240
-                }}
+                className="sylva-input"
+                style={{ width: 240, height: 34, fontSize: 12.5 }}
               />
               <button
                 type="submit"
                 disabled={isQueueing || !priorityTargetInput.trim()}
-                style={{
-                  background: 'linear-gradient(135deg, #ffffff 0%, #e4e4e7 100%)', color: '#fff',
-                  border: 'none', borderRadius: 8, padding: '7px 14px', fontSize: 12, fontWeight: 700,
-                  cursor: (isQueueing || !priorityTargetInput.trim()) ? 'not-allowed' : 'pointer',
-                  display: 'flex', alignItems: 'center', gap: 6
-                }}
+                className="sylva-btn sylva-btn--sm sylva-btn--primary"
               >
                 <span>{isQueueing ? 'Queueing...' : '+ Queue Target'}</span>
               </button>
@@ -882,100 +841,91 @@ export default function WebHarvestAdmin() {
 
         {/* Queued Targets Pills */}
         <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
-          <span style={{ fontSize: 11, color: 'var(--text-muted)' }}>Pending Priority Targets:</span>
+          <span style={{ fontSize: 11.5, color: 'var(--faint)' }}>Pending Priority Targets:</span>
           {stats?.priority_targets?.length > 0 ? (
             stats.priority_targets.map((pt, i) => (
-              <span key={i} style={{
-                background: 'rgba(255, 255, 255, 0.1)', border: '1px solid rgba(255, 255, 255, 0.1)',
-                color: '#e4e4e7', fontSize: 11, fontWeight: 700, padding: '3px 8px', borderRadius: 6,
-                display: 'inline-flex', alignItems: 'center', gap: 4
-              }}>
-                <span>⚡ {pt.company_name}</span>
-                <span style={{ fontSize: 9, opacity: 0.7 }}>({pt.domain})</span>
+              <span key={i} className="sylva-badge sylva-badge--lime" style={{ fontSize: 11 }}>
+                <span>{pt.company_name}</span>
+                <span style={{ fontSize: 10, opacity: 0.75 }}>({pt.domain})</span>
               </span>
             ))
           ) : (
-            <span style={{ fontSize: 11, color: 'var(--text-muted)', fontStyle: 'italic' }}>
-              No custom targets queued. Engine is auditing registry & parquet seeds.
+            <span style={{ fontSize: 11.5, color: 'var(--muted)', fontStyle: 'italic' }}>
+              No custom targets queued. Engine is auditing registry &amp; parquet seeds.
             </span>
           )}
         </div>
       </div>
 
       {/* Live Engine Radar & Autonomous Activity Stream */}
-      <div style={{
-        background: 'var(--card-bg, #121214)', border: '1px solid var(--card-border, #232326)', borderRadius: 16,
-        padding: '20px 24px', marginBottom: 28, position: 'relative', overflow: 'hidden'
+      <div className="sylva-card" style={{
+        padding: '20px 24px', marginBottom: 24, position: 'relative', overflow: 'hidden'
       }}>
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 14 }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 12, marginBottom: 14 }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
             <div style={{
               width: 8, height: 8, borderRadius: '50%',
-              background: stats?.is_running ? '#ffffff' : '#a1a1aa',
-              boxShadow: stats?.is_running ? '0 0 10px #ffffff' : 'none'
+              background: stats?.is_running ? 'var(--brand)' : 'var(--faint)',
             }} />
-            <h3 style={{ fontSize: 13, fontWeight: 800, color: 'var(--text-primary)', margin: 0, textTransform: 'uppercase', letterSpacing: '0.05em' }}>
-              Live Autonomous Crawler Radar & Telemetry Stream
+            <h3 style={{ fontSize: 13.5, fontWeight: 750, color: 'var(--text)', margin: 0, textTransform: 'uppercase', letterSpacing: '0.05em' }}>
+              Live Autonomous Crawler Radar &amp; Telemetry Stream
             </h3>
-            <span style={{
-              fontSize: 10, fontWeight: 700, padding: '2px 8px', borderRadius: 12,
-              background: 'rgba(255, 255, 255, 0.08)', color: '#ffffff', border: '1px solid rgba(255, 255, 255, 0.12)'
-            }}>
+            <span className={`sylva-badge ${stats?.is_running ? 'sylva-badge--lime' : ''}`} style={{ fontSize: 10 }}>
               {stats?.is_running ? '24/7 ACTIVE BACKGROUND WORKER' : 'INITIALIZING'}
             </span>
           </div>
 
-          <div style={{ display: 'flex', gap: 16, fontSize: 12, color: '#a1a1aa', alignItems: 'center' }}>
+          <div style={{ display: 'flex', gap: 14, fontSize: 12, color: 'var(--muted)', alignItems: 'center', flexWrap: 'wrap' }}>
             {(() => {
               const totalStaged = Math.max(stats?.stats?.profiles_staged ?? 0, multiSourceStats?.total_staged_observations ?? 0);
               const discovered = Math.max(stats?.stats?.profiles_discovered ?? 0, totalStaged);
               const cycles = stats?.stats?.harvest_cycles ?? 0;
               const perCycle = cycles > 0 ? (discovered / cycles).toFixed(1) : (discovered > 0 ? discovered : 0);
               const healthScore = perCycle >= 10 ? 'EXCELLENT' : perCycle >= 5 ? 'GOOD' : perCycle >= 2 ? 'FAIR' : (discovered > 0 ? 'OPTIMAL' : 'INITIALIZING');
-              const healthColor = perCycle >= 10 ? '#ffffff' : perCycle >= 5 ? '#fe063f' : perCycle >= 2 ? '#a1a1aa' : (discovered > 0 ? '#ffffff' : '#a1a1aa');
+              const healthColor = perCycle >= 10 ? 'var(--good)' : perCycle >= 5 ? 'var(--brand)' : perCycle >= 2 ? 'var(--warning)' : (discovered > 0 ? 'var(--good)' : 'var(--muted)');
               return (
-                <div style={{ fontSize: 11, color: '#a1a1aa' }}>
+                <div style={{ fontSize: 11.5, color: 'var(--muted)' }}>
                   Yield: <strong style={{ color: healthColor }}>{cycles > 0 ? `${perCycle}/cycle` : `${discovered.toLocaleString()} staged`}</strong>
-                  <span style={{ marginLeft: 6, fontSize: 10, padding: '2px 8px', borderRadius: 6, background: `rgba(255,255,255,0.08)`, color: healthColor, fontWeight: 700, border: `1px solid ${healthColor}40` }}>{healthScore}</span>
+                  <span style={{ marginLeft: 6, fontSize: 10, padding: '2px 8px', borderRadius: 6, background: `color-mix(in srgb, ${healthColor} 14%, transparent)`, color: healthColor, fontWeight: 700, border: `1px solid color-mix(in srgb, ${healthColor} 30%, transparent)` }}>{healthScore}</span>
                 </div>
               );
             })()}
-            <span style={{ color: 'var(--card-border)' }}>|</span>
+            <span style={{ color: 'var(--line-2)' }}>|</span>
             <div>
-              <span style={{ color: '#d4d4d8', fontWeight: 600 }}>Queued Targets:</span>{' '}
-              <strong style={{ color: '#ffffff' }}>{(stats?.stats?.domains_queued ?? 0).toLocaleString()}</strong>
+              <span style={{ color: 'var(--faint)', fontWeight: 600 }}>Queued Targets:</span>{' '}
+              <strong style={{ color: 'var(--text)' }}>{(stats?.stats?.domains_queued ?? 0).toLocaleString()}</strong>
             </div>
             <div>
-              <span style={{ color: '#d4d4d8', fontWeight: 600 }}>Active Crawled:</span>{' '}
-              <strong style={{ color: '#ffffff' }}>{(stats?.stats?.domains_scraped ?? 0).toLocaleString()}</strong>
+              <span style={{ color: 'var(--faint)', fontWeight: 600 }}>Active Crawled:</span>{' '}
+              <strong style={{ color: 'var(--text)' }}>{(stats?.stats?.domains_scraped ?? 0).toLocaleString()}</strong>
             </div>
             <div>
-              <span style={{ color: '#d4d4d8', fontWeight: 600 }}>Cooldown:</span>{' '}
-              <strong style={{ color: '#ffffff' }}>{(stats?.domains_on_cooldown ?? 0).toLocaleString()}</strong>
+              <span style={{ color: 'var(--faint)', fontWeight: 600 }}>Cooldown:</span>{' '}
+              <strong style={{ color: 'var(--text)' }}>{(stats?.domains_on_cooldown ?? 0).toLocaleString()}</strong>
             </div>
           </div>
         </div>
 
         {/* Action Feed */}
         <div style={{
-          background: 'rgba(0, 0, 0, 0.45)', borderRadius: 10, padding: '14px 18px',
-          border: '1px solid rgba(255, 255, 255, 0.1)', maxHeight: 240, overflowY: 'auto'
+          background: 'var(--well)', borderRadius: 12, padding: '14px 18px',
+          border: '1px solid var(--line)', maxHeight: 240, overflowY: 'auto'
         }}>
           {Array.isArray(stats?.recent_actions) && stats.recent_actions.length > 0 ? (
             <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
               {stats.recent_actions.slice(0, 10).map((act, idx) => {
                 const text = (act.action || '').toLowerCase();
-                let color = '#f4f4f5';
-                if (text.includes('xray') || text.includes('dorking')) color = '#fe063f';
-                else if (text.includes('spider') || text.includes('crawl')) color = '#fe063f';
-                else if (text.includes('complete') || text.includes('staged') || text.includes('discovered')) color = '#ffffff';
-                else if (text.includes('error') || text.includes('failed')) color = '#e41937';
+                let color = 'var(--text)';
+                if (text.includes('xray') || text.includes('dorking')) color = 'var(--sky)';
+                else if (text.includes('spider') || text.includes('crawl')) color = 'var(--violet)';
+                else if (text.includes('complete') || text.includes('staged') || text.includes('discovered')) color = 'var(--good)';
+                else if (text.includes('error') || text.includes('failed')) color = 'var(--bad)';
 
                 return (
                   <div key={idx} style={{ display: 'flex', alignItems: 'center', gap: 12, fontSize: 12 }}>
                     <span style={{
-                      fontSize: 10, color: '#e4e4e7', fontFamily: 'monospace',
-                      background: 'rgba(255, 255, 255, 0.1)', padding: '2px 8px', borderRadius: 4, minWidth: 68, textAlign: 'center', border: '1px solid rgba(255, 255, 255, 0.12)'
+                      fontSize: 10.5, color: 'var(--muted)', fontFamily: 'var(--mono)',
+                      background: 'var(--glass)', padding: '2px 8px', borderRadius: 6, minWidth: 68, textAlign: 'center', border: '1px solid var(--line)'
                     }}>
                       {act.timestamp ? new Date(act.timestamp).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' }) : 'Recent'}
                     </span>
@@ -987,8 +937,8 @@ export default function WebHarvestAdmin() {
               })}
             </div>
           ) : (
-            <div style={{ display: 'flex', alignItems: 'center', gap: 10, color: '#f4f4f5', fontSize: 12 }}>
-              <Clock size={16} color="#fe063f" />
+            <div style={{ display: 'flex', alignItems: 'center', gap: 10, color: 'var(--text)', fontSize: 12.5 }}>
+              <Clock size={16} style={{ color: 'var(--brand)' }} />
               <span style={{ fontWeight: 600 }}>Autonomous engine active — background crawler is executing live scrapes, Search X-Ray dorking, and email deliverability verification.</span>
             </div>
           )}
@@ -996,42 +946,39 @@ export default function WebHarvestAdmin() {
       </div>
 
       {/* Reports & Provenance Section */}
-      <div style={{
-        background: 'var(--card-bg)', border: '1px solid var(--card-border)', borderRadius: 16,
-        padding: '24px', marginBottom: 28
-      }}>
+      <div className="sylva-card" style={{ padding: 24, marginBottom: 28 }}>
         {/* Controls Bar */}
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 20 }}>
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 14, marginBottom: 20 }}>
           <div>
-            <h3 style={{ fontSize: 16, fontWeight: 800, color: 'var(--text-primary)', margin: 0 }}>
-              Live Provenance & Discovery Reports
+            <h3 style={{ fontSize: 16, fontWeight: 750, color: 'var(--text)', margin: 0 }}>
+              Live Provenance &amp; Discovery Reports
             </h3>
-            <p style={{ fontSize: 12, color: 'var(--text-secondary)', margin: '4px 0 0' }}>
+            <p style={{ fontSize: 12.5, color: 'var(--muted)', margin: '4px 0 0' }}>
               Full audit trail: exact source URLs, extraction confidence, and master catalog promotions.
             </p>
           </div>
 
-          <div style={{ display: 'flex', gap: 10, alignItems: 'center' }}>
+          <div style={{ display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap' }}>
             {/* Search */}
             <div style={{
-              display: 'flex', alignItems: 'center', gap: 8, background: 'var(--panel-bg)',
-              border: '1px solid var(--card-border)', borderRadius: 8, padding: '6px 12px'
+              display: 'flex', alignItems: 'center', gap: 8, background: 'var(--well)',
+              border: '1px solid var(--line)', borderRadius: 10, padding: '6px 12px'
             }}>
-              <Search size={14} color="var(--text-muted)" />
+              <Search size={14} style={{ color: 'var(--faint)' }} />
               <input
                 type="text"
                 placeholder="Search name, company, email..."
                 value={searchTerm}
                 onChange={(e) => setSearchTerm(e.target.value)}
                 style={{
-                  background: 'transparent', border: 'none', color: 'var(--text-primary)',
-                  fontSize: 12, outline: 'none', width: 220
+                  background: 'transparent', border: 'none', color: 'var(--text)',
+                  fontSize: 12.5, outline: 'none', width: 200
                 }}
               />
             </div>
 
             {/* Entity Type Filter */}
-            <div style={{ display: 'flex', gap: 4, background: 'var(--panel-bg)', padding: 3, borderRadius: 8, border: '1px solid var(--card-border)' }}>
+            <div style={{ display: 'flex', gap: 4, background: 'var(--well)', padding: 3, borderRadius: 10, border: '1px solid var(--line)', flexWrap: 'wrap' }}>
               {[
                 { id: 'ALL', label: 'All Entities' },
                 { id: 'PERSON', label: 'People' },
@@ -1042,13 +989,10 @@ export default function WebHarvestAdmin() {
               ].map((et) => (
                 <button
                   key={et.id}
+                  type="button"
                   onClick={() => setFilterEntityType(et.id)}
-                  style={{
-                    padding: '4px 8px', borderRadius: 6, fontSize: 11, fontWeight: 700,
-                    border: 'none', cursor: 'pointer',
-                    background: filterEntityType === et.id ? 'var(--card-bg)' : 'transparent',
-                    color: filterEntityType === et.id ? '#fe063f' : 'var(--text-muted)'
-                  }}
+                  className={`sylva-btn sylva-btn--sm ${filterEntityType === et.id ? 'sylva-btn--primary' : 'sylva-btn--ghost'}`}
+                  style={{ padding: '4px 8px', fontSize: 11 }}
                 >
                   {et.label}
                 </button>
@@ -1056,20 +1000,17 @@ export default function WebHarvestAdmin() {
             </div>
 
             {/* Status Filter */}
-            <div style={{ display: 'flex', gap: 4, background: 'var(--panel-bg)', padding: 3, borderRadius: 8, border: '1px solid var(--card-border)' }}>
+            <div style={{ display: 'flex', gap: 4, background: 'var(--well)', padding: 3, borderRadius: 10, border: '1px solid var(--line)', flexWrap: 'wrap' }}>
               {['COMMITTED', 'PENDING', 'REVIEW', 'REJECTED', 'ALL'].map((status) => (
                 <button
                   key={status}
+                  type="button"
                   onClick={() => {
                     setFilterStatus(status);
                     fetchTelemetryAndReports(true, status);
                   }}
-                  style={{
-                    padding: '4px 10px', borderRadius: 6, fontSize: 11, fontWeight: 700,
-                    border: 'none', cursor: 'pointer',
-                    background: filterStatus === status ? 'var(--card-bg)' : 'transparent',
-                    color: filterStatus === status ? 'var(--text-primary)' : 'var(--text-muted)'
-                  }}
+                  className={`sylva-btn sylva-btn--sm ${filterStatus === status ? 'sylva-btn--primary' : 'sylva-btn--ghost'}`}
+                  style={{ padding: '4px 10px', fontSize: 11 }}
                 >
                   {status}
                 </button>
@@ -1080,110 +1021,89 @@ export default function WebHarvestAdmin() {
 
         {/* Reports Table */}
         {loading ? (
-          <div style={{ padding: '40px 0', textAlign: 'center', color: 'var(--text-muted)', fontSize: 13 }}>
-            ⏳ Loading harvest reports from database...
+          <div style={{ padding: '40px 0', textAlign: 'center', color: 'var(--muted)', fontSize: 13 }}>
+            Loading harvest reports from database...
           </div>
         ) : filteredReports.length === 0 ? (
-          <div style={{ padding: '40px 0', textAlign: 'center', color: 'var(--text-muted)', fontSize: 13 }}>
-            🌐 No records matching criteria. The background crawler will populate discoveries automatically.
+          <div style={{ padding: '40px 0', textAlign: 'center', color: 'var(--muted)', fontSize: 13 }}>
+            No records matching criteria. The background crawler will populate discoveries automatically.
           </div>
         ) : (
           <div style={{ overflowX: 'auto' }}>
-            <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 12, textAlign: 'left' }}>
+            <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 12.5, textAlign: 'left' }}>
               <thead>
-                <tr style={{ borderBottom: '1px solid var(--card-border, #27272a)', background: 'rgba(255, 255, 255, 0.03)', color: '#d4d4d8', fontSize: 11, textTransform: 'uppercase' }}>
-                  <th style={{ padding: '12px 14px', fontWeight: 800 }}>Discovered Entity & Title ({filteredReports.length})</th>
-                  <th style={{ padding: '12px 14px', fontWeight: 800 }}>Company & Geo</th>
-                  <th style={{ padding: '12px 14px', fontWeight: 800 }}>Contact Intelligence</th>
-                  <th style={{ padding: '12px 14px', fontWeight: 800 }}>Provenance & Source URL</th>
-                  <th style={{ padding: '12px 14px', fontWeight: 800 }}>Quality / Decision</th>
-                  <th style={{ padding: '12px 14px', fontWeight: 800 }}>Discovered</th>
-                  <th style={{ padding: '12px 14px', textAlign: 'right', fontWeight: 800 }}>Outreach Action</th>
+                <tr style={{ borderBottom: '1px solid var(--line)', background: 'var(--well)', color: 'var(--faint)', fontSize: 11, textTransform: 'uppercase' }}>
+                  <th style={{ padding: '12px 14px', fontWeight: 700 }}>Discovered Entity &amp; Title ({filteredReports.length})</th>
+                  <th style={{ padding: '12px 14px', fontWeight: 700 }}>Company &amp; Geo</th>
+                  <th style={{ padding: '12px 14px', fontWeight: 700 }}>Contact Intelligence</th>
+                  <th style={{ padding: '12px 14px', fontWeight: 700 }}>Provenance &amp; Source URL</th>
+                  <th style={{ padding: '12px 14px', fontWeight: 700 }}>Quality / Decision</th>
+                  <th style={{ padding: '12px 14px', fontWeight: 700 }}>Discovered</th>
+                  <th style={{ padding: '12px 14px', textAlign: 'right', fontWeight: 700 }}>Outreach Action</th>
                 </tr>
               </thead>
               <tbody>
                 {filteredReports.map((row, idx) => {
                   const isCommitted = row.processing_status === 'committed' || row.processing_status === 'promoted';
                   const isPending = row.processing_status === 'pending';
-                  const badgeColor = isCommitted ? '#ffffff' : isPending ? '#fe063f' : '#e4e4e7';
-                  const badgeBg = isCommitted ? 'rgba(34, 197, 94, 0.15)' : isPending ? 'rgba(228, 25, 55, 0.15)' : 'rgba(255, 255, 255, 0.08)';
+                  const badgeColor = isCommitted ? 'var(--good)' : isPending ? 'var(--warning)' : 'var(--muted)';
+                  const badgeBg = `color-mix(in srgb, ${badgeColor} 14%, transparent)`;
                   const geo = row.geo_region || 'NA';
 
                   return (
-                    <tr 
-                      key={idx} 
+                    <tr
+                      key={idx}
                       onMouseEnter={() => setHoveredRow(idx)}
                       onMouseLeave={() => setHoveredRow(null)}
-                      style={{ 
-                        borderBottom: '1px solid var(--card-border, #27272a)',
-                        background: hoveredRow === idx ? 'rgba(255,255,255,0.06)' : (idx % 2 === 0 ? 'rgba(255,255,255,0.02)' : 'transparent'),
+                      style={{
+                        borderBottom: '1px solid var(--line)',
+                        background: hoveredRow === idx ? 'var(--hover-bg)' : (idx % 2 === 0 ? 'var(--well)' : 'transparent'),
                         transition: 'background 0.15s ease'
                       }}
                     >
                       {/* Candidate Name & Title */}
                       <td style={{ padding: '12px 14px' }}>
-                        <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginBottom: 2 }}>
+                        <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginBottom: 2, flexWrap: 'wrap' }}>
                           <span style={{
-                            display: 'inline-block', fontSize: 9, fontWeight: 800, padding: '1px 5px', borderRadius: 4,
-                            background: (row.entity_type === 'COMPANY' ? 'rgba(192, 132, 252, 0.15)' :
-                                         row.entity_type === 'JOB_POSTING' ? 'rgba(251, 191, 36, 0.15)' :
-                                         row.entity_type === 'CONTACT_INFO' ? 'rgba(52, 211, 153, 0.15)' :
-                                         row.entity_type === 'MARKET_SIGNAL' ? 'rgba(244, 63, 94, 0.15)' :
-                                         row.entity_type === 'NOISE' ? 'rgba(161, 161, 170, 0.15)' :
-                                         'rgba(228, 25, 55, 0.15)'),
-                            color: (row.entity_type === 'COMPANY' ? '#fe063f' :
-                                    row.entity_type === 'JOB_POSTING' ? '#a1a1aa' :
-                                    row.entity_type === 'CONTACT_INFO' ? '#34d399' :
-                                    row.entity_type === 'MARKET_SIGNAL' ? '#e41937' :
-                                    row.entity_type === 'NOISE' ? '#a1a1aa' :
-                                    '#fe063f'),
-                            border: `1px solid ${
-                              row.entity_type === 'COMPANY' ? 'rgba(192, 132, 252, 0.3)' :
-                              row.entity_type === 'JOB_POSTING' ? 'rgba(251, 191, 36, 0.3)' :
-                              row.entity_type === 'CONTACT_INFO' ? 'rgba(52, 211, 153, 0.3)' :
-                              row.entity_type === 'MARKET_SIGNAL' ? 'rgba(244, 63, 94, 0.3)' :
-                              row.entity_type === 'NOISE' ? 'rgba(161, 161, 170, 0.3)' :
-                              'rgba(228, 25, 55, 0.3)'
-                            }`,
+                            display: 'inline-block', fontSize: 9.5, fontWeight: 750, padding: '1px 6px', borderRadius: 5,
+                            background: 'var(--well)',
+                            color: (row.entity_type === 'COMPANY' ? 'var(--violet)' :
+                                    row.entity_type === 'JOB_POSTING' ? 'var(--warning)' :
+                                    row.entity_type === 'CONTACT_INFO' ? 'var(--good)' :
+                                    row.entity_type === 'MARKET_SIGNAL' ? 'var(--bad)' :
+                                    row.entity_type === 'NOISE' ? 'var(--faint)' :
+                                    'var(--brand)'),
+                            border: '1px solid var(--line)',
                             textTransform: 'uppercase', letterSpacing: '0.04em'
                           }}>
                             {row.entity_type || 'PERSON'}
                           </span>
-                          <span style={{ fontWeight: 800, color: '#ffffff', fontSize: 13 }}>
+                          <span style={{ fontWeight: 750, color: 'var(--text)', fontSize: 13 }}>
                             {row.name || '—'}
                           </span>
                         </div>
-                        <div style={{ color: row.title ? '#d4d4d8' : '#a1a1aa', fontSize: 11, marginTop: 2, fontWeight: 500 }}>
+                        <div style={{ color: row.title ? 'var(--muted)' : 'var(--faint)', fontSize: 11.5, marginTop: 2, fontWeight: 500 }}>
                           {row.title || '—'}
                         </div>
-                        <div style={{ fontSize: 10, color: '#71717a', fontFamily: 'monospace', marginTop: 2 }}>
+                        <div style={{ fontSize: 10, color: 'var(--faint)', fontFamily: 'var(--mono)', marginTop: 2 }}>
                           {row.discovery_id}
                         </div>
                       </td>
 
                       {/* Company & Geo */}
                       <td style={{ padding: '12px 14px' }}>
-                        <div style={{ fontWeight: 700, color: '#f4f4f5', fontSize: 12 }}>
+                        <div style={{ fontWeight: 700, color: 'var(--text)', fontSize: 12.5 }}>
                           {row.company || 'Direct Agency'}
                         </div>
                         <div style={{ display: 'flex', gap: 6, marginTop: 4, flexWrap: 'wrap', alignItems: 'center' }}>
-                          <span style={{
-                            display: 'inline-block', fontSize: 10, background: 'rgba(228, 25, 55, 0.12)',
-                            color: '#fe063f', padding: '1px 6px', borderRadius: 4, fontWeight: 600, border: '1px solid rgba(228, 25, 55, 0.25)'
-                          }}>
+                          <span className="sylva-badge sylva-badge--sky" style={{ fontSize: 10 }}>
                             {row.source_domain}
                           </span>
-                          <span style={{
-                            display: 'inline-block', fontSize: 10, background: 'rgba(167, 139, 250, 0.12)',
-                            color: '#fe063f', padding: '1px 6px', borderRadius: 4, fontWeight: 700, border: '1px solid rgba(167, 139, 250, 0.25)'
-                          }}>
+                          <span className="sylva-badge sylva-badge--sand" style={{ fontSize: 10 }}>
                             {geo}
                           </span>
                           {row.extraction_source && (
-                            <span style={{
-                              display: 'inline-block', fontSize: 9, background: 'rgba(255, 255, 255, 0.08)',
-                              color: '#e4e4e7', padding: '1px 5px', borderRadius: 4, fontWeight: 600
-                            }}>
+                            <span className="sylva-badge" style={{ fontSize: 9.5 }}>
                               {row.extraction_source.replace('web_', '').replace('link:', '')}
                             </span>
                           )}
@@ -1194,84 +1114,53 @@ export default function WebHarvestAdmin() {
                       <td style={{ padding: '12px 14px' }}>
                         {row.email ? (
                           <>
-                            <div style={{ color: '#ffffff', fontSize: 12, fontWeight: 600, display: 'flex', alignItems: 'center', gap: 6 }}>
-                              <span>✉️</span>
-                              <span>{row.email}</span>
+                            <div style={{ color: 'var(--text)', fontSize: 12, fontWeight: 600 }}>
+                              {row.email}
                             </div>
                             {(row.smtp_verification?.smtp_status === 'DELIVERABLE' || row.smtp_verification?.smtp_status === 'SMTP_VERIFIED') && (
-                              <div style={{
-                                display: 'inline-flex', alignItems: 'center', gap: 4,
-                                fontSize: 9, fontWeight: 700, color: '#34d399',
-                                background: 'rgba(52, 211, 153, 0.15)', border: '1px solid rgba(52, 211, 153, 0.3)',
-                                padding: '2px 6px', borderRadius: 4, marginTop: 4
-                              }}>
-                                <ShieldCheck size={10} color="#34d399" />
-                                <span>SMTP Handshake 250 OK (Mailbox Active)</span>
+                              <div className="sylva-badge sylva-badge--lime" style={{ fontSize: 9.5, marginTop: 4 }}>
+                                <ShieldCheck size={10} />
+                                <span>SMTP Handshake 250 OK</span>
                                 {row.smtp_verification?.provider && row.smtp_verification.provider !== 'Unknown' && (
-                                  <span style={{ opacity: 0.8, fontSize: 8 }}>• {row.smtp_verification.provider}</span>
+                                  <span style={{ opacity: 0.8, fontSize: 9 }}>· {row.smtp_verification.provider}</span>
                                 )}
                               </div>
                             )}
                             {row.smtp_verification?.smtp_status === 'PATTERN_MATCHED' && (
-                              <div style={{
-                                display: 'inline-flex', alignItems: 'center', gap: 4,
-                                fontSize: 9, fontWeight: 700, color: '#fe063f',
-                                background: 'rgba(228, 25, 55, 0.15)', border: '1px solid rgba(228, 25, 55, 0.3)',
-                                padding: '2px 6px', borderRadius: 4, marginTop: 4
-                              }}>
-                                <span>🎯 Verified Company Pattern ({row.smtp_verification?.pattern || 'corporate'})</span>
+                              <div className="sylva-badge sylva-badge--sky" style={{ fontSize: 9.5, marginTop: 4 }}>
+                                <span>Verified Company Pattern ({row.smtp_verification?.pattern || 'corporate'})</span>
                                 {row.smtp_verification?.provider && row.smtp_verification.provider !== 'Unknown' && (
-                                  <span style={{ opacity: 0.8, fontSize: 8 }}>• {row.smtp_verification.provider}</span>
+                                  <span style={{ opacity: 0.8, fontSize: 9 }}>· {row.smtp_verification.provider}</span>
                                 )}
                               </div>
                             )}
                             {row.smtp_verification?.smtp_status === 'CATCH_ALL' && (
-                              <div style={{
-                                display: 'inline-flex', alignItems: 'center', gap: 4,
-                                fontSize: 9, fontWeight: 700, color: '#a1a1aa',
-                                background: 'rgba(251, 191, 36, 0.15)', border: '1px solid rgba(251, 191, 36, 0.3)',
-                                padding: '2px 6px', borderRadius: 4, marginTop: 4
-                              }}>
-                                <span>● Catch-All Domain (MX Active)</span>
+                              <div className="sylva-badge sylva-badge--sand" style={{ fontSize: 9.5, marginTop: 4 }}>
+                                <span>Catch-All Domain (MX Active)</span>
                               </div>
                             )}
                             {row.smtp_verification?.smtp_status === 'MX_VERIFIED' && (
-                              <div style={{
-                                display: 'inline-flex', alignItems: 'center', gap: 4,
-                                fontSize: 9, fontWeight: 700, color: '#e4e4e7',
-                                background: 'rgba(255, 255, 255, 0.1)', border: '1px solid rgba(255, 255, 255, 0.15)',
-                                padding: '2px 6px', borderRadius: 4, marginTop: 4
-                              }}>
-                                <span>● DNS MX Verified</span>
+                              <div className="sylva-badge" style={{ fontSize: 9.5, marginTop: 4 }}>
+                                <span>DNS MX Verified</span>
                               </div>
                             )}
                             {(row.smtp_verification?.smtp_status === 'INFERRED_UNVERIFIED' || (!row.smtp_verification && row.email)) && (
-                              <div style={{
-                                display: 'inline-flex', alignItems: 'center', gap: 4,
-                                fontSize: 9, fontWeight: 600, color: '#a1a1aa',
-                                background: 'rgba(255, 255, 255, 0.05)', border: '1px dashed rgba(255, 255, 255, 0.2)',
-                                padding: '2px 6px', borderRadius: 4, marginTop: 4
-                              }}>
-                                <span>⚠️ Inferred Pattern (Deliverability Unconfirmed)</span>
+                              <div className="sylva-badge sylva-badge--sand" style={{ fontSize: 9.5, marginTop: 4 }}>
+                                <span>Inferred Pattern (Unconfirmed)</span>
                               </div>
                             )}
                             {row.smtp_verification?.smtp_status === 'MX_UNREACHABLE' && (
-                              <div style={{
-                                display: 'inline-flex', alignItems: 'center', gap: 4,
-                                fontSize: 9, fontWeight: 600, color: '#e41937',
-                                background: 'rgba(239, 68, 68, 0.15)', border: '1px solid rgba(228, 25, 55, 0.35)',
-                                padding: '2px 6px', borderRadius: 4, marginTop: 4
-                              }}>
-                                <span>❌ Domain Cannot Receive Mail</span>
+                              <div className="sylva-badge sylva-badge--coral" style={{ fontSize: 9.5, marginTop: 4 }}>
+                                <span>Domain Cannot Receive Mail</span>
                               </div>
                             )}
                           </>
                         ) : (
-                          <div style={{ color: '#a1a1aa', fontSize: 11 }}>No email</div>
+                          <div style={{ color: 'var(--faint)', fontSize: 11.5 }}>No email</div>
                         )}
                         {row.phone && (
-                          <div style={{ color: '#d4d4d8', fontSize: 11, marginTop: 3 }}>
-                            📞 {row.phone}
+                          <div style={{ color: 'var(--muted)', fontSize: 11.5, marginTop: 3 }}>
+                            {row.phone}
                           </div>
                         )}
                         {row.linkedin && (
@@ -1279,7 +1168,7 @@ export default function WebHarvestAdmin() {
                             href={row.linkedin}
                             target="_blank"
                             rel="noreferrer"
-                            style={{ color: '#fe063f', fontSize: 11, textDecoration: 'none', display: 'inline-flex', alignItems: 'center', gap: 3, marginTop: 3, fontWeight: 600 }}
+                            style={{ color: 'var(--brand)', fontSize: 11, textDecoration: 'none', display: 'inline-flex', alignItems: 'center', gap: 3, marginTop: 3, fontWeight: 600 }}
                           >
                             LinkedIn <ArrowUpRight size={11} />
                           </a>
@@ -1295,19 +1184,19 @@ export default function WebHarvestAdmin() {
                             rel="noreferrer"
                             title={row.source_url}
                             style={{
-                              color: '#fe063f', textDecoration: 'none', fontSize: 11,
+                              color: 'var(--brand)', textDecoration: 'none', fontSize: 11.5,
                               display: 'inline-flex', alignItems: 'center', gap: 4,
                               whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', maxWidth: 240
                             }}
                           >
-                            <span>🌐</span>
+                            <Globe size={11} />
                             <span style={{ textDecoration: 'underline' }}>{row.source_url.replace('https://', '').replace('http://', '')}</span>
                             <ExternalLink size={10} />
                           </a>
                         ) : (
-                          <span style={{ color: '#71717a' }}>—</span>
+                          <span style={{ color: 'var(--faint)' }}>—</span>
                         )}
-                        <div style={{ fontSize: 10, color: '#a1a1aa', marginTop: 3 }}>
+                        <div style={{ fontSize: 10.5, color: 'var(--faint)', marginTop: 3 }}>
                           Method: {row.discovery_method}
                         </div>
                       </td>
@@ -1316,8 +1205,8 @@ export default function WebHarvestAdmin() {
                       <td style={{ padding: '12px 14px', minWidth: 140 }}>
                         <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
                           <span style={{
-                            fontSize: 10, fontWeight: 800, padding: '3px 8px', borderRadius: 6,
-                            background: badgeBg, color: badgeColor, border: `1px solid ${badgeColor}50`
+                            fontSize: 10, fontWeight: 750, padding: '3px 8px', borderRadius: 6,
+                            background: badgeBg, color: badgeColor, border: `1px solid color-mix(in srgb, ${badgeColor} 30%, transparent)`
                           }}>
                             {row.entity_type === 'COMPANY' ? (isCommitted ? 'COMPANY SAVED' : (row.processing_status || '').toUpperCase()) :
                              row.entity_type === 'JOB_POSTING' ? (isCommitted ? 'JOB CAPTURED' : (row.processing_status || '').toUpperCase()) :
@@ -1328,23 +1217,23 @@ export default function WebHarvestAdmin() {
                         </div>
                         <div style={{ marginTop: 8 }}>
                           <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 3 }}>
-                            <span style={{ fontSize: 9, color: '#a1a1aa', fontWeight: 600 }}>Quality</span>
-                            <span style={{ fontSize: 10, fontWeight: 800, color: (row.quality_score ?? 0) >= 80 ? '#ffffff' : (row.quality_score ?? 0) >= 60 ? '#fe063f' : '#e41937' }}>
+                            <span style={{ fontSize: 10, color: 'var(--faint)', fontWeight: 600 }}>Quality</span>
+                            <span style={{ fontSize: 10.5, fontWeight: 750, color: (row.quality_score ?? 0) >= 80 ? 'var(--good)' : (row.quality_score ?? 0) >= 60 ? 'var(--warning)' : 'var(--bad)' }}>
                               {row.quality_score ?? 0}%
                             </span>
                           </div>
-                          <div style={{ background: 'rgba(255,255,255,0.1)', borderRadius: 4, height: 4 }}>
-                            <div style={{ width: `${row.quality_score ?? 0}%`, height: '100%', background: (row.quality_score ?? 0) >= 80 ? '#ffffff' : (row.quality_score ?? 0) >= 60 ? '#fe063f' : '#e41937', borderRadius: 4 }} />
+                          <div style={{ background: 'var(--well)', borderRadius: 4, height: 4 }}>
+                            <div style={{ width: `${row.quality_score ?? 0}%`, height: '100%', background: (row.quality_score ?? 0) >= 80 ? 'var(--good)' : (row.quality_score ?? 0) >= 60 ? 'var(--warning)' : 'var(--bad)', borderRadius: 4 }} />
                           </div>
                         </div>
                       </td>
 
                       {/* Timestamp */}
-                      <td style={{ padding: '12px 14px', color: '#d4d4d8', fontSize: 11 }}>
-                        <div style={{ fontWeight: 600 }}>
+                      <td style={{ padding: '12px 14px', color: 'var(--muted)', fontSize: 11.5 }}>
+                        <div style={{ fontWeight: 600, color: 'var(--text)' }}>
                           {row.created_at ? new Date(row.created_at).toLocaleDateString() : '—'}
                         </div>
-                        <div style={{ fontSize: 10, color: '#a1a1aa', marginTop: 1 }}>
+                        <div style={{ fontSize: 10.5, color: 'var(--faint)', marginTop: 1 }}>
                           {row.created_at ? new Date(row.created_at).toLocaleTimeString() : ''}
                         </div>
                       </td>
@@ -1354,38 +1243,21 @@ export default function WebHarvestAdmin() {
                         {row.email ? (
                           <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: 6 }}>
                             {row.smtp_verification?.smtp_status === 'DELIVERABLE' && (
-                              <span style={{
-                                fontSize: 9, fontWeight: 800, padding: '2px 6px', borderRadius: 4,
-                                background: 'rgba(255, 255, 255, 0.1)', color: '#ffffff', border: '1px solid rgba(255, 255, 255, 0.1)',
-                                textTransform: 'uppercase', letterSpacing: '0.04em'
-                              }}>
-                                ⚡ OUTREACH READY
+                              <span className="sylva-badge sylva-badge--lime" style={{ fontSize: 9.5, textTransform: 'uppercase' }}>
+                                OUTREACH READY
                               </span>
                             )}
                             <button
+                              type="button"
                               onClick={() => handleOpenCampaignModal(row)}
-                              style={{
-                                padding: '5px 10px',
-                                background: 'linear-gradient(135deg, #ffffff 0%, #e4e4e7 100%)',
-                                color: '#ffffff',
-                                border: 'none',
-                                borderRadius: 6,
-                                fontSize: 11,
-                                fontWeight: 700,
-                                cursor: 'pointer',
-                                display: 'inline-flex',
-                                alignItems: 'center',
-                                gap: 5,
-                                boxShadow: '0 2px 6px rgba(255, 255, 255, 0.1)',
-                                whiteSpace: 'nowrap'
-                              }}
+                              className="sylva-btn sylva-btn--sm sylva-btn--primary"
+                              style={{ whiteSpace: 'nowrap' }}
                             >
-                              <span>✉️</span>
                               <span>Push to Campaign</span>
                             </button>
                           </div>
                         ) : (
-                          <span style={{ fontSize: 11, color: 'var(--text-muted)' }}>No Contact</span>
+                          <span style={{ fontSize: 11.5, color: 'var(--faint)' }}>No Contact</span>
                         )}
                       </td>
                     </tr>
@@ -1401,71 +1273,59 @@ export default function WebHarvestAdmin() {
       {selectedCandidate && (
         <div style={{
           position: 'fixed',
-          top: 0,
-          left: 0,
-          right: 0,
-          bottom: 0,
-          background: 'rgba(0, 0, 0, 0.75)',
-          backdropFilter: 'blur(4px)',
+          inset: 0,
+          background: 'var(--scrim)',
+          backdropFilter: 'blur(6px)',
           display: 'flex',
           alignItems: 'center',
           justifyContent: 'center',
           zIndex: 1000,
           padding: 20
         }}>
-          <div style={{
-            background: 'var(--card-bg, #18181b)',
-            border: '1px solid var(--card-border, #27272a)',
-            borderRadius: 14,
+          <div className="sylva-card" style={{
+            background: 'var(--float)',
+            border: '1px solid var(--line)',
             width: '100%',
             maxWidth: 480,
             padding: 24,
-            boxShadow: '0 20px 40px rgba(0,0,0,0.5)',
+            boxShadow: 'var(--shadow-lg)',
             position: 'relative'
           }}>
-            <h3 style={{ fontSize: 18, fontWeight: 800, color: 'var(--text-primary)', margin: '0 0 8px' }}>
+            <h3 style={{ fontSize: 18, fontWeight: 750, color: 'var(--text)', margin: '0 0 8px' }}>
               Push Recruiter to Campaign
             </h3>
-            <p style={{ fontSize: 12, color: 'var(--text-secondary)', margin: '0 0 20px' }}>
+            <p style={{ fontSize: 12.5, color: 'var(--muted)', margin: '0 0 18px' }}>
               Enroll discovered recruiter directly into an active outreach sequence.
             </p>
 
             <div style={{
-              background: 'rgba(255, 255, 255, 0.04)',
-              border: '1px solid rgba(255, 255, 255, 0.08)',
-              borderRadius: 8,
+              background: 'var(--well)',
+              border: '1px solid var(--line)',
+              borderRadius: 12,
               padding: '12px 16px',
-              marginBottom: 20
+              marginBottom: 18
             }}>
-              <div style={{ fontSize: 14, fontWeight: 700, color: 'var(--text-primary)' }}>
+              <div style={{ fontSize: 14, fontWeight: 700, color: 'var(--text)' }}>
                 {selectedCandidate.name || 'Discovered Recruiter'}
               </div>
-              <div style={{ fontSize: 12, color: 'var(--text-secondary)', marginTop: 2 }}>
-                {selectedCandidate.title || 'Recruiting Specialist'} • {selectedCandidate.company || 'Direct Agency'}
+              <div style={{ fontSize: 12, color: 'var(--muted)', marginTop: 2 }}>
+                {selectedCandidate.title || 'Recruiting Specialist'} · {selectedCandidate.company || 'Direct Agency'}
               </div>
-              <div style={{ fontSize: 12, color: '#e4e4e7', fontFamily: 'monospace', marginTop: 4 }}>
-                ✉️ {selectedCandidate.email}
+              <div style={{ fontSize: 12, color: 'var(--brand)', fontFamily: 'var(--mono)', marginTop: 4 }}>
+                {selectedCandidate.email}
               </div>
             </div>
 
-            <div style={{ marginBottom: 20 }}>
-              <label style={{ display: 'block', fontSize: 12, fontWeight: 600, color: 'var(--text-secondary)', marginBottom: 6 }}>
+            <div style={{ marginBottom: 18 }}>
+              <label style={{ display: 'block', fontSize: 12, fontWeight: 600, color: 'var(--muted)', marginBottom: 6 }}>
                 Select Target Outreach Campaign:
               </label>
               {campaigns.length > 0 ? (
                 <select
                   value={selectedCampaignId}
                   onChange={(e) => setSelectedCampaignId(e.target.value)}
-                  style={{
-                    width: '100%',
-                    padding: '10px 12px',
-                    borderRadius: 8,
-                    background: 'var(--panel-bg, #09090b)',
-                    border: '1px solid var(--card-border, #27272a)',
-                    color: 'var(--text-primary)',
-                    fontSize: 13,
-                    outline: 'none'
-                  }}
+                  className="sylva-input"
+                  style={{ width: '100%' }}
                 >
                   {campaigns.map((camp) => (
                     <option key={camp.campaign_id} value={camp.campaign_id}>
@@ -1474,8 +1334,8 @@ export default function WebHarvestAdmin() {
                   ))}
                 </select>
               ) : (
-                <div style={{ fontSize: 12, color: '#d4d4d8', padding: '8px 0' }}>
-                  ⚠️ No active campaigns found. Please create a campaign in Campaigns tab first.
+                <div style={{ fontSize: 12.5, color: 'var(--warning)', padding: '8px 0' }}>
+                  No active campaigns found. Please create a campaign in Campaigns tab first.
                 </div>
               )}
             </div>
@@ -1483,17 +1343,17 @@ export default function WebHarvestAdmin() {
             {campaignFeedback && (
               <div style={{
                 padding: '10px 14px',
-                borderRadius: 8,
-                fontSize: 12,
+                borderRadius: 10,
+                fontSize: 12.5,
                 fontWeight: 600,
                 marginBottom: 16,
                 background: campaignFeedback.includes('Success') || campaignFeedback.includes('enrolled')
-                  ? 'rgba(255, 255, 255, 0.1)'
-                  : 'rgba(239, 68, 68, 0.15)',
+                  ? 'var(--brand-bg)'
+                  : 'color-mix(in srgb, var(--bad) 12%, transparent)',
                 color: campaignFeedback.includes('Success') || campaignFeedback.includes('enrolled')
-                  ? '#ffffff'
-                  : '#e41937',
-                border: `1px solid ${campaignFeedback.includes('Success') || campaignFeedback.includes('enrolled') ? 'rgba(255, 255, 255, 0.1)' : 'rgba(228, 25, 55, 0.35)'}`
+                  ? 'var(--brand)'
+                  : 'var(--bad)',
+                border: `1px solid ${campaignFeedback.includes('Success') || campaignFeedback.includes('enrolled') ? 'var(--brand-border)' : 'color-mix(in srgb, var(--bad) 30%, transparent)'}`
               }}>
                 {campaignFeedback}
               </div>
@@ -1503,16 +1363,7 @@ export default function WebHarvestAdmin() {
               <button
                 type="button"
                 onClick={() => { setSelectedCandidate(null); setCampaignFeedback(null); }}
-                style={{
-                  padding: '8px 16px',
-                  borderRadius: 8,
-                  border: '1px solid var(--card-border, #27272a)',
-                  background: 'transparent',
-                  color: 'var(--text-secondary)',
-                  fontSize: 12,
-                  fontWeight: 600,
-                  cursor: 'pointer'
-                }}
+                className="sylva-btn sylva-btn--glass"
               >
                 Cancel
               </button>
@@ -1520,20 +1371,7 @@ export default function WebHarvestAdmin() {
                 type="button"
                 onClick={handleEnrollInCampaign}
                 disabled={isPushingCampaign || !selectedCampaignId || campaigns.length === 0}
-                style={{
-                  padding: '8px 18px',
-                  borderRadius: 8,
-                  border: 'none',
-                  background: 'linear-gradient(135deg, #ffffff 0%, #e4e4e7 100%)',
-                  color: '#ffffff',
-                  fontSize: 12,
-                  fontWeight: 700,
-                  cursor: isPushingCampaign || !selectedCampaignId ? 'not-allowed' : 'pointer',
-                  boxShadow: '0 2px 8px rgba(255, 255, 255, 0.1)',
-                  display: 'flex',
-                  alignItems: 'center',
-                  gap: 6
-                }}
+                className="sylva-btn sylva-btn--primary"
               >
                 {isPushingCampaign ? 'Enrolling...' : 'Enroll in Sequence'}
               </button>

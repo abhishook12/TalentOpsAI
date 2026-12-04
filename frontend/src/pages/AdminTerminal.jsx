@@ -1,4 +1,51 @@
 import React, { useState, useEffect, useRef, useCallback, memo } from 'react'
+import {
+  Activity,
+  AlertCircle,
+  AlertTriangle,
+  ArrowRight,
+  BarChart3,
+  BookOpen,
+  Building2,
+  Calendar,
+  CalendarPlus,
+  CheckSquare,
+  ClipboardCheck,
+  Clock,
+  Code2,
+  Copy,
+  CopyCheck,
+  Database,
+  Download,
+  Eye,
+  GitMerge,
+  HelpCircle,
+  LayoutDashboard,
+  List,
+  Loader2,
+  Lock,
+  LogOut,
+  Mail,
+  MailX,
+  Map,
+  MapPin,
+  MapPinOff,
+  Phone,
+  PhoneOff,
+  RefreshCw,
+  ScanSearch,
+  Search,
+  Server,
+  Sparkles,
+  Table,
+  Terminal,
+  Trash2,
+  UploadCloud,
+  Users,
+  Wrench,
+  X,
+  Zap,
+} from 'lucide-react'
 import { useSessionState } from '../hooks/useSessionState'
 import api, { getErrorMessage, logout, setStoredToken, clearStoredToken } from '../services/api'
 import { exportToExcel } from '../services/export'
@@ -16,23 +63,23 @@ function pct(n, t) { return t ? Math.round(n / t * 100) : 0 }
 
 const LiveRecruiterRow = memo(function LiveRecruiterRow({ r, isSelected, toggleSelection, openEdit, handleDelete }) {
   return (
-    <tr style={{ borderTop: '1px solid var(--card-border)' }}>
+    <tr style={{ borderTop: '1px solid var(--line)' }}>
       <td style={{ padding: '10px 12px' }}>
         <input type="checkbox" checked={isSelected} onChange={() => toggleSelection(r.recruiter_id)} />
       </td>
-      <td style={{ padding: '10px 12px', color: 'var(--text-primary)', fontWeight: 600 }}>{r.recruiter_name || '—'}</td>
-      <td style={{ padding: '10px 12px', color: 'var(--text-secondary)' }}>{r.email || '—'}</td>
-      <td style={{ padding: '10px 12px', color: 'var(--text-secondary)' }}>{r.company_name || 'Independent / Unlisted'}</td>
-      <td style={{ padding: '10px 12px', color: 'var(--text-secondary)' }}>{r.location || r.state || '—'}</td>
+      <td style={{ padding: '10px 12px', color: 'var(--text)', fontWeight: 600 }}>{r.recruiter_name || '—'}</td>
+      <td style={{ padding: '10px 12px', color: 'var(--muted)' }}>{r.email || '—'}</td>
+      <td style={{ padding: '10px 12px', color: 'var(--muted)' }}>{r.company_name || 'Independent / Unlisted'}</td>
+      <td style={{ padding: '10px 12px', color: 'var(--muted)' }}>{r.location || r.state || '—'}</td>
       <td style={{ padding: '10px 12px' }}>
-        <Badge color={r.is_active ? '#ffffff' : '#e41937'}>{r.is_active ? 'Active' : 'Inactive'}</Badge>
+        <Badge color={r.is_active ? 'var(--brand)' : 'var(--bad)'}>{r.is_active ? 'Active' : 'Inactive'}</Badge>
       </td>
       <td style={{ padding: '10px 12px' }}>
         <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
-          <button onClick={() => openEdit(r)} style={{ background: 'var(--bg-hover)', border: '1px solid var(--card-border)', color: '#e4e4e7', padding: '6px 10px', borderRadius: 8, fontSize: 11.5, cursor: 'pointer' }}>
+          <button type="button" onClick={() => openEdit(r)} className="sylva-btn sylva-btn--sm sylva-btn--glass">
             Edit
           </button>
-          <button onClick={() => handleDelete(r)} style={{ background: 'rgba(239,68,68,0.08)', border: '1px solid rgba(239,68,68,0.22)', color: '#e41937', padding: '6px 10px', borderRadius: 8, fontSize: 11.5, cursor: 'pointer' }}>
+          <button type="button" onClick={() => handleDelete(r)} className="sylva-btn sylva-btn--sm sylva-btn--danger">
             Delete
           </button>
         </div>
@@ -43,38 +90,40 @@ const LiveRecruiterRow = memo(function LiveRecruiterRow({ r, isSelected, toggleS
 
 const ReviewQueueRow = memo(function ReviewQueueRow({ r, openReview, markReviewed }) {
   return (
-    <div style={{ background: 'var(--panel-bg)', border: '1px solid var(--card-border)', borderRadius: 6, padding: 14 }}>
+    <div className="sylva-card" style={{ padding: 14 }}>
       <div style={{ display: 'flex', justifyContent: 'space-between', gap: 12, alignItems: 'flex-start' }}>
         <div style={{ minWidth: 0 }}>
-          <div style={{ fontSize: 15, fontWeight: 800, color: 'var(--text-primary)' }}>{r.recruiter_name || 'Unnamed recruiter'}</div>
-          <div style={{ fontSize: 12, color: 'var(--text-muted)', marginTop: 4 }}>
+          <div style={{ fontSize: 15, fontWeight: 750, color: 'var(--text)' }}>{r.recruiter_name || 'Unnamed recruiter'}</div>
+          <div style={{ fontSize: 12, color: 'var(--faint)', marginTop: 4 }}>
             {r.company?.company_name || r.company_name || 'No company'} · {r.location || 'No location'}
           </div>
         </div>
-        <span className="badge badge-amber">Needs review</span>
+        <span className="sylva-badge sylva-badge--sand">Needs review</span>
       </div>
 
-      <div style={{ marginTop: 12, display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: 10, fontSize: 12.5 }}>
-        <div><span style={{ color: 'var(--text-muted)' }}>Email:</span> <span style={{ color: 'var(--text-primary)' }}>{r.email || '—'}</span></div>
-        <div><span style={{ color: 'var(--text-muted)' }}>Phone:</span> <span style={{ color: 'var(--text-primary)' }}>{r.phone || '—'}</span></div>
-        <div><span style={{ color: 'var(--text-muted)' }}>State:</span> <span style={{ color: 'var(--text-primary)' }}>{r.state || '—'}</span></div>
-        <div><span style={{ color: 'var(--text-muted)' }}>Source:</span> <span style={{ color: 'var(--text-primary)' }}>{r.state_source || '—'}</span></div>
+      <div style={{ marginTop: 12, display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: 10, fontSize: 12.5 }}>
+        <div><span style={{ color: 'var(--faint)' }}>Email:</span> <span style={{ color: 'var(--text)' }}>{r.email || '—'}</span></div>
+        <div><span style={{ color: 'var(--faint)' }}>Phone:</span> <span style={{ color: 'var(--text)' }}>{r.phone || '—'}</span></div>
+        <div><span style={{ color: 'var(--faint)' }}>State:</span> <span style={{ color: 'var(--text)' }}>{r.state || '—'}</span></div>
+        <div><span style={{ color: 'var(--faint)' }}>Source:</span> <span style={{ color: 'var(--text)' }}>{r.state_source || '—'}</span></div>
       </div>
 
-      <div style={{ marginTop: 10, fontSize: 12, color: 'var(--text-muted)', lineHeight: 1.5 }}>
+      <div style={{ marginTop: 10, fontSize: 12, color: 'var(--muted)', lineHeight: 1.5 }}>
         {r.review_reason || 'No review reason provided.'}
       </div>
 
       <div style={{ marginTop: 12, display: 'flex', gap: 10, flexWrap: 'wrap' }}>
         <button
+          type="button"
           onClick={() => openReview(r)}
-          style={{ background: 'linear-gradient(135deg, #e4e4e7, #d4d4d8)', border: '1px solid #e4e4e7', color: 'var(--text-primary)', padding: '8px 12px', borderRadius: 8, fontSize: 12, cursor: 'pointer', fontWeight: 700 }}
+          className="sylva-btn sylva-btn--sm sylva-btn--primary"
         >
           Open editor
         </button>
         <button
+          type="button"
           onClick={() => markReviewed(r)}
-          style={{ background: 'var(--bg-hover)', border: '1px solid var(--card-border)', color: 'var(--text-secondary)', padding: '8px 12px', borderRadius: 8, fontSize: 12, cursor: 'pointer', fontWeight: 700 }}
+          className="sylva-btn sylva-btn--sm sylva-btn--glass"
         >
           Mark reviewed
         </button>
@@ -84,13 +133,6 @@ const ReviewQueueRow = memo(function ReviewQueueRow({ r, openReview, markReviewe
 })
 // ── Main Terminal ─────────────────────────────────────────────────────────────
 export default function AdminTerminal() {
-  // Admin Command Center is designed for dark mode; keep the theme consistent on this route.
-  const prevThemeRef = useRef(null)
-  useEffect(() => {
-    document.documentElement.setAttribute('data-theme', 'dark')
-    document.documentElement.classList.add('dark')
-    return () => {}
-  }, [])
 
   const [stats, setStats] = useState(null)
   const [opsKpis, setOpsKpis] = useState(null)
@@ -655,14 +697,14 @@ export default function AdminTerminal() {
   }, [unlocked, activeTab, loadVisitorLogs, logDays])
 
   const TABS = [
-    { id: 'overview', icon: 'ti-layout-dashboard', label: 'Overview' },
-    { id: 'ops', icon: 'ti-database', label: 'Data Operations' },
-    { id: 'intel', icon: 'ti-sparkles', label: 'Search Logs' },
-    { id: 'exports', icon: 'ti-file-export', label: 'Export Analytics' },
-    { id: 'system', icon: 'ti-server', label: 'System Health' },
-    { id: 'logbook', icon: 'ti-book', label: 'Visitor Log Book' },
-    { id: 'sql', icon: 'ti-code', label: 'SQL Console' },
-    { id: 'logs', icon: 'ti-terminal', label: 'Activity Log' },
+    { id: 'overview', icon: LayoutDashboard, label: 'Overview' },
+    { id: 'ops', icon: Database, label: 'Data Operations' },
+    { id: 'intel', icon: Sparkles, label: 'Search Logs' },
+    { id: 'exports', icon: Download, label: 'Export Analytics' },
+    { id: 'system', icon: Server, label: 'System Health' },
+    { id: 'logbook', icon: BookOpen, label: 'Visitor Log Book' },
+    { id: 'sql', icon: Code2, label: 'SQL Console' },
+    { id: 'logs', icon: Terminal, label: 'Activity Log' },
   ]
 
   const baseStyle = {
@@ -671,9 +713,9 @@ export default function AdminTerminal() {
     display: 'flex',
     flexDirection: 'column',
     overflow: 'hidden',
-    background: 'var(--main-bg)',
-    fontFamily: "Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif",
-    color: 'var(--text-primary)',
+    background: 'transparent',
+    fontFamily: 'var(--font)',
+    color: 'var(--text)',
   }
 
   return (
@@ -684,66 +726,73 @@ export default function AdminTerminal() {
       `}</style>
 
       {/* Header */}
-      <div style={{ background: 'var(--panel-bg)', borderBottom: '1px solid var(--card-border)', padding: '14px 28px', display: 'flex', alignItems: 'center', gap: 14, position: 'sticky', top: 0, zIndex: 50 }}>
-        <div style={{ width: 36, height: 36, borderRadius: 6, background: 'rgba(228, 25, 55, 0.15)', border: '1px solid rgba(228, 25, 55, 0.3)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-          <i className="ti ti-terminal-2" style={{ color: 'var(--accent-primary)', fontSize: 18 }} />
+      <div style={{ background: 'var(--glass)', backdropFilter: 'blur(14px)', borderBottom: '1px solid var(--line)', padding: '14px 24px', display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: 12, position: 'sticky', top: 0, zIndex: 50 }}>
+        <div style={{ width: 36, height: 36, borderRadius: 10, background: 'var(--brand-bg)', border: '1px solid var(--brand-border)', display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'var(--brand)' }}>
+          <Terminal size={18} />
         </div>
         <div>
-          <div style={{ fontSize: 18, fontWeight: 600, color: 'var(--text-primary)' }}>Operational Command Center</div>
-          <div style={{ fontSize: 12.5, color: 'var(--text-secondary)' }}>TalentOps · Privileged Access</div>
+          <div style={{ fontSize: 17, fontWeight: 700, color: 'var(--text)' }}>Operational Command Center</div>
+          <div style={{ fontSize: 12.5, color: 'var(--muted)' }}>TalentOps · Privileged Access</div>
         </div>
-        <div style={{ marginLeft: 'auto', display: 'flex', gap: 10, alignItems: 'center' }}>
-          {loading && <span style={{ fontSize: 13, color: 'var(--text-secondary)', display: 'flex', alignItems: 'center', gap: 6 }}><i className="ti ti-loader" style={{ animation: 'spin 0.8s linear infinite' }} /> Loading…</span>}
+        <div style={{ marginLeft: 'auto', display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
+          {loading && <span style={{ fontSize: 12.5, color: 'var(--muted)', display: 'flex', alignItems: 'center', gap: 6 }}><Loader2 size={14} className="animate-spin" /> Loading…</span>}
           <button
+            type="button"
             onClick={openReviewPanel}
             title="Open the review queue"
-            style={{ background: 'var(--accent-primary)', border: '1px solid var(--accent-primary)', color: '#000000', padding: '8px 14px', borderRadius: 6, fontSize: 13, cursor: 'pointer', display: 'flex', alignItems: 'center', gap: 6, fontWeight: 600 }}
+            className="sylva-btn sylva-btn--sm sylva-btn--primary"
           >
-            <i className="ti ti-clipboard-check" /> Review Panel
+            <ClipboardCheck size={14} /> Review Panel
             {dataQuality?.needs_review_count != null && (
-              <span style={{ marginLeft: 4, padding: '1px 6px', borderRadius: 999, background: '#000000', color: '#fff', fontSize: 11, fontWeight: 600 }}>
+              <span style={{ marginLeft: 4, padding: '1px 7px', borderRadius: 999, background: 'rgba(19, 23, 26, 0.16)', color: 'var(--on-accent)', fontSize: 11, fontWeight: 700 }}>
                 {fmt(dataQuality.needs_review_count)}
               </span>
             )}
           </button>
-          <button onClick={loadAll} style={{ background: 'var(--card-bg)', border: '1px solid var(--card-border)', color: 'var(--text-primary)', padding: '8px 14px', borderRadius: 6, fontSize: 13, cursor: 'pointer', display: 'flex', alignItems: 'center', gap: 6 }}>
-            <i className="ti ti-refresh" /> Refresh
+          <button type="button" onClick={loadAll} className="sylva-btn sylva-btn--sm sylva-btn--glass">
+            <RefreshCw size={14} /> Refresh
           </button>
-          <button onClick={runCleanup} style={{ background: 'var(--card-bg)', border: '1px solid var(--card-border)', color: 'var(--text-secondary)', padding: '8px 14px', borderRadius: 6, fontSize: 13, cursor: 'pointer', display: 'flex', alignItems: 'center', gap: 6 }}>
-            <i className="ti ti-trash" /> Shrink Storage
+          <button type="button" onClick={runCleanup} className="sylva-btn sylva-btn--sm sylva-btn--glass">
+            <Trash2 size={14} /> Shrink Storage
           </button>
-          {cacheMsg && <span style={{ fontSize: 13, color: 'var(--text-primary)' }}>{cacheMsg}</span>}
-          <button onClick={doLogout} style={{ background: '#300', border: '1px solid #7f1d1d', color: '#e41937', padding: '8px 14px', borderRadius: 6, fontSize: 13, cursor: 'pointer', display: 'flex', alignItems: 'center', gap: 6 }}>
-            <i className="ti ti-logout" /> Logout
+          {cacheMsg && <span style={{ fontSize: 12.5, color: 'var(--brand)', fontWeight: 600 }}>{cacheMsg}</span>}
+          <button type="button" onClick={doLogout} className="sylva-btn sylva-btn--sm sylva-btn--danger">
+            <LogOut size={14} /> Logout
           </button>
         </div>
       </div>
 
       {/* Tabs */}
-      <div style={{ display: 'flex', gap: 4, padding: '0 28px', background: 'var(--panel-bg)', borderBottom: '1px solid var(--card-border)' }}>
-        {TABS.map(t => (
-          <button key={t.id} onClick={() => setActiveTab(t.id)} style={{
-            background: 'none', border: 'none', padding: '12px 18px', fontSize: 13.5, fontWeight: activeTab === t.id ? 600 : 500,
-            color: activeTab === t.id ? 'var(--text-primary)' : 'var(--text-secondary)', cursor: 'pointer',
-            borderBottom: activeTab === t.id ? '2px solid var(--accent-primary)' : '2px solid transparent',
-            display: 'flex', alignItems: 'center', gap: 8, transition: 'all 0.15s',
-          }}
-          onMouseEnter={e => { if (activeTab !== t.id) e.currentTarget.style.color = 'var(--text-primary)' }}
-          onMouseLeave={e => { if (activeTab !== t.id) e.currentTarget.style.color = 'var(--text-secondary)' }}
-          >
-            <i className={`ti ${t.icon}`} style={{ fontSize: 15 }} />{t.label}
-          </button>
-        ))}
+      <div style={{ display: 'flex', gap: 4, padding: '0 24px', background: 'var(--well)', borderBottom: '1px solid var(--line)', overflowX: 'auto' }}>
+        {TABS.map((t) => {
+          const TabIcon = t.icon
+          const active = activeTab === t.id
+          return (
+            <button
+              key={t.id}
+              type="button"
+              onClick={() => setActiveTab(t.id)}
+              style={{
+                background: 'none', border: 'none', padding: '12px 14px', fontSize: 13, fontWeight: active ? 650 : 500,
+                color: active ? 'var(--brand)' : 'var(--muted)', cursor: 'pointer', whiteSpace: 'nowrap',
+                borderBottom: active ? '2px solid var(--brand)' : '2px solid transparent',
+                display: 'flex', alignItems: 'center', gap: 7, transition: 'all 0.15s',
+              }}
+            >
+              <TabIcon size={15} />{t.label}
+            </button>
+          )
+        })}
       </div>
 
       {actionNotice && (
         <div style={{
-          margin: '14px 28px 0',
+          margin: '14px 24px 0',
           padding: '10px 14px',
           borderRadius: 10,
-          border: `1px solid ${actionNotice.type === 'success' ? 'rgba(255, 255, 255, 0.08)' : 'rgba(248,113,113,0.28)'}`,
-          background: actionNotice.type === 'success' ? 'rgba(255, 255, 255, 0.08)' : 'rgba(248,113,113,0.08)',
-          color: actionNotice.type === 'success' ? '#ffffff' : '#e41937',
+          border: `1px solid ${actionNotice.type === 'success' ? 'var(--brand-border)' : 'color-mix(in srgb, var(--bad) 28%, transparent)'}`,
+          background: actionNotice.type === 'success' ? 'var(--brand-bg)' : 'color-mix(in srgb, var(--bad) 10%, transparent)',
+          color: actionNotice.type === 'success' ? 'var(--brand)' : 'var(--bad)',
           fontSize: 12.5,
           fontWeight: 600,
         }}>
@@ -752,139 +801,146 @@ export default function AdminTerminal() {
       )}
 
       {/* Content — scrollable */}
-      <div style={{ flex: 1, minHeight: 0, overflowY: 'auto', padding: '20px 24px 28px', maxWidth: 1300, margin: '0 auto', width: '100%' }}>
+      <div style={{ flex: 1, minHeight: 0, overflowY: 'auto', padding: '20px 24px 28px', maxWidth: 1320, margin: '0 auto', width: '100%' }}>
 
         {/* ── OVERVIEW TAB ── */}
         {activeTab === 'overview' && (
           <div style={{ animation: 'fadeUp 0.25s ease' }}>
             {/* KPI Grid */}
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(200px, 1fr))', gap: 14, marginBottom: 16 }}>
-              <StatCard icon="ti-users" label="Total Recruiters" value={opsKpis?.total_recruiters != null ? fmt(opsKpis.total_recruiters) : 'No Data Available'} color="#e4e4e7" glow />
-              <StatCard icon="ti-building" label="Total Companies" value={opsKpis?.total_companies != null ? fmt(opsKpis.total_companies) : 'No Data Available'} color="#e4e4e7" />
-              <StatCard icon="ti-map" label="Total States" value={opsKpis?.total_states != null ? fmt(opsKpis.total_states) : 'No Data Available'} color="#e4e4e7" />
-              <StatCard icon="ti-search" label="Searches Today" value={opsKpis?.searches_today != null ? fmt(opsKpis.searches_today) : 'No Data Available'} color="#d4d4d8" />
-
-              <StatCard icon="ti-database" label="Database Size" value={opsKpis?.database_size != null ? opsKpis.database_size : 'No Data Available'} color="#ffffff" glow />
+              <StatCard icon={Users} label="Total Recruiters" value={opsKpis?.total_recruiters != null ? fmt(opsKpis.total_recruiters) : 'No Data Available'} color="var(--brand)" glow />
+              <StatCard icon={Building2} label="Total Companies" value={opsKpis?.total_companies != null ? fmt(opsKpis.total_companies) : 'No Data Available'} color="var(--sky)" />
+              <StatCard icon={Map} label="Total States" value={opsKpis?.total_states != null ? fmt(opsKpis.total_states) : 'No Data Available'} color="var(--violet)" />
+              <StatCard icon={Search} label="Searches Today" value={opsKpis?.searches_today != null ? fmt(opsKpis.searches_today) : 'No Data Available'} color="var(--sand)" />
+              <StatCard icon={Database} label="Database Size" value={opsKpis?.database_size != null ? opsKpis.database_size : 'No Data Available'} color="var(--text)" glow />
             </div>
 
             {stats && (
               <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(200px, 1fr))', gap: 14, marginBottom: 24 }}>
-                <StatCard icon="ti-mail" label="With Email" value={fmt(stats.with_email)} sub={`${pct(stats.with_email, stats.total_recruiters)}% coverage`} color="#d4d4d8" />
-                <StatCard icon="ti-phone" label="With Phone" value={fmt(stats.with_phone)} sub={`${pct(stats.with_phone, stats.total_recruiters)}% coverage`} color="#ffffff" />
-                <StatCard icon="ti-map-pin" label="Unique Locations" value={fmt(stats.unique_locations)} color="#e4e4e7" />
-                <StatCard icon="ti-calendar-plus" label="Added Today" value={fmt(stats.added_today)} sub={`${fmt(stats.added_week)} this week`} color="#e4e4e7" glow={stats.added_today > 0} />
+                <StatCard icon={Mail} label="With Email" value={fmt(stats.with_email)} sub={`${pct(stats.with_email, stats.total_recruiters)}% coverage`} color="var(--brand)" />
+                <StatCard icon={Phone} label="With Phone" value={fmt(stats.with_phone)} sub={`${pct(stats.with_phone, stats.total_recruiters)}% coverage`} color="var(--sky)" />
+                <StatCard icon={MapPin} label="Unique Locations" value={fmt(stats.unique_locations)} color="var(--violet)" />
+                <StatCard icon={CalendarPlus} label="Added Today" value={fmt(stats.added_today)} sub={`${fmt(stats.added_week)} this week`} color="var(--brand)" glow={stats.added_today > 0} />
               </div>
             )}
 
             {/* Top States + Recent Imports */}
-            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 20 }}>
-              <Section title="Top States by Recruiter Count" icon="ti-map-2">
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 320px), 1fr))', gap: 20 }}>
+              <Section title="Top States by Recruiter Count" icon={Map}>
                 <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
                   {(Array.isArray(topStates) ? topStates : []).map((s, i) => {
                     const max = (Array.isArray(topStates) && topStates[0]?.count) || 1
                     const w = Math.round(s.count / max * 100)
                     return (
                       <div key={i} style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-                        <span style={{ fontSize: 11, color: 'var(--text-muted)', minWidth: 18, textAlign: 'right' }}>{i+1}</span>
-                        <span style={{ fontSize: 12, color: 'var(--text-secondary)', minWidth: 100, fontFamily: "'DM Mono', monospace" }}>{s.state || '(blank)'}</span>
-                        <div style={{ flex: 1, height: 6, background: 'var(--bg-hover)', borderRadius: 99, overflow: 'hidden' }}>
-                          <div style={{ width: `${w}%`, height: '100%', background: 'linear-gradient(90deg, #d4d4d8, #e4e4e7)', borderRadius: 99, transition: 'width 0.6s ease' }} />
+                        <span style={{ fontSize: 11, color: 'var(--faint)', minWidth: 18, textAlign: 'right' }}>{i+1}</span>
+                        <span style={{ fontSize: 12, color: 'var(--muted)', minWidth: 100, fontFamily: 'var(--mono)' }}>{s.state || '(blank)'}</span>
+                        <div style={{ flex: 1, height: 6, background: 'var(--well)', borderRadius: 99, overflow: 'hidden' }}>
+                          <div style={{ width: `${w}%`, height: '100%', background: 'var(--brand)', borderRadius: 99, transition: 'width 0.6s ease' }} />
                         </div>
-                        <span style={{ fontSize: 12, fontWeight: 600, color: 'var(--text-primary, #e4e4e7)', minWidth: 50, textAlign: 'right', fontFamily: "'DM Mono', monospace" }}>{fmt(s.count)}</span>
+                        <span style={{ fontSize: 12, fontWeight: 650, color: 'var(--text)', minWidth: 50, textAlign: 'right', fontFamily: 'var(--mono)' }}>{fmt(s.count)}</span>
                       </div>
                     )
                   })}
                   {(!Array.isArray(topStates) || topStates.length === 0) && (
-                    <span style={{ color: 'var(--text-muted)', fontSize: 12 }}>No state data available.</span>
+                    <span style={{ color: 'var(--faint)', fontSize: 12 }}>No state data available.</span>
                   )}
                 </div>
               </Section>
 
-              <Section title="Recent Import Activity" icon="ti-calendar">
+              <Section title="Recent Import Activity" icon={Calendar}>
                 <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
                   {(Array.isArray(recentImports) ? recentImports : []).map((r, i) => (
-                    <div key={i} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '7px 12px', background: 'var(--panel-bg)', borderRadius: 8, fontSize: 12 }}>
-                      <span style={{ color: 'var(--text-muted)', fontFamily: "'DM Mono', monospace" }}>{r.import_date}</span>
-                      <span style={{ fontWeight: 600, color: 'var(--text-primary, #e4e4e7)' }}>+{fmt(r.count)} records</span>
+                    <div key={i} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '7px 12px', background: 'var(--well)', borderRadius: 8, fontSize: 12 }}>
+                      <span style={{ color: 'var(--muted)', fontFamily: 'var(--mono)' }}>{r.import_date}</span>
+                      <span style={{ fontWeight: 650, color: 'var(--text)' }}>+{fmt(r.count)} records</span>
                     </div>
                   ))}
-                  {(!Array.isArray(recentImports) || recentImports.length === 0) && <span style={{ color: 'var(--text-muted)', fontSize: 12 }}>No import history found.</span>}
+                  {(!Array.isArray(recentImports) || recentImports.length === 0) && <span style={{ color: 'var(--faint)', fontSize: 12 }}>No import history found.</span>}
                 </div>
               </Section>
             </div>
 
             {/* Operational panels */}
-            <div style={{ display: 'grid', gridTemplateColumns: '1.2fr 0.8fr', gap: 20, marginTop: 20 }}>
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 320px), 1fr))', gap: 20, marginTop: 20 }}>
               <Section
                 title="System Alerts"
-                icon="ti-alert-triangle"
-                action={<Badge color={(Array.isArray(alerts) && alerts.some(a => a.severity === 'critical') ? '#e41937' : 'var(--text-muted)')}>{Array.isArray(alerts) && alerts.some(a => a.severity === 'critical') ? 'CRITICAL' : 'ACTIVE'}</Badge>}
+                icon={AlertTriangle}
+                action={<Badge color={(Array.isArray(alerts) && alerts.some(a => a.severity === 'critical') ? 'var(--bad)' : 'var(--brand)')}>{Array.isArray(alerts) && alerts.some(a => a.severity === 'critical') ? 'CRITICAL' : 'ACTIVE'}</Badge>}
                 style={{ marginBottom: 0 }}
               >
                 {(!Array.isArray(alerts) || alerts.length === 0) ? (
-                  <div style={{ color: 'var(--text-muted)', fontSize: 12 }}>No alerts detected.</div>
+                  <div style={{ color: 'var(--faint)', fontSize: 12 }}>No alerts detected.</div>
                 ) : (
                   <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-                    {(Array.isArray(alerts) ? alerts : []).slice(0, 4).map((a, i) => (
-                      <div key={i} style={{ background: 'var(--panel-bg)', border: '1px solid var(--card-border)', borderRadius: 6, padding: 12, display: 'flex', gap: 12, alignItems: 'flex-start' }}>
-                        <div style={{ width: 34, height: 34, borderRadius: 10, background: a.severity === 'critical' ? 'rgba(239,68,68,0.18)' : 'rgba(255, 255, 255, 0.05)', border: `1px solid ${a.severity === 'critical' ? 'rgba(239,68,68,0.35)' : 'rgba(255, 255, 255, 0.05)'}`, display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
-                          <i className={`ti ${a.severity === 'critical' ? 'ti-alert-triangle' : 'ti-alert-circle'}`} style={{ color: a.severity === 'critical' ? '#e41937' : '#d4d4d8' }} />
+                    {(Array.isArray(alerts) ? alerts : []).slice(0, 4).map((a, i) => {
+                      const AlertIcon = a.severity === 'critical' ? AlertTriangle : AlertCircle
+                      return (
+                        <div key={i} style={{ background: 'var(--well)', border: '1px solid var(--line)', borderRadius: 10, padding: 12, display: 'flex', gap: 12, alignItems: 'flex-start' }}>
+                          <div style={{ width: 34, height: 34, borderRadius: 10, background: a.severity === 'critical' ? 'color-mix(in srgb, var(--bad) 14%, transparent)' : 'var(--glass)', border: `1px solid ${a.severity === 'critical' ? 'color-mix(in srgb, var(--bad) 28%, transparent)' : 'var(--line)'}`, display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0, color: a.severity === 'critical' ? 'var(--bad)' : 'var(--warning)' }}>
+                            <AlertIcon size={16} />
+                          </div>
+                          <div style={{ flex: 1 }}>
+                            <div style={{ fontSize: 12.5, fontWeight: 700, color: 'var(--text)' }}>{a.title}</div>
+                            <div style={{ marginTop: 4, fontSize: 11.5, color: 'var(--muted)', lineHeight: 1.5 }}>{a.detail}</div>
+                            {a.action?.tab && (
+                              <button
+                                type="button"
+                                onClick={() => setActiveTab(a.action.tab)}
+                                className="sylva-btn sylva-btn--sm sylva-btn--glass"
+                                style={{ marginTop: 10 }}
+                              >
+                                <ArrowRight size={13} /> {a.action.label || 'Open'}
+                              </button>
+                            )}
+                          </div>
                         </div>
-                        <div style={{ flex: 1 }}>
-                          <div style={{ fontSize: 12.5, fontWeight: 700, color: 'var(--text-primary)' }}>{a.title}</div>
-                          <div style={{ marginTop: 4, fontSize: 11.5, color: 'var(--text-secondary)', lineHeight: 1.5 }}>{a.detail}</div>
-                          {a.action?.tab && (
-                            <button
-                              onClick={() => setActiveTab(a.action.tab)}
-                              style={{ marginTop: 10, background: 'var(--bg-hover)', border: '1px solid var(--card-border)', color: 'var(--text-primary, #e4e4e7)', padding: '6px 10px', borderRadius: 8, fontSize: 11.5, cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: 6 }}
-                            >
-                              <i className="ti ti-arrow-right" /> {a.action.label || 'Open'}
-                            </button>
-                          )}
-                        </div>
-                      </div>
-                    ))}
+                      )
+                    })}
                   </div>
                 )}
               </Section>
 
               <div style={{ display: 'flex', flexDirection: 'column', gap: 20 }}>
-                <Section title="Search Logs" icon="ti-sparkles" style={{ marginBottom: 0 }}>
+                <Section title="Search Logs" icon={Sparkles} style={{ marginBottom: 0 }}>
                   <div style={{ display: 'grid', gap: 10 }}>
                     <div style={{ display: 'grid', gridTemplateColumns: '1fr auto', gap: 10, alignItems: 'center' }}>
-                      <div style={{ fontSize: 11, color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.08em' }}>Most Searched States</div>
-                      <Badge color="var(--text-secondary)">Last 24h</Badge>
+                      <div style={{ fontSize: 11, color: 'var(--faint)', textTransform: 'uppercase', letterSpacing: '0.08em' }}>Most Searched States</div>
+                      <Badge color="var(--muted)">Last 24h</Badge>
                     </div>
                     {(searchIntel?.most_searched_states?.length ? searchIntel.most_searched_states : []).slice(0, 5).map((r, i) => (
-                      <div key={i} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '7px 12px', background: 'var(--panel-bg)', borderRadius: 10, border: '1px solid var(--card-border)' }}>
-                        <span style={{ fontSize: 12, color: 'var(--text-secondary)', fontFamily: "'DM Mono', monospace" }}>{r.key}</span>
-                        <span style={{ fontSize: 12, fontWeight: 700, color: 'var(--text-primary, #e4e4e7)', fontFamily: "'DM Mono', monospace" }}>{fmt(r.count)}</span>
+                      <div key={i} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '7px 12px', background: 'var(--well)', borderRadius: 10, border: '1px solid var(--line)' }}>
+                        <span style={{ fontSize: 12, color: 'var(--muted)', fontFamily: 'var(--mono)' }}>{r.key}</span>
+                        <span style={{ fontSize: 12, fontWeight: 700, color: 'var(--text)', fontFamily: 'var(--mono)' }}>{fmt(r.count)}</span>
                       </div>
                     ))}
-                    {!(searchIntel?.most_searched_states?.length) && <div style={{ color: 'var(--text-muted)', fontSize: 12 }}>No Data Available</div>}
+                    {!(searchIntel?.most_searched_states?.length) && <div style={{ color: 'var(--faint)', fontSize: 12 }}>No Data Available</div>}
                   </div>
                 </Section>
 
-                <Section title="Activity Feed" icon="ti-activity" style={{ marginBottom: 0 }}>
+                <Section title="Activity Feed" icon={Activity} style={{ marginBottom: 0 }}>
                   <div style={{ maxHeight: 210, overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: 8 }}>
-                    {(activityFeed?.items || []).slice(0, 10).map((it, i) => (
-                      <div key={i} style={{ display: 'flex', gap: 10, alignItems: 'center', padding: '8px 10px', background: 'var(--panel-bg)', borderRadius: 10, border: '1px solid var(--card-border)' }}>
-                        <div style={{ width: 28, height: 28, borderRadius: 9, background: 'var(--bg-hover)', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
-                          <i className={`ti ${it.type === 'upload' ? 'ti-cloud-upload' : it.action_type?.startsWith('EXPORT_') ? 'ti-file-export' : it.action_type?.startsWith('SEARCH_') ? 'ti-search' : 'ti-bolt'}`} style={{ color: '#e4e4e7', fontSize: 14 }} />
-                        </div>
-                        <div style={{ flex: 1, minWidth: 0 }}>
-                          <div style={{ fontSize: 12, fontWeight: 650, color: 'var(--text-primary)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                            {it.type === 'upload'
-                              ? `Import: ${it.filename || it.job_id}`
-                              : `${it.action_type || 'ACTION'}`}
+                    {(activityFeed?.items || []).slice(0, 10).map((it, i) => {
+                      const FeedIcon = it.type === 'upload' ? UploadCloud : it.action_type?.startsWith('EXPORT_') ? Download : it.action_type?.startsWith('SEARCH_') ? Search : Zap
+                      return (
+                        <div key={i} style={{ display: 'flex', gap: 10, alignItems: 'center', padding: '8px 10px', background: 'var(--well)', borderRadius: 10, border: '1px solid var(--line)' }}>
+                          <div style={{ width: 28, height: 28, borderRadius: 8, background: 'var(--glass)', border: '1px solid var(--line)', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0, color: 'var(--brand)' }}>
+                            <FeedIcon size={14} />
                           </div>
-                          <div style={{ fontSize: 10.5, color: 'var(--text-muted)', marginTop: 2, fontFamily: "'DM Mono', monospace" }}>
-                            {String(it.ts || '').replace('T', ' ').slice(0, 19)} · {it.status || ''}
+                          <div style={{ flex: 1, minWidth: 0 }}>
+                            <div style={{ fontSize: 12, fontWeight: 650, color: 'var(--text)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                              {it.type === 'upload'
+                                ? `Import: ${it.filename || it.job_id}`
+                                : `${it.action_type || 'ACTION'}`}
+                            </div>
+                            <div style={{ fontSize: 10.5, color: 'var(--faint)', marginTop: 2, fontFamily: 'var(--mono)' }}>
+                              {String(it.ts || '').replace('T', ' ').slice(0, 19)} · {it.status || ''}
+                            </div>
                           </div>
                         </div>
-                      </div>
-                    ))}
-                    {!(activityFeed?.items?.length) && <div style={{ color: 'var(--text-muted)', fontSize: 12 }}>No Data Available</div>}
+                      )
+                    })}
+                    {!(activityFeed?.items?.length) && <div style={{ color: 'var(--faint)', fontSize: 12 }}>No Data Available</div>}
                   </div>
                 </Section>
               </div>
@@ -898,194 +954,193 @@ export default function AdminTerminal() {
             {dataOps && (
               <>
                 <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(200px, 1fr))', gap: 14, marginBottom: 20 }}>
-                  <StatCard icon="ti-copy" label="Duplicate Groups" value={fmt(dataOps.counts?.duplicate_email_groups)} sub={`${fmt(dataOps.counts?.duplicate_email_rows)} rows involved`} color="#e41937" glow={(dataOps.counts?.duplicate_email_groups || 0) > 0} />
-                  <StatCard icon="ti-mail-off" label="Missing Emails" value={fmt(dataOps.counts?.missing_emails)} color="#d4d4d8" glow={(dataOps.counts?.missing_emails || 0) > 0} />
-                  <StatCard icon="ti-phone-off" label="Missing Phones" value={fmt(dataOps.counts?.missing_phones)} color="#d4d4d8" glow={(dataOps.counts?.missing_phones || 0) > 0} />
-                  <StatCard icon="ti-map-pin-off" label="Missing Locations" value={fmt(dataOps.counts?.missing_locations)} color="#e4e4e7" glow={(dataOps.counts?.missing_locations || 0) > 0} />
-                  <StatCard icon="ti-building-off" label="Unknown Companies" value={fmt(dataOps.counts?.unknown_companies)} color="#f4f4f5" glow={(dataOps.counts?.unknown_companies || 0) > 0} />
-                  <StatCard icon="ti-map-question" label="Unmapped States" value={fmt(dataOps.counts?.unmapped_states)} color="#e4e4e7" glow={(dataOps.counts?.unmapped_states || 0) > 0} />
+                  <StatCard icon={Copy} label="Duplicate Groups" value={fmt(dataOps.counts?.duplicate_email_groups)} sub={`${fmt(dataOps.counts?.duplicate_email_rows)} rows involved`} color="var(--bad)" glow={(dataOps.counts?.duplicate_email_groups || 0) > 0} />
+                  <StatCard icon={MailX} label="Missing Emails" value={fmt(dataOps.counts?.missing_emails)} color="var(--warning)" glow={(dataOps.counts?.missing_emails || 0) > 0} />
+                  <StatCard icon={PhoneOff} label="Missing Phones" value={fmt(dataOps.counts?.missing_phones)} color="var(--sand)" glow={(dataOps.counts?.missing_phones || 0) > 0} />
+                  <StatCard icon={MapPinOff} label="Missing Locations" value={fmt(dataOps.counts?.missing_locations)} color="var(--sky)" glow={(dataOps.counts?.missing_locations || 0) > 0} />
+                  <StatCard icon={Building2} label="Unknown Companies" value={fmt(dataOps.counts?.unknown_companies)} color="var(--violet)" glow={(dataOps.counts?.unknown_companies || 0) > 0} />
+                  <StatCard icon={HelpCircle} label="Unmapped States" value={fmt(dataOps.counts?.unmapped_states)} color="var(--muted)" glow={(dataOps.counts?.unmapped_states || 0) > 0} />
                 </div>
 
                 
-            <Section title="Feature Verification Center" icon="ti-checkbox" action={<Badge color="var(--text-secondary)">Live Tracking</Badge>}>
+            <Section title="Feature Verification Center" icon={CheckSquare} action={<Badge color="var(--brand)">Live Tracking</Badge>}>
               {(!Array.isArray(features) || features.length === 0) ? (
-                <div style={{ color: 'var(--text-muted)', fontSize: 12 }}>No features found. DB might be empty.</div>
+                <div style={{ color: 'var(--faint)', fontSize: 12 }}>No features found. DB might be empty.</div>
               ) : (
+                <div style={{ overflowX: 'auto' }}>
                 <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 12 }}>
                   <thead>
-                    <tr style={{ background: 'var(--bg-hover)' }}>
-                      <th style={{ padding: '10px 12px', textAlign: 'left', color: 'var(--text-muted)', fontSize: 10.5, borderBottom: '1px solid var(--card-border)' }}>Feature Name</th>
-                      <th style={{ padding: '10px 12px', textAlign: 'left', color: 'var(--text-muted)', fontSize: 10.5, borderBottom: '1px solid var(--card-border)' }}>Status</th>
-                      <th style={{ padding: '10px 12px', textAlign: 'left', color: 'var(--text-muted)', fontSize: 10.5, borderBottom: '1px solid var(--card-border)' }}>Last Tested</th>
-                      <th style={{ padding: '10px 12px', textAlign: 'left', color: 'var(--text-muted)', fontSize: 10.5, borderBottom: '1px solid var(--card-border)' }}>Actions</th>
+                    <tr style={{ background: 'var(--well)' }}>
+                      <th style={{ padding: '10px 12px', textAlign: 'left', color: 'var(--faint)', fontSize: 10.5, borderBottom: '1px solid var(--line)' }}>Feature Name</th>
+                      <th style={{ padding: '10px 12px', textAlign: 'left', color: 'var(--faint)', fontSize: 10.5, borderBottom: '1px solid var(--line)' }}>Status</th>
+                      <th style={{ padding: '10px 12px', textAlign: 'left', color: 'var(--faint)', fontSize: 10.5, borderBottom: '1px solid var(--line)' }}>Last Tested</th>
+                      <th style={{ padding: '10px 12px', textAlign: 'left', color: 'var(--faint)', fontSize: 10.5, borderBottom: '1px solid var(--line)' }}>Actions</th>
                     </tr>
                   </thead>
                   <tbody>
                     {(Array.isArray(features) ? features : []).map(f => (
-                      <tr key={f.id} style={{ borderBottom: '1px solid var(--card-border)' }}>
-                        <td style={{ padding: '10px 12px', color: 'var(--text-primary)' }}>{f.name}</td>
+                      <tr key={f.id} style={{ borderBottom: '1px solid var(--line)' }}>
+                        <td style={{ padding: '10px 12px', color: 'var(--text)', fontWeight: 550 }}>{f.name}</td>
                         <td style={{ padding: '10px 12px' }}>
-                          <Badge color={f.status.includes('Verified') ? '#ffffff' : f.status.includes('Failed') ? '#e41937' : '#d4d4d8'}>
+                          <Badge color={f.status.includes('Verified') ? 'var(--brand)' : f.status.includes('Failed') ? 'var(--bad)' : 'var(--warning)'}>
                             {f.status.toUpperCase()}
                           </Badge>
                         </td>
-                        <td style={{ padding: '10px 12px', color: 'var(--text-muted)' }}>{f.last_tested ? new Date(f.last_tested).toLocaleDateString() : 'Never'}</td>
+                        <td style={{ padding: '10px 12px', color: 'var(--faint)' }}>{f.last_tested ? new Date(f.last_tested).toLocaleDateString() : 'Never'}</td>
                         <td style={{ padding: '10px 12px' }}>
                           <div style={{ display: 'flex', gap: 6 }}>
-                            <button onClick={() => verifyFeature(f.id, 'Verified')} style={{ background: 'var(--card-bg)', border: '1px solid #ffffff', color: '#ffffff', padding: '4px 8px', borderRadius: 6, fontSize: 11, cursor: 'pointer' }}>Verify</button>
-                            <button onClick={() => verifyFeature(f.id, 'Failed Verification')} style={{ background: 'var(--card-bg)', border: '1px solid #e41937', color: '#e41937', padding: '4px 8px', borderRadius: 6, fontSize: 11, cursor: 'pointer' }}>Fail</button>
-                            <button onClick={() => verifyFeature(f.id, 'Pending Verification')} style={{ background: 'var(--card-bg)', border: '1px solid #d4d4d8', color: '#d4d4d8', padding: '4px 8px', borderRadius: 6, fontSize: 11, cursor: 'pointer' }}>Retest</button>
+                            <button type="button" onClick={() => verifyFeature(f.id, 'Verified')} className="sylva-btn sylva-btn--sm sylva-btn--glass" style={{ color: 'var(--brand)', borderColor: 'var(--brand-border)' }}>Verify</button>
+                            <button type="button" onClick={() => verifyFeature(f.id, 'Failed Verification')} className="sylva-btn sylva-btn--sm sylva-btn--danger">Fail</button>
+                            <button type="button" onClick={() => verifyFeature(f.id, 'Pending Verification')} className="sylva-btn sylva-btn--sm sylva-btn--glass">Retest</button>
                           </div>
                         </td>
                       </tr>
                     ))}
                   </tbody>
                 </table>
+                </div>
               )}
             </Section>
                 
                 <WorkerDashboard />
 
-                <Section title="Data Operations" icon="ti-tools" action={
+                <Section title="Data Operations" icon={Wrench} action={
                   <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
-                    <Badge color="#e4e4e7">DB-driven</Badge>
-                    <Badge color="#ffffff">No fake values</Badge>
+                    <Badge color="var(--brand)">DB-driven</Badge>
+                    <Badge color="var(--muted)">No fake values</Badge>
                   </div>
                 }>
-                  <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 18 }}>
+                  <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: 18 }}>
                     <div>
-                      <div style={{ fontSize: 11, color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.08em', marginBottom: 10 }}>Quick Actions</div>
+                      <div style={{ fontSize: 11, color: 'var(--faint)', textTransform: 'uppercase', letterSpacing: '0.08em', marginBottom: 10 }}>Quick Actions</div>
                       <div style={{ display: 'grid', gap: 10 }}>
                         {[
-                          { label: 'Export Problem Records', icon: 'ti-file-export', disabled: false, onClick: exportProblems },
-                          { label: 'Run Cleanup', icon: 'ti-broom', disabled: false, onClick: runCleanup },
-                          { label: 'Consolidate Duplicates', icon: 'ti-copy-check', disabled: false, onClick: runParquetDedupMerge },
-                          { label: 'Parquet Forensic Snapshot', icon: 'ti-database-export', disabled: false, onClick: createParquetSnapshot },
-                          { label: 'Run Duplicate Scan', icon: 'ti-scan', onClick: loadDupes, disabled: false },
-                          { label: 'Refresh Analytics', icon: 'ti-refresh', onClick: clearCache, disabled: false },
-                        ].map((b) => (
-                          <button
-                            key={b.label}
-                            onClick={b.onClick}
-                            disabled={b.disabled}
-                            title={b.disabled ? 'Coming soon' : b.label}
-                            style={{
-                              background: 'var(--bg-hover)',
-                              border: '1px solid var(--card-border)',
-                              color: b.disabled ? 'var(--text-muted)' : 'var(--text-primary, #e4e4e7)',
-                              padding: '9px 14px',
-                              borderRadius: 10,
-                              fontSize: 12.5,
-                              cursor: b.disabled ? 'not-allowed' : 'pointer',
-                              display: 'flex',
-                              alignItems: 'center',
-                              justifyContent: 'space-between',
-                              opacity: b.disabled ? 0.65 : 1,
-                            }}
-                          >
-                            <span style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}><i className={`ti ${b.icon}`} /> {b.label}</span>
-                            <i className={`ti ${b.disabled ? 'ti-lock' : 'ti-arrow-right'}`} />
-                          </button>
-                        ))}
+                          { label: 'Export Problem Records', icon: Download, disabled: false, onClick: exportProblems },
+                          { label: 'Run Cleanup', icon: Trash2, disabled: false, onClick: runCleanup },
+                          { label: 'Consolidate Duplicates', icon: CopyCheck, disabled: false, onClick: runParquetDedupMerge },
+                          { label: 'Parquet Forensic Snapshot', icon: Database, disabled: false, onClick: createParquetSnapshot },
+                          { label: 'Run Duplicate Scan', icon: ScanSearch, onClick: loadDupes, disabled: false },
+                          { label: 'Refresh Analytics', icon: RefreshCw, onClick: clearCache, disabled: false },
+                        ].map((b) => {
+                          const ActionIcon = b.icon
+                          return (
+                            <button
+                              key={b.label}
+                              type="button"
+                              onClick={b.onClick}
+                              disabled={b.disabled}
+                              title={b.disabled ? 'Coming soon' : b.label}
+                              className="sylva-btn sylva-btn--glass"
+                              style={{ justifyContent: 'space-between', opacity: b.disabled ? 0.65 : 1 }}
+                            >
+                              <span style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}><ActionIcon size={15} /> {b.label}</span>
+                              {b.disabled ? <Lock size={14} /> : <ArrowRight size={14} />}
+                            </button>
+                          )
+                        })}
                       </div>
                     </div>
 
                     <div>
-                      <div style={{ fontSize: 11, color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.08em', marginBottom: 10 }}>State Coverage Center</div>
-                      <div style={{ display: 'flex', flexDirection: 'column', gap: 8, maxHeight: 220, overflowY: 'auto' }}>
+                      <div style={{ fontSize: 11, color: 'var(--faint)', textTransform: 'uppercase', letterSpacing: '0.08em', marginBottom: 10 }}>State Coverage Center</div>
+                      <div style={{ display: 'flex', flexDirection: 'column', gap: 8, maxHeight: 260, overflowY: 'auto' }}>
                         {(stateCoverage?.states || []).slice(0, 12).map((r, i) => (
-                          <div key={i} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '8px 12px', background: 'var(--panel-bg)', border: '1px solid var(--card-border)', borderRadius: 10 }}>
-                            <span style={{ color: 'var(--text-secondary)', fontFamily: "'DM Mono', monospace" }}>{r.state}</span>
-                            <span style={{ color: 'var(--text-primary, #e4e4e7)', fontWeight: 700, fontFamily: "'DM Mono', monospace" }}>{fmt(r.recruiters)} rec</span>
+                          <div key={i} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '8px 12px', background: 'var(--well)', border: '1px solid var(--line)', borderRadius: 10 }}>
+                            <span style={{ color: 'var(--muted)', fontFamily: 'var(--mono)' }}>{r.state}</span>
+                            <span style={{ color: 'var(--text)', fontWeight: 700, fontFamily: 'var(--mono)' }}>{fmt(r.recruiters)} rec</span>
                           </div>
                         ))}
-                        {!(stateCoverage?.states?.length) && <div style={{ color: 'var(--text-muted)', fontSize: 12 }}>No Data Available</div>}
+                        {!(stateCoverage?.states?.length) && <div style={{ color: 'var(--faint)', fontSize: 12 }}>No Data Available</div>}
                       </div>
                     </div>
                   </div>
                 </Section>
 
-                <Section title="Live Recruiter Control Center" icon="ti-table" action={<Badge color="var(--text-secondary)">Select · Edit · Delete</Badge>}>
+                <Section title="Live Recruiter Control Center" icon={Table} action={<Badge color="var(--muted)">Select · Edit · Delete</Badge>}>
                   {liveRecruiterJobId && (
-                    <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, flexWrap: 'wrap', marginBottom: 12, padding: '10px 12px', borderRadius: 10, background: 'rgba(228, 228, 231,0.08)', border: '1px solid rgba(228, 228, 231,0.18)' }}>
-                      <div style={{ fontSize: 12.5, color: 'var(--text-secondary)' }}>
-                        Viewing batch <strong style={{ color: 'var(--text-primary)' }}>{liveRecruiterJobId}</strong>
+                    <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, flexWrap: 'wrap', marginBottom: 12, padding: '10px 12px', borderRadius: 10, background: 'var(--brand-bg)', border: '1px solid var(--brand-border)' }}>
+                      <div style={{ fontSize: 12.5, color: 'var(--muted)' }}>
+                        Viewing batch <strong style={{ color: 'var(--text)' }}>{liveRecruiterJobId}</strong>
                       </div>
-                      <button onClick={clearRecruiterBatchFilter} style={{ background: 'var(--bg-hover)', border: '1px solid var(--card-border)', color: 'var(--text-secondary)', padding: '6px 10px', borderRadius: 8, fontSize: 12, cursor: 'pointer' }}>
+                      <button type="button" onClick={clearRecruiterBatchFilter} className="sylva-btn sylva-btn--sm sylva-btn--glass">
                         Clear Batch Filter
                       </button>
                     </div>
                   )}
                   <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', marginBottom: 14 }}>
                     <div style={{ position: 'relative', flex: '1 1 260px' }}>
-                      <i className="ti ti-search" style={{ position: 'absolute', left: 12, top: '50%', transform: 'translateY(-50%)', color: 'var(--text-muted)', fontSize: 14 }} />
+                      <Search size={14} style={{ position: 'absolute', left: 12, top: '50%', transform: 'translateY(-50%)', color: 'var(--faint)', pointerEvents: 'none' }} />
                       <input
                         value={liveRecruiterQuery}
                         onChange={(e) => { setLiveRecruiterQuery(e.target.value); setLiveRecruiterPage(1) }}
                         placeholder="Search name, email, company..."
-                        style={{ width: '100%', height: 38, paddingLeft: 36, borderRadius: 10, border: '1px solid var(--card-border)', background: 'var(--panel-bg)', color: 'var(--text-primary)', outline: 'none' }}
+                        className="sylva-input"
+                        style={{ width: '100%', paddingLeft: 36 }}
                       />
                     </div>
                     <input
                       value={liveRecruiterState}
                       onChange={(e) => { setLiveRecruiterState(e.target.value.toUpperCase()); setLiveRecruiterPage(1) }}
                       placeholder="State"
-                      style={{ width: 110, height: 38, padding: '0 12px', borderRadius: 10, border: '1px solid var(--card-border)', background: 'var(--panel-bg)', color: 'var(--text-primary)', outline: 'none' }}
+                      className="sylva-input"
+                      style={{ width: 110 }}
                     />
                     <input
                       value={liveRecruiterCompany}
                       onChange={(e) => { setLiveRecruiterCompany(e.target.value); setLiveRecruiterPage(1) }}
                       placeholder="Company"
-                      style={{ width: 180, height: 38, padding: '0 12px', borderRadius: 10, border: '1px solid var(--card-border)', background: 'var(--panel-bg)', color: 'var(--text-primary)', outline: 'none' }}
+                      className="sylva-input"
+                      style={{ width: 180 }}
                     />
                     <button
+                      type="button"
                       onClick={() => {
                         setLiveRecruiterQuery('')
                         setLiveRecruiterState('')
                         setLiveRecruiterCompany('')
                         setLiveRecruiterPage(1)
                       }}
-                      style={{ height: 38, padding: '0 14px', borderRadius: 10, border: '1px solid var(--card-border)', background: 'var(--panel-bg)', color: 'var(--text-secondary)', cursor: 'pointer' }}
+                      className="sylva-btn sylva-btn--glass"
                     >
                       Reset Filters
                     </button>
                   </div>
 
                   <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 12, flexWrap: 'wrap', marginBottom: 12 }}>
-                    <div style={{ fontSize: 12.5, color: 'var(--text-muted)' }}>
+                    <div style={{ fontSize: 12.5, color: 'var(--faint)' }}>
                       {liveRecruitersLoading ? 'Loading live recruiter records…' : `${fmt(liveRecruiters.total_count)} live recruiter records`}
                       {selectedRecruiters.length > 0 && ` · ${selectedRecruiters.length} selected`}
                     </div>
                     <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-                      <button onClick={() => setSelectedRecruiters([])} disabled={!selectedRecruiters.length} style={{ background: 'var(--bg-hover)', border: '1px solid var(--card-border)', color: 'var(--text-secondary)', padding: '7px 12px', borderRadius: 8, fontSize: 12, cursor: selectedRecruiters.length ? 'pointer' : 'not-allowed', opacity: selectedRecruiters.length ? 1 : 0.55 }}>
+                      <button type="button" onClick={() => setSelectedRecruiters([])} disabled={!selectedRecruiters.length} className="sylva-btn sylva-btn--sm sylva-btn--glass">
                         Clear Selected
                       </button>
-                      <button onClick={() => batchUpdateRecruiters({ is_active: true })} disabled={!selectedRecruiters.length} style={{ background: 'var(--bg-hover)', border: '1px solid var(--card-border)', color: '#ffffff', padding: '7px 12px', borderRadius: 8, fontSize: 12, cursor: selectedRecruiters.length ? 'pointer' : 'not-allowed', opacity: selectedRecruiters.length ? 1 : 0.55 }}>
+                      <button type="button" onClick={() => batchUpdateRecruiters({ is_active: true })} disabled={!selectedRecruiters.length} className="sylva-btn sylva-btn--sm sylva-btn--glass" style={{ color: 'var(--brand)' }}>
                         Activate Selected
                       </button>
-                      <button onClick={() => batchUpdateRecruiters({ is_active: false })} disabled={!selectedRecruiters.length} style={{ background: 'var(--bg-hover)', border: '1px solid var(--card-border)', color: '#d4d4d8', padding: '7px 12px', borderRadius: 8, fontSize: 12, cursor: selectedRecruiters.length ? 'pointer' : 'not-allowed', opacity: selectedRecruiters.length ? 1 : 0.55 }}>
+                      <button type="button" onClick={() => batchUpdateRecruiters({ is_active: false })} disabled={!selectedRecruiters.length} className="sylva-btn sylva-btn--sm sylva-btn--glass">
                         Deactivate Selected
                       </button>
-                      <button onClick={exportSelectedRecruiters} disabled={!selectedRecruiters.length} style={{ background: 'var(--bg-hover)', border: '1px solid var(--card-border)', color: '#e4e4e7', padding: '7px 12px', borderRadius: 8, fontSize: 12, cursor: selectedRecruiters.length ? 'pointer' : 'not-allowed', opacity: selectedRecruiters.length ? 1 : 0.55 }}>
+                      <button type="button" onClick={exportSelectedRecruiters} disabled={!selectedRecruiters.length} className="sylva-btn sylva-btn--sm sylva-btn--glass">
                         Export Selected
                       </button>
-                      <button onClick={batchDeleteRecruiters} disabled={!selectedRecruiters.length} style={{ background: 'rgba(239,68,68,0.08)', border: '1px solid rgba(239,68,68,0.22)', color: '#e41937', padding: '7px 12px', borderRadius: 8, fontSize: 12, cursor: selectedRecruiters.length ? 'pointer' : 'not-allowed', opacity: selectedRecruiters.length ? 1 : 0.55 }}>
+                      <button type="button" onClick={batchDeleteRecruiters} disabled={!selectedRecruiters.length} className="sylva-btn sylva-btn--sm sylva-btn--danger">
                         Delete Selected
                       </button>
                     </div>
                   </div>
 
-                  <div style={{ overflowX: 'auto', border: '1px solid var(--card-border)', borderRadius: 6, background: 'var(--panel-bg)' }}>
+                  <div style={{ overflowX: 'auto', border: '1px solid var(--line)', borderRadius: 12, background: 'var(--well)' }}>
                     <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 12.5 }}>
                       <thead>
-                        <tr style={{ background: 'var(--bg-hover)' }}>
-                          <th style={{ padding: '10px 12px', textAlign: 'left', color: '#e4e4e7', textTransform: 'uppercase', letterSpacing: '0.06em', fontSize: 10.5 }}>Select</th>
-                          <th style={{ padding: '10px 12px', textAlign: 'left', color: '#e4e4e7', textTransform: 'uppercase', letterSpacing: '0.06em', fontSize: 10.5 }}>Name</th>
-                          <th style={{ padding: '10px 12px', textAlign: 'left', color: '#e4e4e7', textTransform: 'uppercase', letterSpacing: '0.06em', fontSize: 10.5 }}>Email</th>
-                          <th style={{ padding: '10px 12px', textAlign: 'left', color: '#e4e4e7', textTransform: 'uppercase', letterSpacing: '0.06em', fontSize: 10.5 }}>Company</th>
-                          <th style={{ padding: '10px 12px', textAlign: 'left', color: '#e4e4e7', textTransform: 'uppercase', letterSpacing: '0.06em', fontSize: 10.5 }}>Location</th>
-                          <th style={{ padding: '10px 12px', textAlign: 'left', color: '#e4e4e7', textTransform: 'uppercase', letterSpacing: '0.06em', fontSize: 10.5 }}>Status</th>
-                          <th style={{ padding: '10px 12px', textAlign: 'left', color: '#e4e4e7', textTransform: 'uppercase', letterSpacing: '0.06em', fontSize: 10.5 }}>Actions</th>
+                        <tr style={{ background: 'var(--glass)' }}>
+                          <th style={{ padding: '10px 12px', textAlign: 'left', color: 'var(--faint)', textTransform: 'uppercase', letterSpacing: '0.06em', fontSize: 10.5 }}>Select</th>
+                          <th style={{ padding: '10px 12px', textAlign: 'left', color: 'var(--faint)', textTransform: 'uppercase', letterSpacing: '0.06em', fontSize: 10.5 }}>Name</th>
+                          <th style={{ padding: '10px 12px', textAlign: 'left', color: 'var(--faint)', textTransform: 'uppercase', letterSpacing: '0.06em', fontSize: 10.5 }}>Email</th>
+                          <th style={{ padding: '10px 12px', textAlign: 'left', color: 'var(--faint)', textTransform: 'uppercase', letterSpacing: '0.06em', fontSize: 10.5 }}>Company</th>
+                          <th style={{ padding: '10px 12px', textAlign: 'left', color: 'var(--faint)', textTransform: 'uppercase', letterSpacing: '0.06em', fontSize: 10.5 }}>Location</th>
+                          <th style={{ padding: '10px 12px', textAlign: 'left', color: 'var(--faint)', textTransform: 'uppercase', letterSpacing: '0.06em', fontSize: 10.5 }}>Status</th>
+                          <th style={{ padding: '10px 12px', textAlign: 'left', color: 'var(--faint)', textTransform: 'uppercase', letterSpacing: '0.06em', fontSize: 10.5 }}>Actions</th>
                         </tr>
                       </thead>
                       <tbody>
@@ -1101,15 +1156,17 @@ export default function AdminTerminal() {
                         ))}
                         {liveRecruitersLoading && (
                           <tr>
-                            <td colSpan="7" style={{ padding: 20, textAlign: 'center', color: 'var(--text-muted)' }}>
-                              <i className="ti ti-loader" style={{ animation: 'spin 0.8s linear infinite', marginRight: 8 }} />
-                              Loading live recruiter data…
+                            <td colSpan="7" style={{ padding: 20, textAlign: 'center', color: 'var(--muted)' }}>
+                              <span style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}>
+                                <Loader2 size={14} className="animate-spin" />
+                                Loading live recruiter data…
+                              </span>
                             </td>
                           </tr>
                         )}
                         {!liveRecruitersLoading && (!liveRecruiters.results || liveRecruiters.results.length === 0) && (
                           <tr>
-                            <td colSpan="7" style={{ padding: 20, textAlign: 'center', color: 'var(--text-muted)' }}>
+                            <td colSpan="7" style={{ padding: 20, textAlign: 'center', color: 'var(--faint)' }}>
                               No live recruiter data found.
                             </td>
                           </tr>
@@ -1119,21 +1176,23 @@ export default function AdminTerminal() {
                   </div>
 
                   <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginTop: 12 }}>
-                    <div style={{ fontSize: 12, color: 'var(--text-muted)' }}>
+                    <div style={{ fontSize: 12, color: 'var(--faint)' }}>
                       Page {liveRecruiters.page || 1} of {liveRecruiters.total_pages || 1}
                     </div>
                     <div style={{ display: 'flex', gap: 8 }}>
                       <button
+                        type="button"
                         onClick={() => setLiveRecruiterPage(p => Math.max(1, p - 1))}
                         disabled={(liveRecruiters.page || 1) <= 1}
-                        style={{ padding: '7px 12px', borderRadius: 8, border: '1px solid var(--card-border)', background: 'var(--panel-bg)', color: 'var(--text-secondary)', cursor: (liveRecruiters.page || 1) <= 1 ? 'not-allowed' : 'pointer', opacity: (liveRecruiters.page || 1) <= 1 ? 0.6 : 1 }}
+                        className="sylva-btn sylva-btn--sm sylva-btn--glass"
                       >
                         Prev
                       </button>
                       <button
+                        type="button"
                         onClick={() => setLiveRecruiterPage(p => p + 1)}
                         disabled={(liveRecruiters.page || 1) >= (liveRecruiters.total_pages || 1)}
-                        style={{ padding: '7px 12px', borderRadius: 8, border: '1px solid var(--card-border)', background: 'var(--panel-bg)', color: 'var(--text-secondary)', cursor: (liveRecruiters.page || 1) >= (liveRecruiters.total_pages || 1) ? 'not-allowed' : 'pointer', opacity: (liveRecruiters.page || 1) >= (liveRecruiters.total_pages || 1) ? 0.6 : 1 }}
+                        className="sylva-btn sylva-btn--sm sylva-btn--glass"
                       >
                         Next
                       </button>
@@ -1141,41 +1200,43 @@ export default function AdminTerminal() {
                   </div>
                 </Section>
 
-                <Section title="Duplicate Resolution Center" icon="ti-git-merge" action={<Badge color="#71717a">Marked</Badge>}>
-                  <div style={{ color: 'var(--text-muted)', fontSize: 12, lineHeight: 1.6 }}>
-                    Open the hidden review panel to check flagged records, fix details, and clear them when they are correct.
+                <Section title="Duplicate Resolution Center" icon={GitMerge} action={<Badge color="var(--muted)">Marked</Badge>}>
+                  <div style={{ color: 'var(--muted)', fontSize: 12.5, lineHeight: 1.6 }}>
+                    Open the review panel to check flagged records, fix details, and clear them when they are correct.
                   </div>
                   <div style={{ marginTop: 12, display: 'flex', gap: 10, flexWrap: 'wrap' }}>
                     <button
+                      type="button"
                       onClick={openReviewPanel}
-                      style={{ background: 'linear-gradient(135deg, #e4e4e7, #d4d4d8)', border: '1px solid #e4e4e7', color: 'var(--text-primary)', padding: '8px 14px', borderRadius: 8, fontSize: 12, cursor: 'pointer', fontWeight: 700 }}
+                      className="sylva-btn sylva-btn--sm sylva-btn--primary"
                     >
-                      <i className="ti ti-clipboard-check" /> Open Review Panel
+                      <ClipboardCheck size={14} /> Open Review Panel
                     </button>
                     <button
+                      type="button"
                       onClick={() => loadDupes()}
-                      style={{ background: 'var(--bg-hover)', border: '1px solid var(--card-border)', color: 'var(--text-secondary)', padding: '8px 14px', borderRadius: 8, fontSize: 12, cursor: 'pointer', fontWeight: 700 }}
+                      className="sylva-btn sylva-btn--sm sylva-btn--glass"
                     >
-                      <i className="ti ti-refresh" /> Refresh Scan
+                      <RefreshCw size={14} /> Refresh Scan
                     </button>
                   </div>
                 </Section>
             {/* Field Audit */}
             {fieldAudit && (
-              <Section title="Field Coverage Audit" icon="ti-clipboard-check">
+              <Section title="Field Coverage Audit" icon={ClipboardCheck}>
                 <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(180px, 1fr))', gap: 12 }}>
                   {Object.entries(fieldAudit.fields || {}).map(([field, info]) => {
                     const filled = fieldAudit.total - info.missing
                     const coverage = 100 - info.pct
-                    const color = coverage > 80 ? '#ffffff' : coverage > 50 ? '#d4d4d8' : '#e41937'
+                    const color = coverage > 80 ? 'var(--brand)' : coverage > 50 ? 'var(--warning)' : 'var(--bad)'
                     return (
-                      <div key={field} style={{ background: 'var(--panel-bg)', border: '1px solid var(--card-border)', borderRadius: 10, padding: 16 }}>
-                        <div style={{ fontSize: 10.5, color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.06em', marginBottom: 8 }}>{field.replace('missing_', '')}</div>
-                        <div style={{ fontSize: 22, fontWeight: 700, color, marginBottom: 4, fontFamily: "'DM Mono', monospace" }}>{coverage}%</div>
-                        <div style={{ height: 4, background: 'var(--card-border)', borderRadius: 99, overflow: 'hidden', marginBottom: 8 }}>
+                      <div key={field} style={{ background: 'var(--well)', border: '1px solid var(--line)', borderRadius: 12, padding: 16 }}>
+                        <div style={{ fontSize: 10.5, color: 'var(--faint)', textTransform: 'uppercase', letterSpacing: '0.06em', marginBottom: 8 }}>{field.replace('missing_', '')}</div>
+                        <div style={{ fontSize: 22, fontWeight: 750, color, marginBottom: 4, fontFamily: 'var(--mono)' }}>{coverage}%</div>
+                        <div style={{ height: 4, background: 'var(--line)', borderRadius: 99, overflow: 'hidden', marginBottom: 8 }}>
                           <div style={{ width: `${coverage}%`, height: '100%', background: color, borderRadius: 99, transition: 'width 0.6s' }} />
                         </div>
-                        <div style={{ fontSize: 11, color: 'var(--text-muted)' }}>{fmt(filled)} / {fmt(fieldAudit.total)} filled</div>
+                        <div style={{ fontSize: 11, color: 'var(--faint)' }}>{fmt(filled)} / {fmt(fieldAudit.total)} filled</div>
                       </div>
                     )
                   })}
@@ -1184,31 +1245,31 @@ export default function AdminTerminal() {
             )}
 
             {/* Duplicates */}
-            <Section title="Duplicate Email Detection" icon="ti-copy" action={
-              <button onClick={loadDupes} style={{ background: 'var(--bg-hover)', border: '1px solid var(--card-border)', color: '#e4e4e7', padding: '6px 14px', borderRadius: 7, fontSize: 12, cursor: 'pointer' }}>
-                <i className="ti ti-search" /> Scan Duplicates
+            <Section title="Duplicate Email Detection" icon={Copy} action={
+              <button type="button" onClick={loadDupes} className="sylva-btn sylva-btn--sm sylva-btn--glass">
+                <Search size={13} /> Scan Duplicates
               </button>
             }>
-              {!dupes && <span style={{ fontSize: 12.5, color: 'var(--text-muted)' }}>Click "Scan Duplicates" to detect emails appearing more than once in the database.</span>}
+              {!dupes && <span style={{ fontSize: 12.5, color: 'var(--muted)' }}>Click &ldquo;Scan Duplicates&rdquo; to detect emails appearing more than once in the database.</span>}
               {dupes && (
                 <>
                   <div style={{ marginBottom: 14, display: 'flex', gap: 14 }}>
-                    <div style={{ background: 'var(--panel-bg)', borderRadius: 10, padding: '12px 20px', textAlign: 'center' }}>
-                      <div style={{ fontSize: 28, fontWeight: 700, color: dupes.total_duplicate_groups > 0 ? '#e41937' : '#ffffff', fontFamily: "'DM Mono', monospace" }}>{dupes.total_duplicate_groups}</div>
-                      <div style={{ fontSize: 11, color: 'var(--text-muted)' }}>duplicate groups</div>
+                    <div style={{ background: 'var(--well)', border: '1px solid var(--line)', borderRadius: 12, padding: '12px 20px', textAlign: 'center' }}>
+                      <div style={{ fontSize: 28, fontWeight: 750, color: dupes.total_duplicate_groups > 0 ? 'var(--bad)' : 'var(--brand)', fontFamily: 'var(--mono)' }}>{dupes.total_duplicate_groups}</div>
+                      <div style={{ fontSize: 11, color: 'var(--faint)' }}>duplicate groups</div>
                     </div>
                   </div>
                   <div style={{ display: 'flex', flexDirection: 'column', gap: 8, maxHeight: 400, overflowY: 'auto' }}>
                     {dupes.duplicates.slice(0, 30).map((d, i) => (
-                      <div key={i} style={{ background: 'var(--panel-bg)', border: '1px solid #2d1a1a', borderRadius: 8, padding: '10px 14px', display: 'flex', alignItems: 'flex-start', gap: 12 }}>
-                        <span style={{ background: '#f8717122', color: '#e41937', fontSize: 11, fontWeight: 700, padding: '2px 8px', borderRadius: 99, whiteSpace: 'nowrap' }}>×{d.count}</span>
+                      <div key={i} style={{ background: 'var(--well)', border: '1px solid color-mix(in srgb, var(--bad) 28%, var(--line))', borderRadius: 10, padding: '10px 14px', display: 'flex', alignItems: 'flex-start', gap: 12 }}>
+                        <span className="sylva-badge sylva-badge--coral" style={{ whiteSpace: 'nowrap' }}>×{d.count}</span>
                         <div>
-                          <div style={{ fontSize: 12, color: 'var(--text-secondary)', fontFamily: "'DM Mono', monospace", marginBottom: 4 }}>{d.email}</div>
-                          <div style={{ fontSize: 11, color: 'var(--text-muted)' }}>{d.names.join(' · ')}</div>
+                          <div style={{ fontSize: 12, color: 'var(--text)', fontFamily: 'var(--mono)', marginBottom: 4 }}>{d.email}</div>
+                          <div style={{ fontSize: 11, color: 'var(--muted)' }}>{d.names.join(' · ')}</div>
                         </div>
                       </div>
                     ))}
-                    {dupes.duplicates.length === 0 && <span style={{ fontSize: 12.5, color: '#ffffff' }}>✓ No duplicate emails found. Database is clean!</span>}
+                    {dupes.duplicates.length === 0 && <span style={{ fontSize: 12.5, color: 'var(--brand)' }}>No duplicate emails found. Database is clean.</span>}
                   </div>
                 </>
               )}
@@ -1216,15 +1277,15 @@ export default function AdminTerminal() {
 
             {/* Orphan Companies */}
             {orphans && (
-              <Section title={`Companies with No Recruiters (${fmt(orphans.count)} found)`} icon="ti-building-off">
+              <Section title={`Companies with No Recruiters (${fmt(orphans.count)} found)`} icon={Building2}>
                 <div style={{ display: 'flex', flexDirection: 'column', gap: 6, maxHeight: 300, overflowY: 'auto' }}>
                   {orphans.companies.slice(0, 30).map((c, i) => (
-                    <div key={i} style={{ display: 'flex', justifyContent: 'space-between', padding: '7px 12px', background: 'var(--panel-bg)', borderRadius: 8, fontSize: 12 }}>
-                      <span style={{ color: 'var(--text-secondary)' }}>{c.company_name}</span>
-                      <span style={{ color: 'var(--text-muted)' }}>{c.location || '—'}</span>
+                    <div key={i} style={{ display: 'flex', justifyContent: 'space-between', padding: '7px 12px', background: 'var(--well)', border: '1px solid var(--line)', borderRadius: 8, fontSize: 12 }}>
+                      <span style={{ color: 'var(--text)' }}>{c.company_name}</span>
+                      <span style={{ color: 'var(--faint)' }}>{c.location || '—'}</span>
                     </div>
                   ))}
-                  {orphans.count === 0 && <span style={{ color: '#ffffff', fontSize: 12.5 }}>✓ All companies have linked recruiters.</span>}
+                  {orphans.count === 0 && <span style={{ color: 'var(--brand)', fontSize: 12.5 }}>All companies have linked recruiters.</span>}
                 </div>
               </Section>
             )}
@@ -1236,35 +1297,35 @@ export default function AdminTerminal() {
         {/* Search Logs */}
         {activeTab === 'intel' && (
           <div style={{ animation: 'fadeUp 0.25s ease' }}>
-            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: 20 }}>
-              <Section title="Most Searched States" icon="ti-map-2" style={{ marginBottom: 0 }}>
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))', gap: 20 }}>
+              <Section title="Most Searched States" icon={Map} style={{ marginBottom: 0 }}>
                 {(searchIntel?.most_searched_states || []).slice(0, 12).map((r, i) => (
-                  <div key={i} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '7px 12px', background: 'var(--panel-bg)', borderRadius: 10, border: '1px solid var(--card-border)', marginBottom: 8 }}>
-                    <span style={{ color: 'var(--text-secondary)', fontFamily: "'DM Mono', monospace" }}>{r.key}</span>
-                    <span style={{ color: '#e4e4e7', fontWeight: 700, fontFamily: "'DM Mono', monospace" }}>{fmt(r.count)}</span>
+                  <div key={i} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '7px 12px', background: 'var(--well)', borderRadius: 10, border: '1px solid var(--line)', marginBottom: 8 }}>
+                    <span style={{ color: 'var(--muted)', fontFamily: 'var(--mono)' }}>{r.key}</span>
+                    <span style={{ color: 'var(--text)', fontWeight: 700, fontFamily: 'var(--mono)' }}>{fmt(r.count)}</span>
                   </div>
                 ))}
-                {!(searchIntel?.most_searched_states?.length) && <div style={{ color: 'var(--text-muted)', fontSize: 12 }}>No Data Available</div>}
+                {!(searchIntel?.most_searched_states?.length) && <div style={{ color: 'var(--faint)', fontSize: 12 }}>No Data Available</div>}
               </Section>
 
-              <Section title="Most Searched Companies" icon="ti-building" style={{ marginBottom: 0 }}>
+              <Section title="Most Searched Companies" icon={Building2} style={{ marginBottom: 0 }}>
                 {(searchIntel?.most_searched_companies || []).slice(0, 12).map((r, i) => (
-                  <div key={i} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '7px 12px', background: 'var(--panel-bg)', borderRadius: 10, border: '1px solid var(--card-border)', marginBottom: 8 }}>
-                    <span style={{ color: 'var(--text-secondary)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{r.key}</span>
-                    <span style={{ color: '#e4e4e7', fontWeight: 700, fontFamily: "'DM Mono', monospace" }}>{fmt(r.count)}</span>
+                  <div key={i} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '7px 12px', background: 'var(--well)', borderRadius: 10, border: '1px solid var(--line)', marginBottom: 8 }}>
+                    <span style={{ color: 'var(--muted)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{r.key}</span>
+                    <span style={{ color: 'var(--text)', fontWeight: 700, fontFamily: 'var(--mono)' }}>{fmt(r.count)}</span>
                   </div>
                 ))}
-                {!(searchIntel?.most_searched_companies?.length) && <div style={{ color: 'var(--text-muted)', fontSize: 12 }}>No Data Available</div>}
+                {!(searchIntel?.most_searched_companies?.length) && <div style={{ color: 'var(--faint)', fontSize: 12 }}>No Data Available</div>}
               </Section>
 
-              <Section title="Most Searched Recruiters" icon="ti-users" style={{ marginBottom: 0 }}>
+              <Section title="Most Searched Recruiters" icon={Users} style={{ marginBottom: 0 }}>
                 {(searchIntel?.most_searched_recruiters || []).slice(0, 12).map((r, i) => (
-                  <div key={i} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '7px 12px', background: 'var(--panel-bg)', borderRadius: 10, border: '1px solid var(--card-border)', marginBottom: 8 }}>
-                    <span style={{ color: 'var(--text-secondary)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{r.key}</span>
-                    <span style={{ color: '#ffffff', fontWeight: 700, fontFamily: "'DM Mono', monospace" }}>{fmt(r.count)}</span>
+                  <div key={i} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '7px 12px', background: 'var(--well)', borderRadius: 10, border: '1px solid var(--line)', marginBottom: 8 }}>
+                    <span style={{ color: 'var(--muted)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{r.key}</span>
+                    <span style={{ color: 'var(--brand)', fontWeight: 700, fontFamily: 'var(--mono)' }}>{fmt(r.count)}</span>
                   </div>
                 ))}
-                {!(searchIntel?.most_searched_recruiters?.length) && <div style={{ color: 'var(--text-muted)', fontSize: 12 }}>No Data Available</div>}
+                {!(searchIntel?.most_searched_recruiters?.length) && <div style={{ color: 'var(--faint)', fontSize: 12 }}>No Data Available</div>}
               </Section>
             </div>
           </div>
@@ -1274,28 +1335,28 @@ export default function AdminTerminal() {
         {activeTab === 'exports' && (
           <div style={{ animation: 'fadeUp 0.25s ease' }}>
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(220px, 1fr))', gap: 14, marginBottom: 20 }}>
-              <StatCard icon="ti-file-export" label="Exports (Last 24h)" value={exportIntel?.exports != null ? fmt(exportIntel.exports) : 'No Data Available'} color="#e4e4e7" glow />
-              <StatCard icon="ti-building" label="Top Exported Company" value={exportIntel?.most_exported_companies?.[0]?.key || 'No Data Available'} sub={exportIntel?.most_exported_companies?.[0] ? `${fmt(exportIntel.most_exported_companies[0].count)} exports` : null} color="#e4e4e7" />
-              <StatCard icon="ti-map" label="Top Exported State" value={exportIntel?.most_exported_states?.[0]?.key || 'No Data Available'} sub={exportIntel?.most_exported_states?.[0] ? `${fmt(exportIntel.most_exported_states[0].count)} exports` : null} color="#ffffff" />
+              <StatCard icon={Download} label="Exports (Last 24h)" value={exportIntel?.exports != null ? fmt(exportIntel.exports) : 'No Data Available'} color="var(--brand)" glow />
+              <StatCard icon={Building2} label="Top Exported Company" value={exportIntel?.most_exported_companies?.[0]?.key || 'No Data Available'} sub={exportIntel?.most_exported_companies?.[0] ? `${fmt(exportIntel.most_exported_companies[0].count)} exports` : null} color="var(--sky)" />
+              <StatCard icon={Map} label="Top Exported State" value={exportIntel?.most_exported_states?.[0]?.key || 'No Data Available'} sub={exportIntel?.most_exported_states?.[0] ? `${fmt(exportIntel.most_exported_states[0].count)} exports` : null} color="var(--violet)" />
             </div>
-            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 20 }}>
-              <Section title="Most Exported States" icon="ti-map-2" style={{ marginBottom: 0 }}>
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 300px), 1fr))', gap: 20 }}>
+              <Section title="Most Exported States" icon={Map} style={{ marginBottom: 0 }}>
                 {(exportIntel?.most_exported_states || []).slice(0, 15).map((r, i) => (
-                  <div key={i} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '7px 12px', background: 'var(--panel-bg)', borderRadius: 10, border: '1px solid var(--card-border)', marginBottom: 8 }}>
-                    <span style={{ color: 'var(--text-secondary)', fontFamily: "'DM Mono', monospace" }}>{r.key}</span>
-                    <span style={{ color: '#ffffff', fontWeight: 700, fontFamily: "'DM Mono', monospace" }}>{fmt(r.count)}</span>
+                  <div key={i} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '7px 12px', background: 'var(--well)', borderRadius: 10, border: '1px solid var(--line)', marginBottom: 8 }}>
+                    <span style={{ color: 'var(--muted)', fontFamily: 'var(--mono)' }}>{r.key}</span>
+                    <span style={{ color: 'var(--brand)', fontWeight: 700, fontFamily: 'var(--mono)' }}>{fmt(r.count)}</span>
                   </div>
                 ))}
-                {!(exportIntel?.most_exported_states?.length) && <div style={{ color: 'var(--text-muted)', fontSize: 12 }}>No Data Available</div>}
+                {!(exportIntel?.most_exported_states?.length) && <div style={{ color: 'var(--faint)', fontSize: 12 }}>No Data Available</div>}
               </Section>
-              <Section title="Most Exported Companies" icon="ti-building" style={{ marginBottom: 0 }}>
+              <Section title="Most Exported Companies" icon={Building2} style={{ marginBottom: 0 }}>
                 {(exportIntel?.most_exported_companies || []).slice(0, 15).map((r, i) => (
-                  <div key={i} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '7px 12px', background: 'var(--panel-bg)', borderRadius: 10, border: '1px solid var(--card-border)', marginBottom: 8 }}>
-                    <span style={{ color: 'var(--text-secondary)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{r.key}</span>
-                    <span style={{ color: 'var(--text-primary, #e4e4e7)', fontWeight: 700, fontFamily: "'DM Mono', monospace" }}>{fmt(r.count)}</span>
+                  <div key={i} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '7px 12px', background: 'var(--well)', borderRadius: 10, border: '1px solid var(--line)', marginBottom: 8 }}>
+                    <span style={{ color: 'var(--muted)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{r.key}</span>
+                    <span style={{ color: 'var(--text)', fontWeight: 700, fontFamily: 'var(--mono)' }}>{fmt(r.count)}</span>
                   </div>
                 ))}
-                {!(exportIntel?.most_exported_companies?.length) && <div style={{ color: 'var(--text-muted)', fontSize: 12 }}>No Data Available</div>}
+                {!(exportIntel?.most_exported_companies?.length) && <div style={{ color: 'var(--faint)', fontSize: 12 }}>No Data Available</div>}
               </Section>
             </div>
           </div>
@@ -1311,30 +1372,30 @@ export default function AdminTerminal() {
         {activeTab === 'system' && sysInfo && (
           <div style={{ animation: 'fadeUp 0.25s ease' }}>
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(200px, 1fr))', gap: 14, marginBottom: 24 }}>
-              <StatCard icon="ti-database" label="Database Size" value={sysInfo.database_size} color="#e4e4e7" glow />
-              <StatCard icon="ti-clock" label="PG Uptime" value={sysInfo.uptime} color="#e4e4e7" />
-              <StatCard icon="ti-users-group" label="Connections" value={sysInfo.active_connections} color="#d4d4d8" />
-              <StatCard icon="ti-alert-triangle" label="Slow Queries" value={sysInfo.slow_queries} color={sysInfo.slow_queries > 0 ? '#e41937' : '#ffffff'} glow={sysInfo.slow_queries > 0} />
+              <StatCard icon={Database} label="Database Size" value={sysInfo.database_size} color="var(--brand)" glow />
+              <StatCard icon={Clock} label="PG Uptime" value={sysInfo.uptime} color="var(--sky)" />
+              <StatCard icon={Users} label="Connections" value={sysInfo.active_connections} color="var(--violet)" />
+              <StatCard icon={AlertTriangle} label="Slow Queries" value={sysInfo.slow_queries} color={sysInfo.slow_queries > 0 ? 'var(--bad)' : 'var(--brand)'} glow={sysInfo.slow_queries > 0} />
             </div>
 
-            <Section title="PostgreSQL Version" icon="ti-server">
-              <pre style={{ fontFamily: "'DM Mono', monospace", fontSize: 12, color: 'var(--text-muted)', whiteSpace: 'pre-wrap', margin: 0 }}>{sysInfo.postgres_version}</pre>
+            <Section title="PostgreSQL Version" icon={Server}>
+              <pre style={{ fontFamily: 'var(--mono)', fontSize: 12, color: 'var(--muted)', whiteSpace: 'pre-wrap', margin: 0 }}>{sysInfo.postgres_version}</pre>
             </Section>
 
-            <Section title="Table Storage Sizes" icon="ti-table">
+            <Section title="Table Storage Sizes" icon={Table}>
               <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
                 {(Array.isArray(tableSizes) ? tableSizes : []).map((t, i) => (
-                  <div key={i} style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '8px 14px', background: 'var(--panel-bg)', borderRadius: 8 }}>
-                    <span style={{ fontSize: 12, color: 'var(--text-primary, #e4e4e7)', minWidth: 160, fontFamily: "'DM Mono', monospace" }}>{t.table_name}</span>
-                    <span style={{ fontSize: 12, color: 'var(--text-secondary)', minWidth: 80 }}>{t.total_size}</span>
-                    <span style={{ fontSize: 11.5, color: 'var(--text-muted)' }}>{fmt(t.live_rows)} rows</span>
-                    <div style={{ flex: 1, height: 4, background: 'var(--card-border)', borderRadius: 99, overflow: 'hidden' }}>
-                      <div style={{ width: `${Math.round(t.size_bytes / ((Array.isArray(tableSizes) && tableSizes[0]?.size_bytes) || 1) * 100)}%`, height: '100%', background: 'linear-gradient(90deg, #d4d4d8, #e4e4e7)', borderRadius: 99 }} />
+                  <div key={i} style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '8px 14px', background: 'var(--well)', borderRadius: 10 }}>
+                    <span style={{ fontSize: 12, color: 'var(--text)', minWidth: 160, fontFamily: 'var(--mono)' }}>{t.table_name}</span>
+                    <span style={{ fontSize: 12, color: 'var(--muted)', minWidth: 80 }}>{t.total_size}</span>
+                    <span style={{ fontSize: 11.5, color: 'var(--faint)' }}>{fmt(t.live_rows)} rows</span>
+                    <div style={{ flex: 1, height: 4, background: 'var(--line)', borderRadius: 99, overflow: 'hidden' }}>
+                      <div style={{ width: `${Math.round(t.size_bytes / ((Array.isArray(tableSizes) && tableSizes[0]?.size_bytes) || 1) * 100)}%`, height: '100%', background: 'var(--brand)', borderRadius: 99 }} />
                     </div>
                   </div>
                 ))}
                 {(!Array.isArray(tableSizes) || tableSizes.length === 0) && (
-                  <span style={{ color: 'var(--text-muted)', fontSize: 12 }}>No table storage data available.</span>
+                  <span style={{ color: 'var(--faint)', fontSize: 12 }}>No table storage data available.</span>
                 )}
               </div>
             </Section>
@@ -1346,34 +1407,37 @@ export default function AdminTerminal() {
           <div style={{ animation: 'fadeUp 0.25s ease' }}>
             <div style={{ display: 'flex', gap: 10, alignItems: 'center', marginBottom: 16, flexWrap: 'wrap' }}>
               {[1, 7, 14, 30].map(d => (
-                <button key={d} onClick={() => { setLogDays(d); loadVisitorLogs(d) }} style={{
-                  background: logDays === d ? 'linear-gradient(135deg, #d4d4d8, #d4d4d8)' : 'var(--card-bg)',
-                  border: '1px solid', borderColor: logDays === d ? '#d4d4d8' : 'var(--card-border)',
-                  color: logDays === d ? '#fff' : 'var(--text-muted)', padding: '7px 18px', borderRadius: 8,
-                  fontSize: 12.5, fontWeight: 500, cursor: 'pointer',
-                }}>Last {d} day{d > 1 ? 's' : ''}</button>
+                <button
+                  key={d}
+                  type="button"
+                  onClick={() => { setLogDays(d); loadVisitorLogs(d) }}
+                  className={`sylva-btn sylva-btn--sm ${logDays === d ? 'sylva-btn--primary' : 'sylva-btn--glass'}`}
+                >
+                  Last {d} day{d > 1 ? 's' : ''}
+                </button>
               ))}
-              <button onClick={() => loadVisitorLogs(logDays)} style={{
-                marginLeft: 'auto', background: 'var(--card-bg)', border: '1px solid var(--card-border)',
-                color: '#e4e4e7', padding: '7px 16px', borderRadius: 8, fontSize: 12.5, cursor: 'pointer',
-                display: 'flex', alignItems: 'center', gap: 6,
-              }}>
+              <button
+                type="button"
+                onClick={() => loadVisitorLogs(logDays)}
+                className="sylva-btn sylva-btn--sm sylva-btn--glass"
+                style={{ marginLeft: 'auto' }}
+              >
                 {loadingLogs
-                  ? <><i className="ti ti-loader" style={{ animation: 'spin 0.8s linear infinite' }} /> Loading…</>
-                  : <><i className="ti ti-refresh" /> Refresh</>}
+                  ? <><Loader2 size={14} className="animate-spin" /> Loading…</>
+                  : <><RefreshCw size={14} /> Refresh</>}
               </button>
             </div>
 
             {logsError && (
-              <div style={{ background: 'rgba(248,113,113,0.1)', border: '1px solid #7f1d1d', borderRadius: 10, padding: '12px 16px', marginBottom: 16, color: '#e41937', fontSize: 12.5 }}>
-                <i className="ti ti-alert-circle" style={{ marginRight: 6 }} />
+              <div style={{ background: 'color-mix(in srgb, var(--bad) 10%, transparent)', border: '1px solid color-mix(in srgb, var(--bad) 28%, transparent)', borderRadius: 10, padding: '12px 16px', marginBottom: 16, color: 'var(--bad)', fontSize: 12.5, display: 'flex', alignItems: 'center', gap: 8 }}>
+                <AlertCircle size={15} />
                 Could not load visitor log: {logsError}
               </div>
             )}
 
             {loadingLogs && !visitorSummary && (
-              <div style={{ background: 'var(--card-bg)', border: '1px solid var(--card-border)', borderRadius: 6, padding: 32, textAlign: 'center', color: 'var(--text-muted)', fontSize: 13 }}>
-                <i className="ti ti-loader" style={{ fontSize: 28, animation: 'spin 0.8s linear infinite', display: 'block', marginBottom: 10 }} />
+              <div className="sylva-card" style={{ padding: 32, textAlign: 'center', color: 'var(--muted)', fontSize: 13 }}>
+                <Loader2 size={26} className="animate-spin" style={{ margin: '0 auto 10px', color: 'var(--brand)' }} />
                 Loading visitor log book…
               </div>
             )}
@@ -1381,54 +1445,54 @@ export default function AdminTerminal() {
             {visitorSummary && (
               <>
                 <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(160px, 1fr))', gap: 12, marginBottom: 20 }}>
-                  <StatCard icon="ti-users" label="Unique Sessions" value={fmt(visitorLogs?.total ?? 0)} color="#e4e4e7" />
-                  <StatCard icon="ti-eye" label="Page Views"
-                    value={fmt(visitorLogs?.total_visits ?? visitorSummary.daily.reduce((s, d) => s + Number(d.page_views), 0))} color="#e4e4e7" />
-                  <StatCard icon="ti-mail" label="Unique Users"
-                    value={fmt(visitorSummary.top_users?.length ?? 0)} color="#e4e4e7" />
-                  <StatCard icon="ti-chart-bar" label="Top Page"
-                    value={visitorSummary.top_pages?.[0]?.page || '—'} color="#ffffff" />
+                  <StatCard icon={Users} label="Unique Sessions" value={fmt(visitorLogs?.total ?? 0)} color="var(--brand)" />
+                  <StatCard icon={Eye} label="Page Views"
+                    value={fmt(visitorLogs?.total_visits ?? visitorSummary.daily.reduce((s, d) => s + Number(d.page_views), 0))} color="var(--sky)" />
+                  <StatCard icon={Mail} label="Unique Users"
+                    value={fmt(visitorSummary.top_users?.length ?? 0)} color="var(--violet)" />
+                  <StatCard icon={BarChart3} label="Top Page"
+                    value={visitorSummary.top_pages?.[0]?.page || '—'} color="var(--text)" />
                 </div>
 
-                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 20, marginBottom: 20 }}>
-                  <Section title="Daily Activity" icon="ti-calendar" style={{ marginBottom: 0 }}>
+                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 300px), 1fr))', gap: 20, marginBottom: 20 }}>
+                  <Section title="Daily Activity" icon={Calendar} style={{ marginBottom: 0 }}>
                     <div style={{ height: 280, overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: 6 }}>
                       {(visitorSummary.daily?.length ? [...visitorSummary.daily].reverse() : []).map((d, i) => {
                         const max = Math.max(...(visitorSummary.daily || []).map(x => Number(x.page_views)), 1)
                         const w = Math.round(Number(d.page_views) / max * 100)
                         return (
                           <div key={i} style={{ display: 'flex', alignItems: 'center', gap: 10, flexShrink: 0 }}>
-                            <span style={{ fontSize: 11, color: 'var(--text-muted)', minWidth: 80, fontFamily: "'DM Mono', monospace" }}>{String(d.day).slice(0, 10)}</span>
-                            <div style={{ flex: 1, height: 6, background: 'var(--bg-hover)', borderRadius: 99, overflow: 'hidden' }}>
-                              <div style={{ width: `${w}%`, height: '100%', background: 'linear-gradient(90deg, #d4d4d8, #e4e4e7)', borderRadius: 99 }} />
+                            <span style={{ fontSize: 11, color: 'var(--faint)', minWidth: 80, fontFamily: 'var(--mono)' }}>{String(d.day).slice(0, 10)}</span>
+                            <div style={{ flex: 1, height: 6, background: 'var(--well)', borderRadius: 99, overflow: 'hidden' }}>
+                              <div style={{ width: `${w}%`, height: '100%', background: 'var(--brand)', borderRadius: 99 }} />
                             </div>
-                            <span style={{ fontSize: 11, fontWeight: 600, color: '#e4e4e7', minWidth: 30, textAlign: 'right', fontFamily: "'DM Mono', monospace" }}>{d.page_views}</span>
+                            <span style={{ fontSize: 11, fontWeight: 650, color: 'var(--text)', minWidth: 30, textAlign: 'right', fontFamily: 'var(--mono)' }}>{d.page_views}</span>
                           </div>
                         )
                       })}
                       {!(visitorSummary.daily?.length) && (
-                        <div style={{ color: 'var(--text-muted)', fontSize: 12, textAlign: 'center', paddingTop: 40 }}>No daily data yet</div>
+                        <div style={{ color: 'var(--faint)', fontSize: 12, textAlign: 'center', paddingTop: 40 }}>No daily data yet</div>
                       )}
                     </div>
                   </Section>
 
-                  <Section title="Top Pages" icon="ti-map" style={{ marginBottom: 0 }}>
+                  <Section title="Top Pages" icon={Map} style={{ marginBottom: 0 }}>
                     <div style={{ height: 280, overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: 6 }}>
                       {(visitorSummary.top_pages || []).map((p, i) => {
                         const max = visitorSummary.top_pages[0]?.views || 1
                         return (
                           <div key={i} style={{ display: 'flex', alignItems: 'center', gap: 10, flexShrink: 0 }}>
-                            <span style={{ fontSize: 11, color: 'var(--text-muted)', minWidth: 16, textAlign: 'right' }}>{i + 1}</span>
-                            <span style={{ fontSize: 12, color: 'var(--text-secondary)', minWidth: 90, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{p.page}</span>
-                            <div style={{ flex: 1, height: 5, background: 'var(--bg-hover)', borderRadius: 99, overflow: 'hidden' }}>
-                              <div style={{ width: `${Math.round(p.views / max * 100)}%`, height: '100%', background: 'linear-gradient(90deg, #e4e4e7, #e4e4e7)', borderRadius: 99 }} />
+                            <span style={{ fontSize: 11, color: 'var(--faint)', minWidth: 16, textAlign: 'right' }}>{i + 1}</span>
+                            <span style={{ fontSize: 12, color: 'var(--muted)', minWidth: 90, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{p.page}</span>
+                            <div style={{ flex: 1, height: 5, background: 'var(--well)', borderRadius: 99, overflow: 'hidden' }}>
+                              <div style={{ width: `${Math.round(p.views / max * 100)}%`, height: '100%', background: 'var(--sky)', borderRadius: 99 }} />
                             </div>
-                            <span style={{ fontSize: 11, fontWeight: 600, color: '#e4e4e7', minWidth: 28, textAlign: 'right', fontFamily: "'DM Mono', monospace" }}>{p.views}</span>
+                            <span style={{ fontSize: 11, fontWeight: 650, color: 'var(--text)', minWidth: 28, textAlign: 'right', fontFamily: 'var(--mono)' }}>{p.views}</span>
                           </div>
                         )
                       })}
                       {!(visitorSummary.top_pages?.length) && (
-                        <div style={{ color: 'var(--text-muted)', fontSize: 12, textAlign: 'center', paddingTop: 40 }}>No page data yet</div>
+                        <div style={{ color: 'var(--faint)', fontSize: 12, textAlign: 'center', paddingTop: 40 }}>No page data yet</div>
                       )}
                     </div>
                   </Section>
@@ -1437,7 +1501,7 @@ export default function AdminTerminal() {
             )}
 
             {visitorLogs && (
-              <Section title={`Session Log (${visitorLogs.total} sessions)`} icon="ti-list" style={{ marginBottom: 0 }}>
+              <Section title={`Session Log (${visitorLogs.total} sessions)`} icon={List} style={{ marginBottom: 0 }}>
                 <div style={{ maxHeight: 550, overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: 8 }}>
                   {visitorLogs.sessions.length > 0
                     ? visitorLogs.sessions.map((s, i) => (
@@ -1450,12 +1514,12 @@ export default function AdminTerminal() {
                       />
                     ))
                     : (
-                      <div style={{ color: 'var(--text-secondary)', fontSize: 12.5, textAlign: 'center', padding: '48px 16px', lineHeight: 1.6 }}>
-                        <i className="ti ti-users" style={{ fontSize: 32, color: 'var(--card-border)', display: 'block', marginBottom: 12 }} />
+                      <div style={{ color: 'var(--muted)', fontSize: 12.5, textAlign: 'center', padding: '48px 16px', lineHeight: 1.6 }}>
+                        <Users size={30} style={{ color: 'var(--faint)', margin: '0 auto 12px' }} />
                         No sessions in the last {logDays} day{logDays > 1 ? 's' : ''}.
                         {visitorLogs.total_visits > 0
                           ? <> ({visitorLogs.total_visits} raw visits found — try a longer range.)</>
-                          : <> Browse the app (Dashboard, Recruiters, etc.) while logged in, then click <strong style={{ color: '#e4e4e7' }}>Refresh</strong>.</>}
+                          : <> Browse the app (Dashboard, Recruiters, etc.) while logged in, then click <strong style={{ color: 'var(--text)' }}>Refresh</strong>.</>}
                       </div>
                     )}
                 </div>
@@ -1467,18 +1531,18 @@ export default function AdminTerminal() {
         {/* ── ACTIVITY LOG TAB ── */}
         {activeTab === 'logs' && (
           <div style={{ animation: 'fadeUp 0.25s ease' }}>
-            <Section title="Activity Log" icon="ti-terminal">
+            <Section title="Activity Log" icon={Terminal}>
               <div ref={logRef} style={{
-                background: '#0b0b0c', borderRadius: 10, padding: 16, height: 420, overflowY: 'auto',
-                fontFamily: "'DM Mono', monospace", fontSize: 12.5, lineHeight: 1.9,
+                background: 'var(--well)', border: '1px solid var(--line)', borderRadius: 12, padding: 16, height: 420, overflowY: 'auto',
+                fontFamily: 'var(--mono)', fontSize: 12.5, lineHeight: 1.9,
               }}>
-                {logLines.length === 0 && <span style={{ color: 'var(--card-border)' }}>— No activity yet —</span>}
+                {logLines.length === 0 && <span style={{ color: 'var(--faint)' }}>— No activity yet —</span>}
                 {logLines.map((l, i) => (
-                  <div key={i} style={{ color: l.type === 'error' ? '#e41937' : l.type === 'warn' ? '#d4d4d8' : l.type === 'ok' ? '#ffffff' : 'var(--text-muted)' }}>
-                    <span style={{ color: 'var(--card-border)', userSelect: 'none' }}>[{l.ts}] </span>{l.msg}
+                  <div key={i} style={{ color: l.type === 'error' ? 'var(--bad)' : l.type === 'warn' ? 'var(--warning)' : l.type === 'ok' ? 'var(--brand)' : 'var(--muted)' }}>
+                    <span style={{ color: 'var(--faint)', userSelect: 'none' }}>[{l.ts}] </span>{l.msg}
                   </div>
                 ))}
-                <span style={{ color: 'var(--card-border)', animation: 'blink 1.2s step-end infinite' }}>▌</span>
+                <span style={{ color: 'var(--brand)', animation: 'blink 1.2s step-end infinite' }}>▌</span>
               </div>
             </Section>
           </div>
@@ -1490,7 +1554,8 @@ export default function AdminTerminal() {
             style={{
               position: 'fixed',
               inset: 0,
-              background: 'rgba(2,6,23,0.66)',
+              background: 'var(--scrim)',
+              backdropFilter: 'blur(6px)',
               zIndex: 1990,
               display: 'grid',
               placeItems: 'center',
@@ -1498,48 +1563,48 @@ export default function AdminTerminal() {
             }}
           >
             <div
+              className="sylva-card"
               onClick={(e) => e.stopPropagation()}
               style={{
                 width: '100%',
                 maxWidth: 1020,
                 maxHeight: '90vh',
-                background: 'var(--card-bg)',
-                border: '1px solid var(--card-border)',
-                borderRadius: 6,
-                boxShadow: '0 24px 70px rgba(0,0,0,0.45)',
+                background: 'var(--float)',
+                border: '1px solid var(--line)',
                 overflow: 'hidden',
+                padding: 0,
                 display: 'flex',
                 flexDirection: 'column',
               }}
             >
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '18px 22px', borderBottom: '1px solid var(--card-border)' }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '18px 22px', borderBottom: '1px solid var(--line)' }}>
                 <div>
-                  <div style={{ fontSize: 15, fontWeight: 800, color: 'var(--text-primary)' }}>Review Panel</div>
-                  <div style={{ fontSize: 12, color: 'var(--text-muted)' }}>
+                  <div style={{ fontSize: 15, fontWeight: 750, color: 'var(--text)' }}>Review Panel</div>
+                  <div style={{ fontSize: 12, color: 'var(--muted)' }}>
                     Simple place to check flagged records, fix them, and mark them clean
                   </div>
                 </div>
-                <button onClick={() => setReviewPanelOpen(false)} style={{ background: 'transparent', border: 'none', color: 'var(--text-muted)', cursor: 'pointer', fontSize: 18 }}>
-                  <i className="ti ti-x" />
+                <button type="button" onClick={() => setReviewPanelOpen(false)} className="sylva-circle-btn" aria-label="Close">
+                  <X size={16} />
                 </button>
               </div>
 
-              <div style={{ padding: 18, borderBottom: '1px solid var(--card-border)', display: 'grid', gridTemplateColumns: 'repeat(4, minmax(0, 1fr))', gap: 12 }}>
-                <div style={{ background: 'var(--panel-bg)', border: '1px solid var(--card-border)', borderRadius: 6, padding: 14 }}>
-                  <div style={{ fontSize: 11, color: 'var(--text-muted)', textTransform: 'uppercase' }}>Flagged records</div>
-                  <div style={{ fontSize: 24, fontWeight: 800, color: 'var(--text-primary)', marginTop: 4 }}>{fmt(reviewQueue.total_count || 0)}</div>
+              <div style={{ padding: 18, borderBottom: '1px solid var(--line)', display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))', gap: 12 }}>
+                <div style={{ background: 'var(--well)', border: '1px solid var(--line)', borderRadius: 12, padding: 14 }}>
+                  <div style={{ fontSize: 11, color: 'var(--faint)', textTransform: 'uppercase' }}>Flagged records</div>
+                  <div style={{ fontSize: 24, fontWeight: 750, color: 'var(--text)', marginTop: 4 }}>{fmt(reviewQueue.total_count || 0)}</div>
                 </div>
-                <div style={{ background: 'var(--panel-bg)', border: '1px solid var(--card-border)', borderRadius: 6, padding: 14 }}>
-                  <div style={{ fontSize: 11, color: 'var(--text-muted)', textTransform: 'uppercase' }}>Page</div>
-                  <div style={{ fontSize: 24, fontWeight: 800, color: 'var(--text-primary)', marginTop: 4 }}>{reviewQueue.page || 1}</div>
+                <div style={{ background: 'var(--well)', border: '1px solid var(--line)', borderRadius: 12, padding: 14 }}>
+                  <div style={{ fontSize: 11, color: 'var(--faint)', textTransform: 'uppercase' }}>Page</div>
+                  <div style={{ fontSize: 24, fontWeight: 750, color: 'var(--text)', marginTop: 4 }}>{reviewQueue.page || 1}</div>
                 </div>
-                <div style={{ background: 'var(--panel-bg)', border: '1px solid var(--card-border)', borderRadius: 6, padding: 14 }}>
-                  <div style={{ fontSize: 11, color: 'var(--text-muted)', textTransform: 'uppercase' }}>Shown now</div>
-                  <div style={{ fontSize: 24, fontWeight: 800, color: 'var(--text-primary)', marginTop: 4 }}>{(reviewQueue.results || []).length}</div>
+                <div style={{ background: 'var(--well)', border: '1px solid var(--line)', borderRadius: 12, padding: 14 }}>
+                  <div style={{ fontSize: 11, color: 'var(--faint)', textTransform: 'uppercase' }}>Shown now</div>
+                  <div style={{ fontSize: 24, fontWeight: 750, color: 'var(--text)', marginTop: 4 }}>{(reviewQueue.results || []).length}</div>
                 </div>
-                <div style={{ background: 'var(--panel-bg)', border: '1px solid var(--card-border)', borderRadius: 6, padding: 14 }}>
-                  <div style={{ fontSize: 11, color: 'var(--text-muted)', textTransform: 'uppercase' }}>Status</div>
-                  <div style={{ fontSize: 16, fontWeight: 800, color: reviewQueueError ? '#e41937' : (reviewQueueLoading ? '#d4d4d8' : '#ffffff'), marginTop: 8 }}>{reviewQueueError ? 'Unavailable' : (reviewQueueLoading ? 'Loading' : 'Ready')}</div>
+                <div style={{ background: 'var(--well)', border: '1px solid var(--line)', borderRadius: 12, padding: 14 }}>
+                  <div style={{ fontSize: 11, color: 'var(--faint)', textTransform: 'uppercase' }}>Status</div>
+                  <div style={{ fontSize: 16, fontWeight: 750, color: reviewQueueError ? 'var(--bad)' : (reviewQueueLoading ? 'var(--warning)' : 'var(--brand)'), marginTop: 8 }}>{reviewQueueError ? 'Unavailable' : (reviewQueueLoading ? 'Loading' : 'Ready')}</div>
                 </div>
               </div>
 
@@ -1548,22 +1613,22 @@ export default function AdminTerminal() {
                   <div style={{
                     marginBottom: 14,
                     padding: '12px 14px',
-                    borderRadius: 6,
-                    border: '1px solid rgba(248,113,113,0.32)',
-                    background: 'rgba(127,29,29,0.18)',
-                    color: '#fecaca',
+                    borderRadius: 10,
+                    border: '1px solid color-mix(in srgb, var(--bad) 30%, transparent)',
+                    background: 'color-mix(in srgb, var(--bad) 12%, transparent)',
+                    color: 'var(--bad)',
                     fontSize: 13,
                     lineHeight: 1.5,
                   }}>
-                    <div style={{ fontWeight: 800, marginBottom: 4 }}>Review queue unavailable</div>
+                    <div style={{ fontWeight: 750, marginBottom: 4 }}>Review queue unavailable</div>
                     <div>{reviewQueueError}</div>
                   </div>
                 )}
                 {reviewQueueLoading && (
-                  <div style={{ color: 'var(--text-muted)', fontSize: 13, padding: '18px 4px' }}>Loading review records…</div>
+                  <div style={{ color: 'var(--muted)', fontSize: 13, padding: '18px 4px' }}>Loading review records…</div>
                 )}
                 {!reviewQueueLoading && !reviewQueueError && (reviewQueue.results || []).length === 0 && (
-                  <div style={{ color: 'var(--text-muted)', fontSize: 13, padding: '18px 4px' }}>No flagged records were found.</div>
+                  <div style={{ color: 'var(--faint)', fontSize: 13, padding: '18px 4px' }}>No flagged records were found.</div>
                 )}
                 <div style={{ display: 'grid', gap: 12 }}>
                   {(reviewQueue.results || []).map((r) => (
@@ -1577,22 +1642,24 @@ export default function AdminTerminal() {
                 </div>
               </div>
 
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '14px 18px', borderTop: '1px solid var(--card-border)' }}>
-                <div style={{ fontSize: 12, color: 'var(--text-muted)' }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '14px 18px', borderTop: '1px solid var(--line)' }}>
+                <div style={{ fontSize: 12, color: 'var(--faint)' }}>
                   Page {reviewQueue.page || 1} of {reviewQueue.total_pages || 1}
                 </div>
                 <div style={{ display: 'flex', gap: 8 }}>
                   <button
+                    type="button"
                     onClick={() => setReviewQueuePage(p => Math.max(1, p - 1))}
                     disabled={(reviewQueue.page || 1) <= 1}
-                    style={{ padding: '7px 12px', borderRadius: 8, border: '1px solid var(--card-border)', background: 'var(--panel-bg)', color: 'var(--text-secondary)', cursor: (reviewQueue.page || 1) <= 1 ? 'not-allowed' : 'pointer', opacity: (reviewQueue.page || 1) <= 1 ? 0.6 : 1 }}
+                    className="sylva-btn sylva-btn--sm sylva-btn--glass"
                   >
                     Prev
                   </button>
                   <button
+                    type="button"
                     onClick={() => setReviewQueuePage(p => p + 1)}
                     disabled={(reviewQueue.page || 1) >= (reviewQueue.total_pages || 1)}
-                    style={{ padding: '7px 12px', borderRadius: 8, border: '1px solid var(--card-border)', background: 'var(--panel-bg)', color: 'var(--text-secondary)', cursor: (reviewQueue.page || 1) >= (reviewQueue.total_pages || 1) ? 'not-allowed' : 'pointer', opacity: (reviewQueue.page || 1) >= (reviewQueue.total_pages || 1) ? 0.6 : 1 }}
+                    className="sylva-btn sylva-btn--sm sylva-btn--glass"
                   >
                     Next
                   </button>
@@ -1608,7 +1675,8 @@ export default function AdminTerminal() {
             style={{
               position: 'fixed',
               inset: 0,
-              background: 'rgba(2,6,23,0.62)',
+              background: 'var(--scrim)',
+              backdropFilter: 'blur(6px)',
               zIndex: 2000,
               display: 'grid',
               placeItems: 'center',
@@ -1616,27 +1684,27 @@ export default function AdminTerminal() {
             }}
           >
             <div
+              className="sylva-card"
               onClick={(e) => e.stopPropagation()}
               style={{
                 width: '100%',
                 maxWidth: 720,
-                background: 'var(--card-bg)',
-                border: '1px solid var(--card-border)',
-                borderRadius: 6,
-                boxShadow: '0 24px 70px rgba(0,0,0,0.45)',
+                background: 'var(--float)',
+                border: '1px solid var(--line)',
                 overflow: 'hidden',
+                padding: 0,
               }}
             >
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '18px 22px', borderBottom: '1px solid var(--card-border)' }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '18px 22px', borderBottom: '1px solid var(--line)' }}>
                 <div>
-                  <div style={{ fontSize: 15, fontWeight: 800, color: 'var(--text-primary)' }}>Edit Recruiter</div>
-                  <div style={{ fontSize: 12, color: 'var(--text-muted)' }}>{editRecruiter.recruiter_name || 'Selected recruiter'}</div>
+                  <div style={{ fontSize: 15, fontWeight: 750, color: 'var(--text)' }}>Edit Recruiter</div>
+                  <div style={{ fontSize: 12, color: 'var(--muted)' }}>{editRecruiter.recruiter_name || 'Selected recruiter'}</div>
                 </div>
-                <button onClick={closeRecruiterEditor} style={{ background: 'transparent', border: 'none', color: 'var(--text-muted)', cursor: 'pointer', fontSize: 18 }}>
-                  <i className="ti ti-x" />
+                <button type="button" onClick={closeRecruiterEditor} className="sylva-circle-btn" aria-label="Close">
+                  <X size={16} />
                 </button>
               </div>
-              <div style={{ padding: 22, display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: 14 }}>
+              <div style={{ padding: 22, display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: 14 }}>
                 {[
                   ['recruiter_name', 'Name *'],
                   ['email', 'Email *'],
@@ -1652,25 +1720,27 @@ export default function AdminTerminal() {
                   ['email4', 'Email 4'],
                   ['phone4', 'Phone 4'],
                 ].map(([key, label]) => (
-                  <div key={key} style={{ gridColumn: key === 'location' || key === 'linkedin' || key === 'specialization' || key === 'notes' ? 'span 2' : 'span 1' }}>
-                    <label style={{ display: 'block', fontSize: 11, color: 'var(--text-muted)', marginBottom: 6, textTransform: 'uppercase', letterSpacing: '0.06em' }}>{label}</label>
+                  <div key={key} style={{ gridColumn: key === 'location' || key === 'linkedin' || key === 'specialization' || key === 'notes' ? '1 / -1' : 'auto' }}>
+                    <label style={{ display: 'block', fontSize: 11, color: 'var(--faint)', marginBottom: 6, textTransform: 'uppercase', letterSpacing: '0.06em' }}>{label}</label>
                     <input
                       value={editRecruiterForm[key] ?? ''}
                       onChange={(e) => setEditRecruiterForm(prev => ({ ...prev, [key]: e.target.value }))}
-                      style={{ width: '100%', height: 38, borderRadius: 10, border: '1px solid var(--card-border)', background: 'var(--panel-bg)', color: 'var(--text-primary)', outline: 'none', padding: '0 12px' }}
+                      className="sylva-input"
+                      style={{ width: '100%' }}
                     />
                   </div>
                 ))}
-                <div style={{ gridColumn: 'span 2' }}>
-                  <label style={{ display: 'block', fontSize: 11, color: 'var(--text-muted)', marginBottom: 6, textTransform: 'uppercase', letterSpacing: '0.06em' }}>Notes</label>
+                <div style={{ gridColumn: '1 / -1' }}>
+                  <label style={{ display: 'block', fontSize: 11, color: 'var(--faint)', marginBottom: 6, textTransform: 'uppercase', letterSpacing: '0.06em' }}>Notes</label>
                   <textarea
                     value={editRecruiterForm.notes}
                     onChange={(e) => setEditRecruiterForm(prev => ({ ...prev, notes: e.target.value }))}
-                    style={{ width: '100%', minHeight: 88, borderRadius: 10, border: '1px solid var(--card-border)', background: 'var(--panel-bg)', color: 'var(--text-primary)', outline: 'none', padding: 12, resize: 'vertical' }}
+                    className="sylva-input"
+                    style={{ width: '100%', minHeight: 88, padding: 12, resize: 'vertical' }}
                   />
                 </div>
-                <div style={{ gridColumn: 'span 2', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, flexWrap: 'wrap' }}>
-                  <label style={{ display: 'flex', alignItems: 'center', gap: 8, color: 'var(--text-secondary)', fontSize: 13 }}>
+                <div style={{ gridColumn: '1 / -1', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, flexWrap: 'wrap' }}>
+                  <label style={{ display: 'flex', alignItems: 'center', gap: 8, color: 'var(--muted)', fontSize: 13 }}>
                     <input
                       type="checkbox"
                       checked={editRecruiterForm.is_active}
@@ -1679,8 +1749,8 @@ export default function AdminTerminal() {
                     Active
                   </label>
                   <div style={{ display: 'flex', gap: 10 }}>
-                    <button onClick={closeRecruiterEditor} style={{ padding: '9px 16px', borderRadius: 10, border: '1px solid var(--card-border)', background: 'var(--panel-bg)', color: 'var(--text-secondary)', cursor: 'pointer' }}>Cancel</button>
-                    <button onClick={saveRecruiter} disabled={savingRecruiter} style={{ padding: '9px 16px', borderRadius: 10, border: '1px solid #e4e4e7', background: 'linear-gradient(135deg, #e4e4e7, #d4d4d8)', color: 'var(--text-primary)', cursor: savingRecruiter ? 'not-allowed' : 'pointer', opacity: savingRecruiter ? 0.7 : 1 }}>
+                    <button type="button" onClick={closeRecruiterEditor} className="sylva-btn sylva-btn--glass">Cancel</button>
+                    <button type="button" onClick={saveRecruiter} disabled={savingRecruiter} className="sylva-btn sylva-btn--primary">
                       {savingRecruiter ? 'Saving...' : 'Save Changes'}
                     </button>
                   </div>

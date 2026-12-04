@@ -16,6 +16,7 @@ from ..routes.auth import get_current_user_from_request
 from ..services.email_verification_engine import verification_engine
 from ..services.verification_state import verification_state
 from ..services.recruiter_store import recruiter_store
+from ..config import is_primary_admin
 
 logger = logging.getLogger("talentops.mailintel")
 
@@ -312,7 +313,7 @@ def trigger_deliverability_sweep(
     db: Session = Depends(get_db),
     current_user: Optional[User] = Depends(get_optional_current_user)
 ):
-    if not current_user or (current_user.email or "").lower().strip() != "abhishekjadon824@gmail.com":
+    if not current_user or not is_primary_admin(current_user.email):
         raise HTTPException(status_code=403, detail="Admin authorization required")
         
     start_t = time.time()
@@ -339,7 +340,7 @@ def run_bulk_cleanup(
     db: Session = Depends(get_db),
     current_user: Optional[User] = Depends(get_optional_current_user)
 ):
-    if not current_user or (current_user.email or "").lower().strip() != "abhishekjadon824@gmail.com":
+    if not current_user or not is_primary_admin(current_user.email):
         raise HTTPException(status_code=403, detail="Admin authorization required")
     query = db.query(RecruiterEmail).outerjoin(MailIntelTracking)
     
@@ -389,7 +390,7 @@ def get_verification_log(current_user: User = Depends(get_current_user_from_requ
 @router.post("/enrich")
 def trigger_enrichment(current_user: User = Depends(get_current_user_from_request)):
     """Start the contact enrichment worker (LinkedIn URLs, phone propagation, completeness scores)."""
-    if (current_user.email or "").lower().strip() != "abhishekjadon824@gmail.com":
+    if not current_user or not is_primary_admin(current_user.email):
         raise HTTPException(status_code=403, detail="Admin authorization required")
     
     from ..services.contact_enrichment_worker import enrichment_worker
@@ -423,7 +424,7 @@ def probe_mailboxes(
     current_user: User = Depends(get_current_user_from_request)
 ):
     """Probe specific mailboxes via SMTP RCPT TO handshake."""
-    if (current_user.email or "").lower().strip() != "abhishekjadon824@gmail.com":
+    if not current_user or not is_primary_admin(current_user.email):
         raise HTTPException(status_code=403, detail="Admin authorization required")
     
     if len(payload.emails) > 50:

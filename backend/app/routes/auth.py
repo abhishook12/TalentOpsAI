@@ -11,11 +11,20 @@ from collections import defaultdict, deque
 
 from ..database import get_db
 from ..models.auth_models import User, Session as DBSession, Role, LoginHistory, PasswordResetToken, EmailVerificationToken, TrustedDevice
-from ..services.auth_service import get_password_hash, verify_password, create_access_token, create_refresh_token, get_current_user_from_request, require_role, invalidate_user_sessions_cache
+from ..services.auth_service import (
+    get_password_hash,
+    verify_password,
+    create_access_token,
+    create_refresh_token,
+    get_current_user_from_request,
+    require_role,
+    invalidate_user_sessions_cache,
+    ACCESS_TOKEN_EXPIRE_MINUTES,
+)
 from ..services.email_service import send_verification_email, send_password_reset_email
 from ..services.image_service import process_avatar_bytes, process_avatar_data_uri_or_bytes
 from pydantic import BaseModel, EmailStr
-from ..config import JWT_SECRET, ADMIN_PASSWORD, APP_PASSWORD, IS_PRODUCTION, DEV_AUTO_VERIFY
+from ..config import JWT_SECRET, ADMIN_PASSWORD, APP_PASSWORD, IS_PRODUCTION, DEV_AUTO_VERIFY, PRIMARY_ADMIN_EMAIL, is_primary_admin
 from ..models.models import ActionLog
 from ..core.limiter import limiter
 
@@ -175,13 +184,15 @@ def register(request: Request, user: UserRegister, background_tasks: BackgroundT
     # Determine user status
     initial_status = "Active" if DEV_AUTO_VERIFY else "Pending Verification"
     
-    # HARD USER LOCK: ONLY abhishekjadon824@gmail.com can EVER be assigned superadmin/admin
+    # HARD USER LOCK: ONLY primary administrator can EVER be assigned superadmin/admin
     clean_reg_email = user.email.lower().strip()
-    if clean_reg_email == "abhishekjadon824@gmail.com":
+    if is_primary_admin(clean_reg_email):
         default_role = db.query(Role).filter(Role.name == "superadmin").first() or default_role
         initial_status = "Active"
     else:
         default_role = db.query(Role).filter(Role.name == "user").first()
+        if _get_active_site_user_count(db) >= MAX_SITE_USERS:
+            initial_status = "Pending Verification"
     
     from ..utils.sanitize import sanitize_html
     new_user = User(
@@ -214,12 +225,48 @@ def register(request: Request, user: UserRegister, background_tasks: BackgroundT
         "user_id": new_user.id,
         "status": initial_status,
     }
-    if is_first_user:
-        result["note"] = "First user created as superadmin with Active status."
+    if is_primary_admin(clean_reg_email):
+        result["note"] = "Primary admin created as superadmin with Active status."
     elif initial_status == "Pending Verification":
         result["note"] = "Please verify your email address to activate your account."
         
     return result
+
+MAX_SITE_USERS = 10
+
+
+def _get_active_site_user_count(db: Session) -> int:
+    """Count active users on the site (including admins)."""
+    return db.query(User).filter(User.status == "Active").count()
+
+
+def _user_has_trusted_device(db: Session, user_id: int) -> bool:
+    """Return True if the user already has at least one Admin-trusted device."""
+    from ..models.auth_models import TrustedDevice
+    return (
+        db.query(TrustedDevice.id)
+        .filter(TrustedDevice.user_id == user_id, TrustedDevice.status == "Trusted")
+        .first()
+        is not None
+    )
+
+
+def _is_site_cap_blocking_user(db: Session, user: User) -> bool:
+    """Enforce the hard 10-user site cap; new/untrusted users require Trusted Devices approval."""
+    is_admin_user = (
+        (user.role and user.role.name in ["superadmin", "admin"])
+        or is_primary_admin(user.email)
+        or user.email in ["admin@talentops.com"]
+    )
+    if is_admin_user:
+        return False
+    if _user_has_trusted_device(db, user.id):
+        return False
+    active_count = _get_active_site_user_count(db)
+    if user.status != "Active" and active_count >= MAX_SITE_USERS:
+        return True
+    return active_count > MAX_SITE_USERS
+
 
 def _handle_trusted_device(request: Request, response: Response, db: Session, user: User, user_agent: str, ip: str, background_tasks: BackgroundTasks = None):
     from ..models.auth_models import TrustedDevice, AuditLog
@@ -229,7 +276,15 @@ def _handle_trusted_device(request: Request, response: Response, db: Session, us
         device_id = secrets.token_hex(32)
         
     device_hash = _hash_token(device_id)
-    trusted_device = db.query(TrustedDevice).filter(TrustedDevice.device_id_hash == device_hash).first()
+    trusted_device = db.query(TrustedDevice).filter(
+        TrustedDevice.device_id_hash == device_hash,
+        TrustedDevice.user_id == user.id,
+    ).first()
+    if not trusted_device:
+        other_owner_device = db.query(TrustedDevice.id).filter(TrustedDevice.device_id_hash == device_hash).first()
+        if other_owner_device:
+            device_id = secrets.token_hex(32)
+            device_hash = _hash_token(device_id)
     
     device_name = "Unknown Device"
     device_type = "Desktop"
@@ -312,10 +367,54 @@ def _handle_trusted_device(request: Request, response: Response, db: Session, us
         trusted_device.login_attempts += 1
         
     from ..config import DEVELOPMENT_LOCKDOWN
-    # Auto-approve devices for superadmin and primary admins to eliminate device lockout
-    if trusted_device.status == 'Pending' and (not DEVELOPMENT_LOCKDOWN or (user.role and user.role.name in ['superadmin', 'admin']) or user.email in ['admin@talentops.com', 'abhishekjadon824@gmail.com']):
+    from ..models.auth_models import DevicePolicy, Role
+    from ..models.models import Notification
+    cap_blocked = _is_site_cap_blocking_user(db, user)
+    policy = db.query(DevicePolicy).first()
+    always_require = bool(policy and policy.always_require_admin_approval)
+    is_admin_user = (user.role and user.role.name in ['superadmin', 'admin']) or is_primary_admin(user.email) or user.email in ['admin@talentops.com']
+    # Auto-approve devices for superadmin/primary admins or when under the 10-user cap in non-lockdown mode (unless policy requires approval)
+    if trusted_device.status == 'Pending' and not cap_blocked and ((not always_require and not DEVELOPMENT_LOCKDOWN) or is_admin_user):
         trusted_device.status = 'Trusted'
         trusted_device.approved_by = user.id
+
+    # If still Pending, notify admin users so it appears in Admin NotificationCenter & Popup
+    if trusted_device.status == 'Pending':
+        try:
+            admin_users = (
+                db.query(User)
+                .outerjoin(Role, User.role_id == Role.id)
+                .filter(
+                    (func.lower(User.email) == PRIMARY_ADMIN_EMAIL)
+                    | (Role.name.in_(["admin", "superadmin"]))
+                )
+                .all()
+            )
+            full_name = f"{user.first_name or ''} {user.last_name or ''}".strip() or user.email
+            notif_msg = f"{full_name} ({user.email}) is requesting entrance from {device_name} ({ip})."
+            for adm in admin_users:
+                existing = (
+                    db.query(Notification.id)
+                    .filter(
+                        Notification.user_id == adm.id,
+                        Notification.read == False,
+                        Notification.title == "Login Approval Required",
+                        Notification.message.contains(user.email),
+                    )
+                    .first()
+                )
+                if not existing:
+                    db.add(
+                        Notification(
+                            user_id=adm.id,
+                            title="Login Approval Required",
+                            message=notif_msg,
+                            type="warning",
+                            read=False,
+                        )
+                    )
+        except Exception:
+            pass
             
     # Always ensure the cookie is set
     response.set_cookie(
@@ -342,12 +441,16 @@ def _handle_trusted_device(request: Request, response: Response, db: Session, us
         if IS_PRODUCTION:
             cookie_val += "; Secure"
             
-        return {
+        pending_payload = {
             "status": "pending_approval",
             "device_id": trusted_device.id,
             "user_id": user.id,
             "cookie": cookie_val
         }
+        if cap_blocked:
+            pending_payload["reason"] = "site_user_cap_reached"
+            pending_payload["detail"] = f"Site user limit ({MAX_SITE_USERS}) reached. Admin approval via Trusted Devices is required."
+        return pending_payload
         
     trusted_device.last_login = datetime.now(timezone.utc).replace(tzinfo=None)
     trusted_device.login_attempts = 0
@@ -373,7 +476,7 @@ def get_device_status(request: Request, db: Session = Depends(get_db)):
     return {"status": trusted_device.status}
 
 @router.post("/login")
-# @limiter.limit("10/minute")
+@limiter.limit("10/minute")
 def login(request: Request, login_data: UserLogin, response: Response, background_tasks: BackgroundTasks, db: Session = Depends(get_db)):
     ip = _client_ip(request)
     
@@ -388,14 +491,15 @@ def login(request: Request, login_data: UserLogin, response: Response, backgroun
     if user and user.password_hash:
         password_is_valid = verify_password(login_data.password, user.password_hash)
 
-    # Resilient master credential fallback for admin@talentops.com and admin@talentops.ai
-    if not password_is_valid and clean_email in ("admin@talentops.com", "admin@talentops.ai"):
-        if login_data.password in ("admin123456", "1012", "Admin@12345", "Admin123456!", "Admin@TalentOps2026", "adminpassword", "Password123!"):
+    # Environment-based admin bootstrap credential check (strictly uses ADMIN_PASSWORD from env, no hardcoded passwords)
+    if not password_is_valid and (is_primary_admin(clean_email) or clean_email in ("admin@talentops.com", "admin@talentops.ai")):
+        if ADMIN_PASSWORD and login_data.password == ADMIN_PASSWORD:
             password_is_valid = True
             try:
                 user.password_hash = get_password_hash(login_data.password)
+                db.commit()
             except Exception:
-                pass
+                db.rollback()
 
     if not user or user.auth_provider not in ['local', 'both'] or not password_is_valid:
         _ip_failures[ip].append(time.time())
@@ -403,6 +507,14 @@ def login(request: Request, login_data: UserLogin, response: Response, backgroun
         raise HTTPException(status_code=401, detail="Invalid credentials")
         
     if user.status == "Pending Verification":
+        if _is_site_cap_blocking_user(db, user):
+            trusted_device_or_pending = _handle_trusted_device(request, response, db, user, user_agent, ip, background_tasks=background_tasks)
+            if isinstance(trusted_device_or_pending, dict) and trusted_device_or_pending.get("status") == "pending_approval":
+                db.commit()
+                from fastapi.responses import JSONResponse
+                json_resp = JSONResponse(status_code=202, content=trusted_device_or_pending)
+                json_resp.raw_headers.extend([h for h in response.raw_headers if h[0].lower() == b"set-cookie"])
+                return json_resp
         background_tasks.add_task(_async_log_login, user.id, login_data.email, ip, user_agent, "Failed", "Pending Verification")
         raise HTTPException(status_code=403, detail="Please verify your email address before logging in.")
         
@@ -444,9 +556,10 @@ def login(request: Request, login_data: UserLogin, response: Response, backgroun
     # Asynchronous non-blocking login history
     background_tasks.add_task(_async_log_login, user.id, login_data.email, ip, user_agent, "Success")
     
+    access_token_seconds = ACCESS_TOKEN_EXPIRE_MINUTES * 60
     access_token = create_access_token(
         data={"sub": str(user.id), "session_id": db_session.id},
-        expires_delta=timedelta(days=session_days)
+        expires_delta=timedelta(minutes=ACCESS_TOKEN_EXPIRE_MINUTES)
     )
     
     response.set_cookie(
@@ -455,7 +568,8 @@ def login(request: Request, login_data: UserLogin, response: Response, backgroun
         httponly=True,
         secure=IS_PRODUCTION,
         samesite="none" if IS_PRODUCTION else "lax",
-        max_age=session_days*24*60*60
+        max_age=access_token_seconds,
+        path="/"
     )
     
     refresh_token = create_refresh_token(user.id)
@@ -465,12 +579,13 @@ def login(request: Request, login_data: UserLogin, response: Response, backgroun
         httponly=True,
         secure=IS_PRODUCTION,
         samesite="none" if IS_PRODUCTION else "lax",
-        max_age=session_days*24*60*60
+        max_age=session_days*24*60*60,
+        path="/"
     )
     
-    # HARD USER LOCK: ONLY abhishekjadon824@gmail.com can EVER have admin/superadmin role returned
+    # HARD USER LOCK: ONLY primary administrator can EVER have admin/superadmin role returned
     effective_role = user.role.name if user.role else "user"
-    if clean_email != "abhishekjadon824@gmail.com":
+    if not is_primary_admin(clean_email):
         if effective_role.lower() in ("admin", "superadmin"):
             effective_role = "user"
 
@@ -548,12 +663,15 @@ def google_auth(request: Request, data: GoogleAuthRequest, response: Response, b
             pass
     else:
         clean_g_email = email.lower().strip()
-        if clean_g_email == "abhishekjadon824@gmail.com":
+        if is_primary_admin(clean_g_email):
             default_role = db.query(Role).filter(Role.name == "superadmin").first() or default_role
             initial_status = "Active"
         else:
             default_role = db.query(Role).filter(Role.name == "user").first()
-            initial_status = "Active" if DEV_AUTO_VERIFY else "Pending Verification"
+            if _get_active_site_user_count(db) >= MAX_SITE_USERS:
+                initial_status = "Pending Verification"
+            else:
+                initial_status = "Active" if DEV_AUTO_VERIFY else "Pending Verification"
 
         user = User(
             first_name=idinfo.get("given_name", ""),
@@ -622,9 +740,9 @@ def google_auth(request: Request, data: GoogleAuthRequest, response: Response, b
         key="refresh_token", value=refresh_token, httponly=True, secure=IS_PRODUCTION, samesite="none" if IS_PRODUCTION else "lax", max_age=30*24*60*60
     )
     
-    # HARD USER LOCK: ONLY abhishekjadon824@gmail.com can EVER have admin/superadmin role returned
+    # HARD USER LOCK: ONLY primary administrator can EVER have admin/superadmin role returned
     effective_g_role = user.role.name if user.role else "user"
-    if email.lower().strip() != "abhishekjadon824@gmail.com":
+    if not is_primary_admin(email):
         if effective_g_role.lower() in ("admin", "superadmin"):
             effective_g_role = "user"
 
@@ -646,28 +764,39 @@ def google_auth(request: Request, data: GoogleAuthRequest, response: Response, b
 @router.post("/logout")
 def logout(request: Request, response: Response, db: Session = Depends(get_db)):
     token = request.cookies.get("access_token")
+    if not token:
+        auth_header = request.headers.get("Authorization")
+        if auth_header and auth_header.startswith("Bearer "):
+            token = auth_header.split(" ")[1]
+
     if token:
         try:
-            from ..services.auth_service import SECRET_KEY, ALGORITHM
+            from ..services.auth_service import SECRET_KEY, ALGORITHM, invalidate_auth_cache, invalidate_user_sessions_cache
             payload = jwt.decode(token, SECRET_KEY, algorithms=[ALGORITHM])
             session_id = payload.get("session_id")
+            user_id = payload.get("sub")
             if session_id:
                 db_session = db.query(DBSession).filter(DBSession.id == session_id).first()
                 if db_session:
                     db_session.is_active = False
                     db.commit()
+            if user_id:
+                try:
+                    invalidate_user_sessions_cache(int(user_id))
+                except Exception:
+                    pass
+            invalidate_auth_cache(token)
         except Exception:
             pass
-            
-    from ..services.auth_service import invalidate_auth_cache
-    if token:
-        invalidate_auth_cache(token)
-            
-    response.delete_cookie("access_token")
-    response.delete_cookie("refresh_token")
-    # Also delete legacy cookies
-    response.delete_cookie("admin_session")
-    response.delete_cookie("app_session")
+
+    for cookie_name in ("access_token", "refresh_token", "admin_session", "app_session"):
+        response.delete_cookie(
+            key=cookie_name,
+            path="/",
+            httponly=True,
+            secure=IS_PRODUCTION,
+            samesite="none" if IS_PRODUCTION else "lax"
+        )
     return {"message": "Logged out successfully"}
 
 @router.post("/complete-device-approval")
@@ -737,7 +866,7 @@ def get_me(request: Request, db: Session = Depends(get_db)):
     try:
         user = get_current_user_from_request(request, db)
         effective_me_role = user.role.name if user.role else "user"
-        if user.email.lower().strip() != "abhishekjadon824@gmail.com":
+        if not is_primary_admin(user.email):
             if effective_me_role.lower() in ("admin", "superadmin"):
                 effective_me_role = "user"
 
@@ -759,7 +888,7 @@ def get_me(request: Request, db: Session = Depends(get_db)):
         if cookie_token:
             try:
                 payload = jwt.decode(cookie_token, JWT_SECRET, algorithms=[ALGORITHM])
-                if payload.get("email", "").lower().strip() == "abhishekjadon824@gmail.com":
+                if is_primary_admin(payload.get("email")):
                     return {"authenticated": True, "role": "superadmin"}
             except Exception:
                 pass
@@ -852,6 +981,7 @@ class LegacyLoginRequest(BaseModel):
     remember_device: bool = False
 
 @router.post("/admin-login")
+@limiter.limit("5/minute")
 def admin_login(req: LegacyLoginRequest, request: Request, response: Response, db: Session = Depends(get_db)):
     ip = _client_ip(request)
     _check_rate_limit(db, ip)
@@ -975,10 +1105,11 @@ def reset_password(request: Request, req: ResetPasswordRequest, db: Session = De
     user.password_hash = get_password_hash(req.new_password)
     token_record.is_used = True
     
-    # Invalidate all existing sessions
+    # Invalidate all existing sessions in DB and in-memory auth cache
     db.query(DBSession).filter(DBSession.user_id == user.id).update({"is_active": False})
-    
     db.commit()
+    from ..services.auth_service import invalidate_user_sessions_cache
+    invalidate_user_sessions_cache(user.id)
     return {"message": "Password has been reset successfully"}
 
 class RefreshTokenPayload(BaseModel):
@@ -1053,9 +1184,10 @@ async def refresh_token(request: Request, response: Response, db: Session = Depe
         db.commit()
         db.refresh(db_session)
         
+        access_token_seconds = ACCESS_TOKEN_EXPIRE_MINUTES * 60
         access_token = create_access_token(
             data={"sub": str(user.id), "session_id": db_session.id},
-            expires_delta=timedelta(days=30)
+            expires_delta=timedelta(minutes=ACCESS_TOKEN_EXPIRE_MINUTES)
         )
         new_refresh = create_refresh_token(user.id)
         
@@ -1065,7 +1197,8 @@ async def refresh_token(request: Request, response: Response, db: Session = Depe
             httponly=True,
             secure=IS_PRODUCTION,
             samesite="none" if IS_PRODUCTION else "lax",
-            max_age=30*24*60*60
+            max_age=access_token_seconds,
+            path="/"
         )
         response.set_cookie(
             key="refresh_token",
@@ -1073,7 +1206,8 @@ async def refresh_token(request: Request, response: Response, db: Session = Depe
             httponly=True,
             secure=IS_PRODUCTION,
             samesite="none" if IS_PRODUCTION else "lax",
-            max_age=30*24*60*60
+            max_age=30*24*60*60,
+            path="/"
         )
         
         return {
@@ -1152,7 +1286,7 @@ async def get_device_status_stream(device_id: int, request: Request):
                         user = db.query(User).filter(User.id == device.user_id).first()
                         if device.status == 'Trusted' and user and user.status == 'Active':
                             status = "approved"
-                        elif device.status == 'Blocked' or (user and user.status not in ['Active', 'Pending Verification']):
+                        elif device.status in ('Blocked', 'Revoked') or (user and user.status not in ['Active', 'Pending Verification']):
                             status = "rejected"
                 finally:
                     db.close()

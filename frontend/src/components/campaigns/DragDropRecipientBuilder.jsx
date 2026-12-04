@@ -117,14 +117,14 @@ export default function DragDropRecipientBuilder({ recipients, onChange, onValid
               {recipients.length > 0 && (
                 showClearConfirm ? (
                   <div className="flex items-center gap-2">
-                    <span className="text-xs text-red-500 font-medium">Are you sure?</span>
-                    <button onClick={clearAll} className="text-xs text-white bg-red-600 hover:bg-red-700 px-2 py-0.5 rounded transition-colors font-medium">Yes</button>
+                    <span className="text-xs font-medium" style={{ color: 'var(--bad)' }}>Are you sure?</span>
+                    <button onClick={clearAll} className="sylva-btn sylva-btn--danger sylva-btn--sm" style={{ minHeight: 24, padding: '2px 8px', fontSize: 11 }}>Yes</button>
                     <button onClick={() => setShowClearConfirm(false)} className="text-xs text-[var(--text-muted)] hover:text-[var(--text-primary)] px-2 py-0.5 transition-colors">No</button>
                   </div>
                 ) : (
                   <button 
                     onClick={() => setShowClearConfirm(true)}
-                    className="text-xs text-[var(--text-muted)] hover:text-red-400 transition-colors"
+                    className="text-xs text-[var(--text-muted)] hover:text-[var(--bad)] transition-colors"
                   >
                     Clear All
                   </button>
@@ -133,7 +133,8 @@ export default function DragDropRecipientBuilder({ recipients, onChange, onValid
               <button 
                 onClick={() => onValidate(recipients.map(r => r.email).join(','))}
                 disabled={recipients.length === 0}
-                className="text-xs font-semibold px-2.5 py-1 rounded bg-[rgba(228, 25, 55, 0.14)] text-[#e41937] border border-[rgba(228, 25, 55, 0.35)] hover:bg-[rgba(228, 25, 55, 0.22)] disabled:opacity-40 transition-colors"
+                className="sylva-btn sylva-btn--glass sylva-btn--sm"
+                style={{ minHeight: 28, padding: '4px 10px', fontSize: 12, color: 'var(--brand)', borderColor: 'var(--brand-border)' }}
               >
                 Validate All
               </button>
@@ -148,17 +149,17 @@ export default function DragDropRecipientBuilder({ recipients, onChange, onValid
             </div>
             <div className="flex flex-col">
               <span className="text-[var(--text-muted)]">Will Send</span>
-              <span className="font-semibold text-white">{validCount}</span>
+              <span className="font-semibold" style={{ color: 'var(--good)' }}>{validCount}</span>
             </div>
             {noEmailCount > 0 && (
               <div className="flex flex-col">
                 <span className="text-[var(--text-muted)]">No Email</span>
-                <span className="font-semibold text-orange-400" title="These contacts have no verified email and will be skipped">{noEmailCount} ⚠</span>
+                <span className="font-semibold" style={{ color: 'var(--warning)' }} title="These contacts have no verified email and will be skipped">{noEmailCount} ⚠</span>
               </div>
             )}
             <div className="flex flex-col">
               <span className="text-[var(--text-muted)]">Invalid</span>
-              <span className="font-semibold text-red-500">{invalidCount}</span>
+              <span className="font-semibold" style={{ color: 'var(--bad)' }}>{invalidCount}</span>
             </div>
           </div>
 
@@ -229,11 +230,11 @@ export default function DragDropRecipientBuilder({ recipients, onChange, onValid
                     <div className="flex items-center justify-between p-3 bg-[var(--bg-page)] border border-[var(--border)] rounded-lg shadow-sm group hover:border-[var(--brand)] transition-colors h-full">
                       <div className="flex items-center gap-3 min-w-0">
                         {recipient.status === 'valid' && hasRealEmail(recipient) ? (
-                          <CheckCircle2 size={16} className="text-white shrink-0" />
+                          <CheckCircle2 size={16} style={{ color: 'var(--good)' }} className="shrink-0" />
                         ) : recipient.status === 'valid' && !hasRealEmail(recipient) ? (
-                          <AlertCircle size={16} className="text-orange-400 shrink-0" title="No verified email — will be skipped" />
+                          <AlertCircle size={16} style={{ color: 'var(--warning)' }} className="shrink-0" title="No verified email — will be skipped" />
                         ) : (
-                          <AlertCircle size={16} className="text-[#e41937] shrink-0" />
+                          <AlertCircle size={16} style={{ color: 'var(--bad)' }} className="shrink-0" />
                         )}
                         <div className="min-w-0">
                           <p className="text-sm font-medium text-[var(--text-primary)] truncate">
@@ -242,7 +243,7 @@ export default function DragDropRecipientBuilder({ recipients, onChange, onValid
                           {recipient.email && hasRealEmail(recipient) ? (
                             <p className="text-xs text-[var(--text-muted)] truncate">{recipient.email}</p>
                           ) : (
-                            <p className="text-xs text-orange-400 truncate">⚠ No email — will be skipped</p>
+                            <p className="text-xs truncate" style={{ color: 'var(--warning)' }}>⚠ No email — will be skipped</p>
                           )}
                         </div>
                       </div>

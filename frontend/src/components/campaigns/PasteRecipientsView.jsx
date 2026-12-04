@@ -274,7 +274,7 @@ export default function PasteRecipientsView({ onAddRecipients }) {
               key={`rec_${rec.email}_${idx}`}
               type="button"
               onClick={() => handleQuickAddChip(rec)}
-              className="inline-flex items-center gap-1.5 px-2 py-1 rounded-md text-[11.5px] bg-[var(--bg-page)] hover:bg-[var(--bg-hover)] border border-[var(--card-border)] hover:border-[var(--brand)] text-[var(--text-primary)] transition-all cursor-pointer whitespace-nowrap shadow-xs group"
+              className="inline-flex items-center gap-1.5 px-2 py-1 rounded-md text-[11.5px] bg-[var(--well)] hover:bg-[var(--hover-bg)] border border-[var(--card-border)] hover:border-[var(--brand)] text-[var(--text-primary)] transition-all cursor-pointer whitespace-nowrap shadow-xs group"
               title={`Click to insert ${rec.name} <${rec.email}>`}
             >
               <Plus size={11} className="text-[var(--text-muted)] group-hover:text-[var(--brand)]" />
@@ -304,8 +304,8 @@ export default function PasteRecipientsView({ onAddRecipients }) {
         {showSuggestions && suggestions.length > 0 && (
           <div 
             ref={suggestionsBoxRef}
-            className="absolute z-50 left-2 right-2 bottom-3 bg-[var(--card-bg, #121212)] border border-[var(--brand)]/60 rounded-xl shadow-2xl overflow-hidden backdrop-blur-md animate-in fade-in slide-in-from-bottom-2 duration-150"
-            style={{ maxHeight: '220px' }}
+            className="absolute z-50 left-2 right-2 bottom-3 bg-[var(--float)] border border-[var(--card-border-strong)] rounded-2xl shadow-2xl overflow-hidden backdrop-blur-md animate-in fade-in slide-in-from-bottom-2 duration-150"
+            style={{ maxHeight: '220px', boxShadow: 'var(--shadow-pop)' }}
           >
             <div className="px-3 py-1.5 bg-[var(--brand)]/10 border-b border-[var(--brand)]/20 flex items-center justify-between">
               <div className="flex items-center gap-1.5 text-[11px] font-semibold text-[var(--brand)]">
@@ -329,12 +329,12 @@ export default function PasteRecipientsView({ onAddRecipients }) {
                   className={`px-3 py-2 flex items-center justify-between cursor-pointer transition-colors ${
                     selectedIndex === idx 
                       ? 'bg-[var(--brand)]/20 text-[var(--text-primary)] border-l-3 border-[var(--brand)]' 
-                      : 'hover:bg-[var(--bg-hover)] text-[var(--text-primary)]'
+                      : 'hover:bg-[var(--hover-bg)] text-[var(--text-primary)]'
                   }`}
                 >
                   <div className="flex items-center gap-2.5 min-w-0">
                     <div className={`w-6 h-6 rounded-full flex items-center justify-center text-xs font-bold ${
-                      selectedIndex === idx ? 'bg-[var(--brand)] text-[var(--text-inverse)]' : 'bg-[var(--bg-page)] text-[var(--text-muted)]'
+                      selectedIndex === idx ? 'bg-[var(--accent)] text-[var(--on-accent)]' : 'bg-[var(--well)] text-[var(--text-muted)]'
                     }`}>
                       {item.name ? item.name.charAt(0).toUpperCase() : <Mail size={12} />}
                     </div>
@@ -357,12 +357,12 @@ export default function PasteRecipientsView({ onAddRecipients }) {
 
                   <div className="flex items-center gap-2 shrink-0 ml-2">
                     {item.use_count > 0 && (
-                      <span className="text-[10px] px-1.5 py-0.5 rounded-full bg-white/10 text-white font-medium">
+                      <span className="sylva-badge sylva-badge--lime" style={{ fontSize: 10, padding: '2px 7px' }}>
                         Used {item.use_count}x
                       </span>
                     )}
                     {item.source === 'database' && (
-                      <span className="text-[10px] px-1.5 py-0.5 rounded bg-[#e41937]/15 text-[#fe063f] font-medium">
+                      <span className="sylva-badge sylva-badge--sky" style={{ fontSize: 10, padding: '2px 7px' }}>
                         Directory
                       </span>
                     )}
@@ -377,23 +377,23 @@ export default function PasteRecipientsView({ onAddRecipients }) {
 
       {/* Footer / Add Action */}
       {text && (
-        <div className="mt-3 p-3 bg-[var(--bg-page)] rounded-lg border border-[var(--border)] flex items-center justify-between gap-2 flex-wrap">
+        <div className="mt-3 p-3 bg-[var(--well)] rounded-xl border border-[var(--card-border)] flex items-center justify-between gap-2 flex-wrap">
           <div className="flex items-center gap-3 text-xs flex-wrap">
-            <span className="text-white font-medium flex items-center gap-1">
+            <span style={{ color: 'var(--good)' }} className="font-semibold flex items-center gap-1">
               <Check size={12} /> {stats.valid} Valid
             </span>
             {stats.duplicates > 0 && (
-              <span className="text-[#e41937] font-medium">
+              <span style={{ color: 'var(--warning)' }} className="font-medium">
                 {stats.duplicates} Duplicates
               </span>
             )}
             {stats.invalid > 0 && (
-              <span className="text-red-500 font-medium">
+              <span style={{ color: 'var(--bad)' }} className="font-medium">
                 {stats.invalid} Invalid
               </span>
             )}
             {detectedDominant && (
-              <span className="flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[11px] font-semibold bg-[#e41937]/15 text-[#fe063f] border border-[#e41937]/50/30">
+              <span className="sylva-badge sylva-badge--sky" style={{ fontSize: 11, padding: '2px 8px' }}>
                 <Building2 size={11} /> Auto-naming: {detectedDominant.companyName} ({detectedDominant.count})
               </span>
             )}
@@ -401,7 +401,7 @@ export default function PasteRecipientsView({ onAddRecipients }) {
           <button 
             onClick={handleAdd}
             disabled={stats.valid === 0}
-            className="px-4 py-1.5 bg-[var(--brand)] text-[var(--text-inverse)] text-xs font-semibold rounded-md shadow-sm hover:opacity-90 disabled:opacity-50 transition-all cursor-pointer flex items-center gap-1.5 shrink-0"
+            className="sylva-btn sylva-btn--primary sylva-btn--sm shrink-0"
           >
             <Plus size={13} /> Add {stats.valid} Recipients
           </button>

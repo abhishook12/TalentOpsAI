@@ -1,12 +1,12 @@
 import React, { useState, useEffect } from 'react'
 import { toast } from 'react-hot-toast'
+import { Zap, Loader2, X } from 'lucide-react'
 import api from '../../services/api'
 import EvidenceBadge from './EvidenceBadge'
+import { SylvaCard, SylvaSegmented, SylvaButton } from '../sylva'
 
 /**
  * Live Proactive Intelligence Feed
- * Streams real-time market intelligence, career transition signals,
- * hiring acceleration alerts, and automated data doctor triggers.
  */
 export default function IntelligenceFeed({ onTriggerAction }) {
   const DEFAULT_FEED = [
@@ -23,7 +23,7 @@ export default function IntelligenceFeed({ onTriggerAction }) {
       source: 'Direct Job Postings & ATS Feeds',
       timestamp: '2h ago',
       created_at: new Date().toISOString(),
-      action_label: 'Prospect Top Candidates'
+      action_label: 'Prospect Top Candidates',
     },
     {
       id: 'sig_2',
@@ -38,7 +38,7 @@ export default function IntelligenceFeed({ onTriggerAction }) {
       source: 'Talent Profile Activity',
       timestamp: '4h ago',
       created_at: new Date().toISOString(),
-      action_label: 'View Talent Profile'
+      action_label: 'View Talent Profile',
     },
     {
       id: 'sig_3',
@@ -53,13 +53,13 @@ export default function IntelligenceFeed({ onTriggerAction }) {
       source: 'Corporate Press Release & SEC Filing',
       timestamp: '6h ago',
       created_at: new Date().toISOString(),
-      action_label: 'Track Org Chart'
-    }
+      action_label: 'Track Org Chart',
+    },
   ]
 
   const [feed, setFeed] = useState(DEFAULT_FEED)
-  const [loading, setLoading] = useState(false)
-  const [activeTab, setActiveTab] = useState('all') // all, critical, important, useful
+  const [loading] = useState(false)
+  const [activeTab, setActiveTab] = useState('all')
 
   const fetchFeed = async () => {
     try {
@@ -89,70 +89,37 @@ export default function IntelligenceFeed({ onTriggerAction }) {
   })
 
   return (
-    <div
-      style={{
-        backgroundColor: 'var(--bg-card, var(--card-bg))',
-        border: '1px solid var(--card-border)',
-        borderRadius: '12px',
-        padding: '20px',
-        display: 'flex',
-        flexDirection: 'column',
-        gap: '16px',
-        boxShadow: 'var(--shadow)'
-      }}
-    >
-      {/* Header */}
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-          <span style={{ fontSize: '14px', color: 'var(--text-primary)' }}>⚡</span>
-          <div>
-            <div style={{ fontSize: '15px', fontWeight: 800, color: 'var(--text-primary)' }}>
-              Proactive Intelligence Feed
-            </div>
-            <div style={{ fontSize: '11px', color: 'var(--text-secondary)' }}>
-              Autonomous detection of market signals, company expansions, and talent velocity.
-            </div>
-          </div>
-        </div>
-
-        {/* Priority Filter Tabs */}
-        <div style={{ display: 'flex', gap: '4px', background: 'var(--bg-base, var(--bg-primary))', padding: '3px', borderRadius: '8px', border: '1px solid var(--card-border)' }}>
-          {[
+    <SylvaCard
+      title={
+        <span style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}>
+          <Zap size={16} style={{ color: 'var(--tone-lime-ink)' }} />
+          <span>Proactive Intelligence Feed</span>
+        </span>
+      }
+      subtitle="Autonomous detection of market signals, company expansions, and talent velocity."
+      actions={
+        <SylvaSegmented
+          variant="seg"
+          ariaLabel="Priority filter"
+          value={activeTab}
+          onChange={setActiveTab}
+          items={[
             { id: 'all', label: 'All' },
             { id: 'critical', label: 'Critical' },
             { id: 'important', label: 'Important' },
-            { id: 'useful', label: 'Useful' }
-          ].map((tab) => (
-            <button
-              key={tab.id}
-              onClick={() => setActiveTab(tab.id)}
-              style={{
-                background: activeTab === tab.id ? 'var(--card-bg)' : 'transparent',
-                border: activeTab === tab.id ? '1px solid var(--card-border)' : '1px solid transparent',
-                borderRadius: '5px',
-                padding: '4px 10px',
-                fontSize: '11px',
-                fontWeight: activeTab === tab.id ? 700 : 500,
-                color: activeTab === tab.id ? 'var(--text-primary)' : 'var(--text-secondary)',
-                cursor: 'pointer',
-                transition: 'all 0.15s ease'
-              }}
-            >
-              {tab.label}
-            </button>
-          ))}
-        </div>
-      </div>
-
-      {/* Feed List */}
-      <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
+            { id: 'useful', label: 'Useful' },
+          ]}
+        />
+      }
+    >
+      <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
         {loading && feed.length === 0 ? (
-          <div style={{ padding: '24px', textAlign: 'center', color: 'var(--text-secondary)', fontSize: '12px' }}>
-            <i className="ti ti-loader-2" style={{ animation: 'spin 1s linear infinite', fontSize: '18px', display: 'block', margin: '0 auto 8px' }} />
-            Streaming live proactive intelligence...
+          <div style={{ padding: 24, textAlign: 'center', color: 'var(--text-secondary)', fontSize: 12.5, display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 8 }}>
+            <Loader2 size={18} className="animate-spin" />
+            <span>Streaming live proactive intelligence...</span>
           </div>
         ) : filteredFeed.length === 0 ? (
-          <div style={{ padding: '24px', textAlign: 'center', color: 'var(--text-secondary)', fontSize: '12px' }}>
+          <div style={{ padding: 24, textAlign: 'center', color: 'var(--text-muted)', fontSize: 12.5 }}>
             No {activeTab !== 'all' ? activeTab : ''} intelligence alerts at this time.
           </div>
         ) : (
@@ -163,87 +130,72 @@ export default function IntelligenceFeed({ onTriggerAction }) {
                 display: 'flex',
                 alignItems: 'flex-start',
                 justifyContent: 'space-between',
-                backgroundColor: 'var(--bg-base, var(--bg-primary))',
+                background: 'var(--bg-elevated)',
                 border: '1px solid var(--card-border)',
-                borderRadius: '8px',
-                padding: '12px 16px',
-                gap: '12px',
-                transition: 'border 0.2s ease'
+                borderRadius: 'var(--radius-sm)',
+                padding: '12px 14px',
+                gap: 12,
+                flexWrap: 'wrap',
               }}
             >
-              <div style={{ display: 'flex', gap: '12px', alignItems: 'flex-start' }}>
+              <div style={{ display: 'flex', gap: 12, alignItems: 'flex-start', minWidth: 0, flex: '1 1 280px' }}>
                 <div
                   style={{
-                    fontSize: '18px',
-                    width: '32px',
-                    height: '32px',
-                    borderRadius: '8px',
-                    backgroundColor: 'var(--brand-bg)',
+                    fontSize: 17,
+                    width: 34,
+                    height: 34,
+                    borderRadius: 10,
+                    background: 'var(--pill-bg)',
                     border: '1px solid var(--card-border)',
                     display: 'flex',
                     alignItems: 'center',
                     justifyContent: 'center',
-                    flexShrink: 0
+                    flexShrink: 0,
                   }}
                 >
-                  {item.icon || '⚡'}
+                  {item.icon || <Zap size={15} />}
                 </div>
-                <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                    <span style={{ fontSize: '13px', fontWeight: 700, color: 'var(--text-primary)' }}>
-                      {item.title}
-                    </span>
+                <div style={{ display: 'flex', flexDirection: 'column', gap: 4, minWidth: 0 }}>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+                    <span style={{ fontSize: 13.5, fontWeight: 700, color: 'var(--text-primary)' }}>{item.title}</span>
                     <EvidenceBadge status={item.provenance || item.evidence_type || 'OBSERVED'} confidence={item.confidence} size="sm" />
-                    <span style={{ fontSize: '10px', color: 'var(--text-secondary)' }}>
-                      {item.timestamp || 'Recent'}
-                    </span>
+                    <span style={{ fontSize: 11, color: 'var(--text-muted)' }}>{item.timestamp || 'Recent'}</span>
                   </div>
-                  <div style={{ fontSize: '12px', color: 'var(--text-secondary)', lineHeight: 1.4 }}>
+                  <div style={{ fontSize: 12.5, color: 'var(--text-secondary)', lineHeight: 1.45 }}>
                     {item.description || item.summary}
                   </div>
                 </div>
               </div>
 
-              <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexShrink: 0 }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexShrink: 0 }}>
                 {item.action_label && (
-                  <button
+                  <SylvaButton
+                    type="button"
+                    variant="glass"
+                    size="sm"
                     onClick={() => {
                       if (onTriggerAction) onTriggerAction(item)
                       else toast.success(`Triggered: ${item.action_label}`)
                     }}
-                    style={{
-                      background: 'var(--brand-bg)',
-                      border: '1px solid var(--card-border)',
-                      borderRadius: '6px',
-                      color: 'var(--text-primary)',
-                      fontSize: '11px',
-                      fontWeight: 700,
-                      padding: '5px 10px',
-                      cursor: 'pointer'
-                    }}
                   >
                     {item.action_label}
-                  </button>
+                  </SylvaButton>
                 )}
                 <button
+                  type="button"
                   onClick={() => handleDismiss(item.id)}
                   title="Snooze alert"
-                  style={{
-                    background: 'transparent',
-                    border: 'none',
-                    color: 'var(--text-secondary)',
-                    fontSize: '14px',
-                    cursor: 'pointer',
-                    padding: '4px'
-                  }}
+                  aria-label="Snooze alert"
+                  className="sylva-icon-btn"
+                  style={{ width: 28, height: 28 }}
                 >
-                  ✕
+                  <X size={14} />
                 </button>
               </div>
             </div>
           ))
         )}
       </div>
-    </div>
+    </SylvaCard>
   )
 }

@@ -88,6 +88,20 @@ if DATABASE_URL.startswith("postgresql"):
             pool_use_lifo=True,
             connect_args=connect_args
         )
+elif DATABASE_URL.startswith("sqlite"):
+    from sqlalchemy.pool import StaticPool
+    if ":memory:" in DATABASE_URL:
+        engine = create_engine(
+            DATABASE_URL,
+            poolclass=StaticPool,
+            connect_args=connect_args,
+        )
+    else:
+        engine = create_engine(
+            DATABASE_URL,
+            poolclass=NullPool,
+            connect_args=connect_args,
+        )
 else:
     engine = create_engine(
         DATABASE_URL,

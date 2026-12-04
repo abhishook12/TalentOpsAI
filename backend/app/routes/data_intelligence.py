@@ -38,7 +38,13 @@ from ..services.enrichment_planner import EnrichmentPlanner
 from ..services.ai_data_query_engine import AIDataQueryEngine
 
 logger = logging.getLogger("talentops.routes.intelligence")
-router = APIRouter(prefix="/intelligence", tags=["Data Intelligence & Connectors"])
+from ..services.auth_service import get_current_user_from_request
+
+router = APIRouter(
+    prefix="/intelligence",
+    tags=["Data Intelligence & Connectors"],
+    dependencies=[Depends(get_current_user_from_request)],
+)
 
 
 # ── Pydantic Request Schemas ─────────────────────────────────────────────────

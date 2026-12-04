@@ -32,77 +32,77 @@ export default function SystemHealth() {
   }
 
   return (
-    <div style={{ padding: '32px 40px', maxWidth: 1200, margin: '0 auto', color: 'var(--text-primary)', fontFamily: '"Inter", sans-serif' }}>
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 32 }}>
+    <div className="page-enter" style={{ padding: '24px 16px', maxWidth: 1200, margin: '0 auto', color: 'var(--text)' }}>
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 14, marginBottom: 24 }}>
         <div>
-          <h1 style={{ margin: 0, fontSize: 28, fontWeight: 800, background: 'linear-gradient(90deg, #fff, #aaa)', WebkitBackgroundClip: 'text', WebkitTextFillColor: 'transparent' }}>System Health</h1>
-          <p style={{ margin: '8px 0 0', color: 'var(--text-muted)', fontSize: 14 }}>Real-time infrastructure and database performance metrics.</p>
+          <h1 style={{ margin: 0, fontSize: 26, fontWeight: 750, color: 'var(--text)', letterSpacing: '-0.02em' }}>System Health</h1>
+          <p style={{ margin: '6px 0 0', color: 'var(--muted)', fontSize: 13.5 }}>Real-time infrastructure and database performance metrics.</p>
         </div>
-        <button onClick={fetchHealth} style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '10px 16px', borderRadius: 8, background: 'var(--bg-surface)', color: 'var(--text-primary)', border: '1px solid var(--card-border)', cursor: 'pointer', transition: 'all 0.2s' }}>
-          <RefreshCw size={16} />
+        <button type="button" onClick={fetchHealth} className="sylva-btn sylva-btn--glass">
+          <RefreshCw size={15} />
           Refresh
         </button>
       </div>
 
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(250px, 1fr))', gap: 24, marginBottom: 32 }}>
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))', gap: 16, marginBottom: 24 }}>
         
         {/* API Status */}
-        <div style={{ background: 'var(--panel-bg)', border: '1px solid var(--card-border)', borderRadius: 6, padding: 24 }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginBottom: 16 }}>
-            <Server size={20} color="#d4d4d8" />
-            <span style={{ fontWeight: 600 }}>API Server</span>
+        <div className="sylva-card" style={{ padding: 22 }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 14 }}>
+            <Server size={18} style={{ color: 'var(--sky)' }} />
+            <span style={{ fontWeight: 650, color: 'var(--text)' }}>API Server</span>
           </div>
           <div style={{ display: 'flex', alignItems: 'flex-end', gap: 12 }}>
-            <div style={{ fontSize: 32, fontWeight: 800, color: health?.status === 'healthy' ? '#ffffff' : (health?.status === 'warning' ? '#d4d4d8' : '#e41937') }}>
+            <div style={{ fontSize: 30, fontWeight: 750, color: health?.status === 'healthy' ? 'var(--good)' : (health?.status === 'warning' ? 'var(--warning)' : 'var(--bad)') }}>
               {health?.status === 'healthy' ? 'Online' : (health?.status === 'warning' ? 'Warning' : 'Degraded')}
             </div>
           </div>
-          <div style={{ fontSize: 13, color: 'var(--text-muted)', marginTop: 8 }}>Environment: {health?.environment || 'Production'}</div>
+          <div style={{ fontSize: 12.5, color: 'var(--muted)', marginTop: 8 }}>Environment: {health?.environment || 'Production'}</div>
         </div>
 
         {/* Database Status */}
-        <div style={{ background: 'var(--panel-bg)', border: '1px solid var(--card-border)', borderRadius: 6, padding: 24 }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginBottom: 16 }}>
-            <Database size={20} color="var(--brand)" />
-            <span style={{ fontWeight: 600 }}>Database (PostgreSQL)</span>
+        <div className="sylva-card" style={{ padding: 22 }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 14 }}>
+            <Database size={18} style={{ color: 'var(--brand)' }} />
+            <span style={{ fontWeight: 650, color: 'var(--text)' }}>Database (PostgreSQL)</span>
           </div>
           <div style={{ display: 'flex', alignItems: 'flex-end', gap: 12 }}>
-            <div style={{ fontSize: 32, fontWeight: 800, color: health?.components?.database?.status === 'healthy' ? '#ffffff' : '#e41937' }}>
+            <div style={{ fontSize: 30, fontWeight: 750, color: health?.components?.database?.status === 'healthy' ? 'var(--good)' : 'var(--bad)' }}>
               {health?.components?.database?.status === 'healthy' ? 'Connected' : 'Error'}
             </div>
           </div>
-          <div style={{ fontSize: 13, color: 'var(--text-muted)', marginTop: 8 }}>{health?.components?.database?.message || '---'}</div>
+          <div style={{ fontSize: 12.5, color: 'var(--muted)', marginTop: 8 }}>{health?.components?.database?.message || '---'}</div>
         </div>
 
         {/* CPU */}
-        <div style={{ background: 'var(--panel-bg)', border: '1px solid var(--card-border)', borderRadius: 6, padding: 24 }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginBottom: 16 }}>
-            <Cpu size={20} color="#d4d4d8" />
-            <span style={{ fontWeight: 600 }}>Disk Usage</span>
+        <div className="sylva-card" style={{ padding: 22 }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 14 }}>
+            <Cpu size={18} style={{ color: 'var(--violet)' }} />
+            <span style={{ fontWeight: 650, color: 'var(--text)' }}>Disk Usage</span>
           </div>
           <div style={{ display: 'flex', alignItems: 'flex-end', gap: 12 }}>
-            <div style={{ fontSize: 32, fontWeight: 800, color: 'var(--text-primary)' }}>
+            <div style={{ fontSize: 30, fontWeight: 750, color: 'var(--text)' }}>
               {health?.components?.disk?.percent ?? 0}%
             </div>
           </div>
-          <div style={{ width: '100%', height: 6, background: 'var(--brand-bg)', borderRadius: 4, marginTop: 12, overflow: 'hidden' }}>
-            <div style={{ width: `${health?.components?.disk?.percent ?? 0}%`, height: '100%', background: '#d4d4d8', borderRadius: 4 }} />
+          <div style={{ width: '100%', height: 6, background: 'var(--well)', borderRadius: 99, marginTop: 12, overflow: 'hidden' }}>
+            <div style={{ width: `${health?.components?.disk?.percent ?? 0}%`, height: '100%', background: 'var(--brand)', borderRadius: 99 }} />
           </div>
         </div>
 
         {/* Memory */}
-        <div style={{ background: 'var(--panel-bg)', border: '1px solid var(--card-border)', borderRadius: 6, padding: 24 }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginBottom: 16 }}>
-            <HardDrive size={20} color="#ffffff" />
-            <span style={{ fontWeight: 600 }}>Memory Usage</span>
+        <div className="sylva-card" style={{ padding: 22 }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 14 }}>
+            <HardDrive size={18} style={{ color: 'var(--brand)' }} />
+            <span style={{ fontWeight: 650, color: 'var(--text)' }}>Memory Usage</span>
           </div>
           <div style={{ display: 'flex', alignItems: 'flex-end', gap: 12 }}>
-            <div style={{ fontSize: 32, fontWeight: 800, color: 'var(--text-primary)' }}>
+            <div style={{ fontSize: 30, fontWeight: 750, color: 'var(--text)' }}>
               {health?.components?.memory?.percent ?? 0}%
             </div>
           </div>
-          <div style={{ width: '100%', height: 6, background: 'var(--brand-bg)', borderRadius: 4, marginTop: 12, overflow: 'hidden' }}>
-            <div style={{ width: `${health?.components?.memory?.percent ?? 0}%`, height: '100%', background: '#ffffff', borderRadius: 4 }} />
+          <div style={{ width: '100%', height: 6, background: 'var(--well)', borderRadius: 99, marginTop: 12, overflow: 'hidden' }}>
+            <div style={{ width: `${health?.components?.memory?.percent ?? 0}%`, height: '100%', background: 'var(--sky)', borderRadius: 99 }} />
           </div>
         </div>
 

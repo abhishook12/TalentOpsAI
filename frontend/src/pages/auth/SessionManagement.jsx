@@ -1,5 +1,6 @@
 import { toast } from 'react-hot-toast'
 import React, { useEffect, useState } from 'react';
+import { Loader2 } from 'lucide-react';
 import api from '../../services/api';
 const SessionManagement = () => {
   const [sessions, setSessions] = useState([]);
@@ -33,69 +34,63 @@ const SessionManagement = () => {
   };
 
   if (loading) {
-    return <div style={{ display: 'grid', placeItems: 'center', minHeight: '60vh', color: '#a1a1aa' }}><i className="ti ti-loader animate-spin" style={{ fontSize: 24, color: '#d4d4d8', marginBottom: 12 }} />Loading sessions...</div>;
+    return (
+      <div className="page-enter" style={{ display: 'grid', placeItems: 'center', minHeight: '60vh', color: 'var(--muted)', gap: 10 }}>
+        <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 10 }}>
+          <Loader2 size={24} className="animate-spin" style={{ color: 'var(--brand)' }} />
+          <span>Loading sessions...</span>
+        </div>
+      </div>
+    );
   }
 
   return (
-    <div style={{ maxWidth: '600px', margin: '40px auto', padding: '0 20px' }}>
-      <h2 style={{ fontSize: '24px', fontWeight: '600', color: 'var(--text-primary)', marginBottom: '24px' }}>Active Sessions</h2>
-      {error && <div style={{ background: 'rgba(239, 68, 68, 0.1)', color: '#e41937', padding: '12px 16px', borderRadius: '8px', marginBottom: '20px', fontSize: '14px' }}>{error}</div>}
-      
-      <div style={{ background: '#18181b', borderRadius: '6px', border: '1px solid #27272a', overflow: 'hidden' }}>
+    <div className="page-enter" style={{ maxWidth: 640, margin: '32px auto', padding: '0 20px' }}>
+      <h2 style={{ fontSize: 22, fontWeight: 700, color: 'var(--text)', marginBottom: 20, letterSpacing: '-0.02em' }}>Active Sessions</h2>
+      {error && (
+        <div style={{ background: 'color-mix(in srgb, var(--bad) 12%, transparent)', border: '1px solid color-mix(in srgb, var(--bad) 28%, transparent)', color: 'var(--bad)', padding: '12px 16px', borderRadius: 12, marginBottom: 18, fontSize: 13.5 }}>
+          {error}
+        </div>
+      )}
+
+      <div className="sylva-card" style={{ padding: 0, overflow: 'hidden' }}>
         <ul style={{ listStyle: 'none', margin: 0, padding: 0 }}>
           {sessions.map((session, index) => (
-            <li key={session.id} style={{ 
-              display: 'flex', 
-              justifyContent: 'space-between', 
-              alignItems: 'center', 
-              padding: '20px', 
-              borderBottom: index < sessions.length - 1 ? '1px solid #27272a' : 'none' 
+            <li key={session.id} style={{
+              display: 'flex',
+              justifyContent: 'space-between',
+              alignItems: 'center',
+              gap: 12,
+              flexWrap: 'wrap',
+              padding: '18px 20px',
+              borderBottom: index < sessions.length - 1 ? '1px solid var(--line)' : 'none',
             }}>
               <div>
-                <p style={{ margin: '0 0 4px 0', color: 'var(--text-primary)', fontSize: '15px', fontWeight: '500' }}>
-                  {session.browser || 'Unknown Device'} - {session.ip_address}
+                <p style={{ margin: '0 0 4px 0', color: 'var(--text)', fontSize: 15, fontWeight: 600 }}>
+                  {session.browser || 'Unknown Device'} · <span style={{ fontFamily: 'var(--mono)', fontSize: 13 }}>{session.ip_address}</span>
                 </p>
-                <p style={{ margin: '0 0 8px 0', color: '#a1a1aa', fontSize: '13px' }}>
+                <p style={{ margin: '0 0 8px 0', color: 'var(--muted)', fontSize: 13 }}>
                   Started: {new Date(session.created_at).toLocaleString()}
                 </p>
                 {session.is_current && (
-                  <span style={{ 
-                    display: 'inline-block', 
-                    background: 'rgba(255, 255, 255, 0.08)', 
-                    color: '#ffffff', 
-                    padding: '4px 8px', 
-                    borderRadius: '4px', 
-                    fontSize: '12px', 
-                    fontWeight: '600' 
-                  }}>
+                  <span className="sylva-badge sylva-badge--lime">
                     Current Session
                   </span>
                 )}
               </div>
               {!session.is_current && (
                 <button
+                  type="button"
                   onClick={() => handleLogout(session.id)}
-                  style={{ 
-                    background: 'rgba(239, 68, 68, 0.1)', 
-                    color: '#e41937', 
-                    border: 'none', 
-                    padding: '8px 16px', 
-                    borderRadius: '6px', 
-                    cursor: 'pointer', 
-                    fontSize: '13px', 
-                    fontWeight: '500',
-                    transition: 'all 0.2s'
-                  }}
-                  onMouseOver={(e) => e.target.style.background = 'rgba(239, 68, 68, 0.2)'}
-                  onMouseOut={(e) => e.target.style.background = 'rgba(239, 68, 68, 0.1)'}
+                  className="sylva-btn sylva-btn--sm sylva-btn--danger"
                 >
-                  Logout
+                  Revoke
                 </button>
               )}
             </li>
           ))}
           {sessions.length === 0 && (
-            <li style={{ padding: '32px', textAlign: 'center', color: '#a1a1aa', fontSize: '14px' }}>No active sessions found.</li>
+            <li style={{ padding: 32, textAlign: 'center', color: 'var(--muted)', fontSize: 14 }}>No active sessions found.</li>
           )}
         </ul>
       </div>

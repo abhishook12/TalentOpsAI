@@ -1,0 +1,376 @@
+/**
+ * TalentOpsAI — Sylva Design Language Token System
+ * Dual intentionally designed palettes:
+ *  - Dark ("Smoked Glass", default on [data-theme="dark"] & fallback)
+ *  - Light ("Milk Glass", [data-theme="light"])
+ * Zero color-inversion hacks; calibrated contrast, geometry, and typography.
+ */
+
+:root {
+  /* Type & Scale */
+  --font-display: 'Urbanist', 'Inter', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --font: 'Urbanist', 'Inter', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --mono: 'JetBrains Mono', 'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
+
+  --fs-2xs: 11px;
+  --fs-xs: 12px;
+  --fs-sm: 12.5px;
+  --fs-md: 13.5px;
+  --fs-base: 14px;
+  --fs-lg: 15px;
+  --fs-xl: 17px;
+  --fs-2xl: 20px;
+  --fs-3xl: 22px;
+  --fs-4xl: 26px;
+  --fs-display: 34px;
+
+  /* Geometry & Layout Dimensions */
+  --gut: 16px;
+  --dock-w: 64px;
+  --side-w: 272px;
+  --sidebar-width: 272px;
+  --left-shut: 96px;
+  --left-open: 304px;
+  --topbar-h: 74px;
+
+  --r-pill: 999px;
+  --r-side: 28px;
+  --r-drawer: 26px;
+  --r-card: 22px;
+  --r-popover: 18px;
+  --r-sub: 16px;
+  --r-input: 14px;
+  --r-badge: 10px;
+
+  /* Curves */
+  --ease: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+  --ease-in-out: cubic-bezier(0.77, 0, 0.175, 1);
+  --spring: cubic-bezier(0.32, 1.24, 0.5, 1);
+
+  /* Spacing Scale (4px baseline) */
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 24px;
+  --space-6: 32px;
+
+  /* Legacy Type Aliases */
+  --font-size-xs: 12px;
+  --font-size-sm: 13px;
+  --font-size-base: 14px;
+  --font-size-lg: 16px;
+  --font-size-xl: 20px;
+  --font-size-2xl: 24px;
+  --text-eyebrow: 11px;
+  --text-xs: 12px;
+  --text-sm: 13.5px;
+  --text-base: 14px;
+  --text-lg: 16px;
+  --text-xl: 20px;
+  --text-2xl: 24px;
+  --tracking-eyebrow: 0.08em;
+}
+
+/* ============================================================================
+   DARK MODE — SMOKED GLASS
+   ============================================================================ */
+:root,
+html[data-theme='dark'],
+[data-theme='dark'] {
+  color-scheme: dark;
+
+  --bg: #111513;
+  --wash: linear-gradient(180deg, rgba(8, 11, 10, 0.62), rgba(8, 11, 10, 0.50) 45%, rgba(8, 11, 10, 0.68));
+  --glass: rgba(20, 23, 23, 0.62);
+  --glass-2: rgba(255, 255, 255, 0.09);
+  --glass-3: rgba(255, 255, 255, 0.15);
+  --side: rgba(16, 19, 19, 0.70);
+  --dock: rgba(22, 25, 25, 0.68);
+  --solid: #1a1e1d;
+  --float: #1f2423;
+  --well: rgba(255, 255, 255, 0.08);
+  --well-2: rgba(255, 255, 255, 0.14);
+  --line: rgba(255, 255, 255, 0.11);
+  --line-2: rgba(255, 255, 255, 0.19);
+  --rim: rgba(255, 255, 255, 0.15);
+  --shadow: inset 0 1px 0 rgba(255, 255, 255, 0.10), 0 30px 60px -30px rgba(0, 0, 0, 0.65);
+  --shadow-pop: 0 24px 60px -18px rgba(0, 0, 0, 0.72), 0 0 0 1px rgba(255, 255, 255, 0.11);
+  --shadow-lg: 0 24px 60px -18px rgba(0, 0, 0, 0.72);
+  --scrim: rgba(0, 0, 0, 0.54);
+
+  --text: #f2f4f0;
+  --muted: #c2c7c1;
+  --faint: #9aa29c;
+  --on-photo: #f2f4f0;
+  --on-photo-muted: #dde1da;
+
+  --accent: #c4ef4f;
+  --on-accent: #13171a;
+  --accent-ink: #cdf06a;
+  --accent-hover: #d3f56e;
+
+  --sky: #8cc4ff;
+  --lime: #cdf06a;
+  --coral: #ff9a7c;
+  --sand: #e9d3a0;
+  --violet: #c4b5d9;
+  --tint: 26%;
+
+  --good: #b8e65a;
+  --bad: #ff9a7c;
+  --mark-lime: rgba(182, 232, 82, 0.55);
+  --mark-amber: rgba(233, 198, 114, 0.52);
+  --mark-teal: rgba(102, 212, 194, 0.52);
+  --mark-sky: rgba(124, 186, 250, 0.52);
+  --mark-h: 5px;
+  --mark-bottom: -2px;
+
+  /* Compatibility mappings for TalentOps pages & widgets */
+  --app-bg: #111513;
+  --main-bg: #111513;
+  --sidebar-bg: var(--side);
+  --panel-bg: var(--glass);
+  --surface-raised: var(--float);
+  --card-bg: var(--glass);
+  --bg-primary: transparent;
+  --bg-surface: var(--solid);
+  --bg-elevated: var(--well);
+  --card-bg-elevated: var(--well-2);
+  --bg-card: var(--glass);
+  --bg-base: #111513;
+  --bg-page: #111513;
+  --table-header-bg: rgba(255, 255, 255, 0.05);
+
+  --card-border: var(--line);
+  --card-border-strong: var(--line-2);
+  --sidebar-border: var(--rim);
+  --border: var(--line);
+  --border-subtle: rgba(255, 255, 255, 0.07);
+  --border-ai: rgba(196, 239, 79, 0.35);
+
+  --text-primary: var(--text);
+  --text-secondary: var(--muted);
+  --text-muted: var(--faint);
+  --text-inverse: var(--on-accent);
+
+  --brand: var(--accent);
+  --brand-strong: var(--accent-hover);
+  --brand-bg: rgba(196, 239, 79, 0.14);
+  --brand-border: rgba(196, 239, 79, 0.34);
+  --sidebar-active-bg: var(--glass-3);
+  --sidebar-active-color: var(--text);
+  --accent-primary: var(--accent);
+
+  --accent-secondary: var(--violet);
+  --accent-warning: var(--sand);
+  --accent-danger: var(--coral);
+  --success: var(--good);
+  --warning: var(--sand);
+  --danger: var(--bad);
+  --error: var(--bad);
+
+  --skeleton-bg: var(--well);
+  --color-surface-variant: var(--well);
+  --color-outline-variant: var(--line);
+  --hover-bg: rgba(255, 255, 255, 0.07);
+  --modal-backdrop-bg: var(--scrim);
+  --glass-panel-bg: var(--float);
+  --glass-card-bg: var(--glass);
+
+  --radius: 16px;
+  --radius-lg: 22px;
+
+  /* ── Tone alias tokens (used by Search, AISidePanel, PersonIntelligence) ── */
+  --tone-lime-bg: var(--brand-bg);
+  --tone-lime-ink: var(--accent-ink);
+  --tone-coral-bg: color-mix(in oklab, var(--coral) 16%, transparent);
+  --tone-coral-ink: var(--bad);
+  --tone-sky-bg: color-mix(in oklab, var(--sky) 16%, transparent);
+  --tone-sky-ink: var(--sky);
+  --tone-sand-bg: color-mix(in oklab, var(--sand) 20%, transparent);
+  --tone-sand-ink: var(--warning);
+
+  /* ── Geometry / surface aliases ── */
+  --pill-bg: var(--well);
+  --radius-sm: 16px;
+  --radius-xs: 10px;
+  --shadow-float: var(--shadow-pop);
+
+  /* ── Legacy type aliases ── */
+  --font-mono: var(--mono);
+  --text-bright: var(--text);
+  --text-color: var(--text);
+  --bg-hover: var(--hover-bg);
+  --border-color: var(--line);
+  --border-hover: var(--line-2);
+  --surface-container: var(--glass);
+  --surface-container-high: var(--glass-2);
+  --surface-container-highest: var(--glass-3);
+
+  /* ── TrustedDevices / badge legacy aliases ── */
+  --tone-lime-bg-static: rgba(196, 239, 79, 0.14);
+  --tone-lime-ink-static: #cdf06a;
+  --pill-bg-static: rgba(255, 255, 255, 0.08);
+}
+
+/* ============================================================================
+   LIGHT MODE — MILK GLASS
+   ============================================================================ */
+html[data-theme='light'],
+[data-theme='light'] {
+  color-scheme: light;
+
+  --bg: #e9ece7;
+  --wash: linear-gradient(180deg, rgba(240, 243, 238, 0.72), rgba(240, 243, 238, 0.64) 45%, rgba(236, 239, 233, 0.76));
+  --glass: rgba(255, 255, 255, 0.62);
+  --glass-2: rgba(255, 255, 255, 0.76);
+  --glass-3: rgba(255, 255, 255, 0.94);
+  --side: rgba(255, 255, 255, 0.68);
+  --dock: rgba(255, 255, 255, 0.70);
+  --solid: #f6f8f4;
+  --float: #fbfcfa;
+  --well: rgba(18, 22, 20, 0.065);
+  --well-2: rgba(18, 22, 20, 0.115);
+  --line: rgba(18, 22, 20, 0.10);
+  --line-2: rgba(18, 22, 20, 0.18);
+  --rim: rgba(255, 255, 255, 0.78);
+  --shadow: inset 0 1px 0 rgba(255, 255, 255, 0.85), 0 24px 50px -32px rgba(20, 30, 20, 0.34);
+  --shadow-pop: 0 24px 60px -18px rgba(15, 25, 20, 0.30), 0 2px 6px rgba(15, 25, 20, 0.08);
+  --shadow-lg: 0 24px 60px -18px rgba(15, 25, 20, 0.30);
+  --scrim: rgba(12, 18, 15, 0.38);
+
+  --text: #13171a;
+  --muted: #3d4540;
+  --faint: #58615b;
+  --on-photo: #13171a;
+  --on-photo-muted: #353b37;
+
+  --accent: #c4ef4f;
+  --on-accent: #13171a;
+  --accent-ink: #3f6410;
+  --accent-hover: #b6e33f;
+
+  --sky: #5aa6ec;
+  --lime: #94c721;
+  --coral: #e56a4b;
+  --sand: #b88324;
+  --violet: #7c68a6;
+  --tint: 34%;
+
+  --good: #3c7a14;
+  --bad: #b8401f;
+  --mark-lime: rgba(184, 232, 74, 0.58);
+  --mark-amber: rgba(235, 198, 92, 0.54);
+  --mark-teal: rgba(96, 208, 192, 0.48);
+  --mark-sky: rgba(114, 182, 246, 0.48);
+  --mark-h: 0.42em;
+  --mark-bottom: 0.08em;
+
+  /* Compatibility mappings for TalentOps pages & widgets */
+  --app-bg: #e9ece7;
+  --main-bg: #e9ece7;
+  --sidebar-bg: var(--side);
+  --panel-bg: var(--glass-2);
+  --surface-raised: var(--float);
+  --card-bg: var(--glass);
+  --bg-primary: transparent;
+  --bg-surface: var(--float);
+  --bg-elevated: var(--well);
+  --card-bg-elevated: var(--well-2);
+  --bg-card: var(--glass);
+  --bg-base: #f6f8f4;
+  --bg-page: #e9ece7;
+  --table-header-bg: rgba(18, 22, 20, 0.04);
+
+  --card-border: var(--line);
+  --card-border-strong: var(--line-2);
+  --sidebar-border: var(--rim);
+  --border: var(--line);
+  --border-subtle: rgba(18, 22, 20, 0.06);
+  --border-ai: rgba(63, 100, 16, 0.28);
+
+  --text-primary: var(--text);
+  --text-secondary: var(--muted);
+  --text-muted: var(--faint);
+  --text-inverse: var(--on-accent);
+
+  --brand: var(--accent-ink);
+  --brand-strong: #2d4c08;
+  --brand-bg: rgba(196, 239, 79, 0.34);
+  --brand-border: rgba(63, 100, 16, 0.26);
+  --sidebar-active-bg: var(--glass-3);
+  --sidebar-active-color: var(--text);
+  --accent-primary: var(--accent-ink);
+
+  --accent-secondary: #685496;
+  --accent-warning: #b07314;
+  --accent-danger: var(--bad);
+  --success: var(--good);
+  --warning: #b07314;
+  --danger: var(--bad);
+  --error: var(--bad);
+
+  --skeleton-bg: rgba(18, 22, 20, 0.09);
+  --color-surface-variant: var(--well);
+  --color-outline-variant: var(--line);
+  --hover-bg: rgba(18, 22, 20, 0.055);
+  --modal-backdrop-bg: var(--scrim);
+  --glass-panel-bg: var(--float);
+  --glass-card-bg: var(--glass);
+
+  --radius: 16px;
+  --radius-lg: 22px;
+
+  /* ── Tone alias tokens (light-mode overrides for readability) ── */
+  --tone-lime-bg: var(--brand-bg);
+  --tone-lime-ink: var(--good);
+  --tone-coral-bg: color-mix(in oklab, var(--coral) 20%, transparent);
+  --tone-coral-ink: var(--bad);
+  --tone-sky-bg: color-mix(in oklab, var(--sky) 18%, transparent);
+  --tone-sky-ink: color-mix(in oklab, var(--sky) 85%, var(--text));
+  --tone-sand-bg: color-mix(in oklab, var(--sand) 22%, transparent);
+  --tone-sand-ink: var(--warning);
+
+  /* ── Geometry / surface aliases ── */
+  --pill-bg: var(--well);
+  --radius-sm: 16px;
+  --radius-xs: 10px;
+  --shadow-float: var(--shadow-pop);
+
+  /* ── Legacy type aliases ── */
+  --font-mono: var(--mono);
+  --text-bright: var(--text);
+  --text-color: var(--text);
+  --bg-hover: var(--hover-bg);
+  --border-color: var(--line);
+  --border-hover: var(--line-2);
+  --surface-container: var(--glass);
+  --surface-container-high: var(--glass-2);
+  --surface-container-highest: var(--glass-3);
+
+  /* ── TrustedDevices / badge legacy aliases ── */
+  --tone-lime-bg-static: rgba(196, 239, 79, 0.34);
+  --tone-lime-ink-static: #3f6410;
+  --pill-bg-static: rgba(18, 22, 20, 0.065);
+}
+
+@media (prefers-contrast: more) {
+  :root,
+  html[data-theme='dark'],
+  html[data-theme='light'] {
+    --line: var(--line-2);
+    --rim: var(--line-2);
+  }
+  html[data-theme='light'] {
+    --glass: rgba(255, 255, 255, 0.92);
+    --glass-2: rgba(255, 255, 255, 0.96);
+    --side: rgba(255, 255, 255, 0.96);
+  }
+  html[data-theme='dark'] {
+    --glass: rgba(20, 24, 22, 0.92);
+    --glass-2: rgba(28, 33, 31, 0.96);
+    --side: rgba(18, 22, 20, 0.96);
+  }
+}

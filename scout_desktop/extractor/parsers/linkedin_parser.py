@@ -22,6 +22,7 @@ from scout_desktop.extractor.patterns import (
     EMAIL_REGEX,
     PHONE_REGEX,
 )
+from scout_desktop.extractor.field_classifier import FieldClassifier
 
 
 class LinkedInParser(BasePlatformParser):
@@ -89,16 +90,23 @@ class LinkedInParser(BasePlatformParser):
         # 2. Extract from OCR lines (Header block heuristic)
         # In LinkedIn, line 0 or line 1 is usually the name, followed by headline (title at company), then location
         name_idx = -1
-        for i, line in enumerate(lines[:8]):
-            # Ignore navigation lines
-            if any(nav in line.lower() for nav in ("feed", "mynetwork", "jobs", "messaging", "notifications", "search", "skip to")):
-                continue
-            cleaned = clean_person_name(line)
-            if cleaned and is_valid_person_name(cleaned):
-                if not name:
+        if name:
+            expected = name.casefold()
+            for i, line in enumerate(lines[:8]):
+                cleaned = clean_person_name(line)
+                if cleaned and cleaned.casefold() == expected:
+                    name_idx = i
+                    break
+        else:
+            for i, line in enumerate(lines[:8]):
+                # Ignore navigation lines
+                if any(nav in line.lower() for nav in ("feed", "mynetwork", "jobs", "messaging", "notifications", "search", "skip to")):
+                    continue
+                cleaned = clean_person_name(line)
+                if cleaned and is_valid_person_name(cleaned):
                     name = cleaned
-                name_idx = i
-                break
+                    name_idx = i
+                    break
 
         # If name found in OCR lines, inspect subsequent lines for Title and Company
         if name_idx >= 0:
@@ -123,6 +131,76 @@ class LinkedInParser(BasePlatformParser):
                         se = classify_semantic_entity(co)
                         if se.get("entity_type") == "COMPANY" and se.get("confidence", 0) >= 0.90:
                             company = co
+
+        education = None
+        header_fields = {}
+        if name and "/in/" in page_url:
+            for idx, line in enumerate(lines):
+                if not re.fullmatch(re.escape(name) + r"(?:\s*(?:\d+(?:st|nd|rd|th)\+?|[@✓✔·•].*))?", line, re.I):
+                    continue
+                header = []
+                for item in lines[idx + 1:idx + 18]:
+                    if re.match(r"^(?:more profiles|people you|promoted|about$|activity$|https?:|linkedin\.com)", item, re.I):
+                        break
+                    # Reject social-proof noise lines that must never become a company or any field
+                    if re.match(r"^(?:followed\s+by|mutual\s+connections?|\d+\s*connections?|connections?\s+in\s+common|people\s+you\s+may)", item, re.I):
+                        continue
+                    # Strip "+ N more" affiliation suffix before storing
+                    item = re.sub(r"\s*\+\s*\d+\s+more\b.*$", "", item, flags=re.I).strip()
+                    if item:
+                        header.append(item)
+                for pos, item in enumerate(header):
+                    if re.search(r"\bcontact info\b", item, re.I):
+                        place = clean_location_text(item)
+                        if place:
+                            location = place
+                    elif not location and is_valid_location(item):
+                        place = clean_location_text(item)
+                        if place:
+                            location = place
+                    if re.search(r"\b(?:university|college|polytechnic)\b", item, re.I):
+                        education = item
+                        if item.casefold().endswith(" of") and pos + 1 < len(header):
+                            education += " " + header[pos + 1]
+                        if not company and pos and not re.search(r"connections?|message|follow|degree|pg dip", header[pos-1], re.I):
+                            cand_co = clean_company_name(header[pos-1])
+                            if cand_co and (is_valid_company_name(cand_co) or lines.count(cand_co) > 1 or FieldClassifier.extract_linkedin_affiliation_company([cand_co, item])):
+                                company = cand_co
+                                header_fields["company"] = company
+                        break
+                if header and re.search(r"\b(?:engineer(?:ing)?|manager|consultant|professional|director|recruiter|analyst)\b", header[0], re.I):
+                    title = re.split(r"\s+(?:I|\||\bat\b)\s+|\s*@", header[0], maxsplit=1, flags=re.I)[0].strip()
+                    header_fields["title"] = title
+                    employer = re.search(r"(?:@|\bat\b)\s*([\w&.-]+(?: [\w&.-]+)*?)(?:\s+[I|]\s|$)", header[0], re.I)
+                    if employer:
+                        company = employer[1].strip()
+                        header_fields["company"] = company
+                    elif not company:
+                        for pos, item in enumerate(header[1:], 1):
+                            if re.search(r"contact info", item, re.I):
+                                break
+                            wrapped_headline = header[pos-1].endswith((" |", " I"))
+                            before_location = pos + 1 < len(header) and "contact info" in header[pos+1].casefold()
+                            # Accept line immediately before location as company if:
+                            # (a) headline wraps onto it, or (b) it passes company validation on its own
+                            # This catches LinkedIn affiliation pills like "Temporary Staffing Professionals"
+                            if before_location and is_valid_company_name(item):
+                                company = item
+                                header_fields["company"] = company
+                                break
+                            if wrapped_headline and before_location and is_valid_company_name(item):
+                                company = item
+                                header_fields["company"] = company
+                                break
+                break
+
+        rail_comp = FieldClassifier.extract_linkedin_affiliation_company(lines[:20])
+        if rail_comp and (not company or not any(re.search(r"\b(?:at|@)\b", l, re.IGNORECASE) for l in lines[name_idx+1:name_idx+5] if name_idx >= 0)):
+            company = rail_comp
+            header_fields["company"] = company
+        elif not company and rail_comp:
+            company = rail_comp
+            header_fields["company"] = company
 
         # Regex scan for emails and phones anywhere in profile text
         for line in lines:
@@ -156,6 +234,8 @@ class LinkedInParser(BasePlatformParser):
             "title": title,
             "company_name": company,
             "location": location,
+            "education": education,
+            "header_fields": header_fields,
             "email": email,
             "phone": phone,
             "platform": "LinkedIn",

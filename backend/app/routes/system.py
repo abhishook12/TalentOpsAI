@@ -151,7 +151,7 @@ class ChromeRefreshRequest(BaseModel):
 
 
 @router.get("/chrome-tabs/status")
-def get_chrome_tabs_status():
+def get_chrome_tabs_status(admin: User = Depends(require_admin)):
     """Returns today's execution status and metrics for the Chrome tabs refresh routine."""
     try:
         from ..services.chrome_tab_refresher import chrome_tab_refresher
@@ -168,7 +168,7 @@ def get_chrome_tabs_status():
 
 
 @router.post("/chrome-tabs/refresh")
-def trigger_chrome_tabs_refresh(req: ChromeRefreshRequest = ChromeRefreshRequest()):
+def trigger_chrome_tabs_refresh(req: ChromeRefreshRequest = ChromeRefreshRequest(), admin: User = Depends(require_admin)):
     """Triggers the daily one-time wakeup and refresh routine for all open Chrome tabs."""
     try:
         from ..services.chrome_tab_refresher import chrome_tab_refresher

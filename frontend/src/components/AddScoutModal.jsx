@@ -85,13 +85,13 @@ export default function AddScoutModal({ isOpen, onClose, onActivated }) {
   return (
     <div style={{
       position: 'fixed', inset: 0, zIndex: 9999,
-      backgroundColor: 'rgba(0, 0, 0, 0.75)', backdropFilter: 'blur(4px)',
+      backgroundColor: 'var(--scrim)', backdropFilter: 'blur(8px)',
       display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 20
     }}>
       <div style={{
-        background: 'var(--panel-bg, #121214)', border: '1px solid var(--card-border, #232326)', borderRadius: 16,
-        maxWidth: 520, width: '100%', padding: '28px', color: 'var(--text-primary, #fafafa)',
-        boxShadow: 'var(--shadow-lg, 0 25px 50px -12px rgba(0, 0, 0, 0.7))', position: 'relative'
+        background: 'var(--float)', border: '1px solid var(--card-border)', borderRadius: 22,
+        maxWidth: 520, width: '100%', padding: '28px', color: 'var(--text-primary)',
+        boxShadow: 'var(--shadow-pop)', position: 'relative'
       }}>
         {/* Close Button */}
         <button
@@ -108,11 +108,11 @@ export default function AddScoutModal({ isOpen, onClose, onActivated }) {
         <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginBottom: 18 }}>
           <div style={{
             width: 44, height: 44, borderRadius: 12,
-            background: 'linear-gradient(135deg, #ffffff 0%, #e4e4e7 100%)',
+            background: 'var(--brand-bg)', border: '1px solid var(--brand-border)',
             display: 'flex', alignItems: 'center', justifyContent: 'center',
             boxShadow: '0 4px 14px rgba(255, 255, 255, 0.08)'
           }}>
-            <Laptop size={24} color="#fff" />
+            <Laptop size={24} color="var(--brand)" />
           </div>
           <div>
             <h2 style={{ fontSize: 18, fontWeight: 800, margin: 0, color: 'var(--text-primary, #fafafa)' }}>
@@ -147,7 +147,7 @@ export default function AddScoutModal({ isOpen, onClose, onActivated }) {
                 generateCode(val);
               }}
               style={{
-                width: '100%', background: 'var(--bg-base, #0b0b0c)', border: '1px solid var(--card-border, #27272a)', borderRadius: 6,
+                width: '100%', background: 'var(--well)', border: '1px solid var(--card-border)', borderRadius: 10,
                 color: 'var(--text-primary)', padding: '6px 10px', fontSize: 12,
                 fontWeight: 600, outline: 'none', cursor: 'pointer'
               }}
@@ -164,7 +164,7 @@ export default function AddScoutModal({ isOpen, onClose, onActivated }) {
 
         {/* Activation Code Box */}
         <div style={{
-          background: 'var(--bg-base, #232326)', border: '1px solid var(--card-border, #27272a)', borderRadius: 12,
+          background: 'var(--well)', border: '1px solid var(--card-border)', borderRadius: 12,
           padding: '18px 20px', marginBottom: 20
         }}>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 }}>
@@ -173,7 +173,7 @@ export default function AddScoutModal({ isOpen, onClose, onActivated }) {
             </span>
             <span style={{
               fontSize: 11, fontWeight: 700,
-              color: timeLeft < 60 ? '#e41937' : '#ffffff',
+              color: timeLeft < 60 ? 'var(--bad)' : 'var(--good)',
               background: timeLeft < 60 ? 'rgba(239, 68, 68, 0.15)' : 'rgba(255, 255, 255, 0.08)',
               padding: '2px 8px', borderRadius: 10
             }}>
@@ -183,12 +183,12 @@ export default function AddScoutModal({ isOpen, onClose, onActivated }) {
 
           <div style={{
             display: 'flex', alignItems: 'center', justifyContent: 'space-between',
-            background: 'var(--panel-bg, #0b0b0c)', border: '1px solid var(--card-border, #27272a)', borderRadius: 8,
+            background: 'var(--well)', border: '1px solid var(--card-border)', borderRadius: 12,
             padding: '10px 14px', marginBottom: 12
           }}>
             <span style={{
               fontFamily: 'monospace', fontSize: 20, fontWeight: 800,
-              color: '#ffffff', letterSpacing: 2
+              color: 'var(--text-primary)', letterSpacing: 2
             }}>
               {loading ? 'GENERATING...' : (codeData?.code || 'TOS-....-....')}
             </span>
@@ -196,8 +196,8 @@ export default function AddScoutModal({ isOpen, onClose, onActivated }) {
               onClick={handleCopyCode}
               disabled={loading || !codeData?.code}
               style={{
-                padding: '6px 14px', background: copied ? '#ffffff' : 'var(--card-bg, #27272a)',
-                color: copied ? '#ffffff' : 'var(--text-primary, #ffffff)', border: '1px solid var(--card-border, #3f3f46)', borderRadius: 6, fontSize: 12,
+                padding: '6px 14px', background: copied ? 'var(--brand-bg)' : 'var(--well-2)',
+                color: copied ? 'var(--good)' : 'var(--text-primary)', border: '1px solid var(--card-border)', borderRadius: 8, fontSize: 12,
                 fontWeight: 700, cursor: 'pointer', display: 'flex', alignItems: 'center', gap: 6
               }}
             >
@@ -211,8 +211,8 @@ export default function AddScoutModal({ isOpen, onClose, onActivated }) {
               onClick={handleDeepLink}
               disabled={loading || !codeData?.code}
               style={{
-                flex: 1, padding: '10px', background: 'linear-gradient(135deg, #ffffff 0%, #e4e4e7 100%)',
-                color: '#fff', border: 'none', borderRadius: 8, fontSize: 13,
+                flex: 1, padding: '10px', background: 'var(--accent)',
+                color: 'var(--on-accent)', border: 'none', borderRadius: 999, fontSize: 13,
                 fontWeight: 700, cursor: 'pointer', display: 'flex', alignItems: 'center',
                 justifyContent: 'center', gap: 6, boxShadow: '0 2px 10px rgba(255, 255, 255, 0.08)'
               }}
@@ -226,8 +226,8 @@ export default function AddScoutModal({ isOpen, onClose, onActivated }) {
               disabled={loading}
               title="Generate New Code"
               style={{
-                padding: '10px 14px', background: 'var(--panel-bg, #27272a)', color: 'var(--text-secondary, #a1a1aa)',
-                border: '1px solid var(--card-border, #27272a)', borderRadius: 8, cursor: 'pointer',
+                padding: '10px 14px', background: 'var(--well)', color: 'var(--text-secondary)',
+                border: '1px solid var(--card-border)', borderRadius: 8, cursor: 'pointer',
                 display: 'flex', alignItems: 'center', justifyContent: 'center'
               }}
             >
@@ -242,15 +242,15 @@ export default function AddScoutModal({ isOpen, onClose, onActivated }) {
             Setup Instructions
           </div>
           <div style={{ display: 'flex', alignItems: 'flex-start', gap: 10, fontSize: 12, color: 'var(--text-secondary, #d4d4d8)' }}>
-            <div style={{ width: 20, height: 20, borderRadius: '50%', background: 'var(--panel-bg, #27272a)', border: '1px solid var(--card-border, #3f3f46)', color: 'var(--text-primary, #ffffff)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 10, fontWeight: 800, flexShrink: 0 }}>1</div>
+            <div style={{ width: 20, height: 20, borderRadius: '50%', background: 'var(--well)', border: '1px solid var(--card-border)', color: 'var(--text-primary)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 10, fontWeight: 800, flexShrink: 0 }}>1</div>
             <div>Download & install <b>TalentOps Scout Desktop</b> (if not already installed).</div>
           </div>
           <div style={{ display: 'flex', alignItems: 'flex-start', gap: 10, fontSize: 12, color: 'var(--text-secondary, #d4d4d8)' }}>
-            <div style={{ width: 20, height: 20, borderRadius: '50%', background: 'var(--panel-bg, #27272a)', border: '1px solid var(--card-border, #3f3f46)', color: 'var(--text-primary, #ffffff)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 10, fontWeight: 800, flexShrink: 0 }}>2</div>
+            <div style={{ width: 20, height: 20, borderRadius: '50%', background: 'var(--well)', border: '1px solid var(--card-border)', color: 'var(--text-primary)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 10, fontWeight: 800, flexShrink: 0 }}>2</div>
             <div>Launch Scout. Click <b>Connect Account</b> on the first-run prompt.</div>
           </div>
           <div style={{ display: 'flex', alignItems: 'flex-start', gap: 10, fontSize: 12, color: 'var(--text-secondary, #d4d4d8)' }}>
-            <div style={{ width: 20, height: 20, borderRadius: '50%', background: 'var(--panel-bg, #27272a)', border: '1px solid var(--card-border, #3f3f46)', color: 'var(--text-primary, #ffffff)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 10, fontWeight: 800, flexShrink: 0 }}>3</div>
+            <div style={{ width: 20, height: 20, borderRadius: '50%', background: 'var(--well)', border: '1px solid var(--card-border)', color: 'var(--text-primary)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 10, fontWeight: 800, flexShrink: 0 }}>3</div>
             <div>Paste the 10-minute code or click <b>Connect This Computer</b>.</div>
           </div>
         </div>
@@ -261,7 +261,7 @@ export default function AddScoutModal({ isOpen, onClose, onActivated }) {
             onClick={onClose}
             style={{
               padding: '8px 18px', background: 'var(--panel-bg, #232326)', color: 'var(--text-primary, #a1a1aa)',
-              border: '1px solid var(--card-border, #27272a)', borderRadius: 8, fontSize: 12,
+              border: '1px solid var(--card-border)', borderRadius: 10, fontSize: 12,
               fontWeight: 600, cursor: 'pointer'
             }}
           >

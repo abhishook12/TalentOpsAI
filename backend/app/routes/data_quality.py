@@ -399,7 +399,7 @@ def get_person_identity_card(
 
 
 @router.post("/evaluate-email")
-def evaluate_email_quality(req: TestEmailRequest):
+def evaluate_email_quality(req: TestEmailRequest, current_user: User = Depends(get_current_user_from_request)):
     """
     Runs the 7-stage verification pipeline on an email address.
     """

@@ -70,21 +70,21 @@ export default function PastCampaignsModal({ isOpen, onClose, onImport }) {
   if (!isOpen) return null;
 
   return (
-    <div className="fixed inset-0 z-[100] bg-[#000000bb] flex items-center justify-center p-4 backdrop-blur-sm transition-opacity duration-300">
-      <div className="bg-[var(--main-bg)] border border-[var(--card-border)] rounded-xl shadow-2xl w-[95vw] h-[95vh] flex flex-col overflow-hidden animate-in fade-in zoom-in-95 duration-500 ease-out">
+    <div className="fixed inset-0 z-[100] flex items-center justify-center p-4 backdrop-blur-md transition-opacity duration-300" style={{ background: 'var(--scrim)' }}>
+      <div className="bg-[var(--float)] border border-[var(--card-border)] rounded-2xl shadow-2xl w-[95vw] h-[95vh] flex flex-col overflow-hidden animate-in fade-in zoom-in-95 duration-500 ease-out" style={{ boxShadow: 'var(--shadow-pop)' }}>
         
         <div className="flex items-center justify-between px-6 py-4 border-b border-[var(--card-border)] bg-[var(--card-bg)]">
           <div className="flex items-center gap-3">
-            <div className="p-2 bg-[var(--brand)]/20 text-[var(--brand)] rounded-lg">
-              <Mail size={24} />
+            <div className="p-2 bg-[var(--brand-bg)] text-[var(--brand)] rounded-xl border border-[var(--brand-border)]">
+              <Mail size={22} />
             </div>
             <div>
-              <h2 className="text-xl font-bold text-[#fff]">Past Campaigns Library</h2>
+              <h2 className="text-xl font-bold text-[var(--text-primary)]">Past Campaigns Library</h2>
               <p className="text-sm text-[var(--text-muted)]">Browse and reuse your previously sent campaigns lightning fast.</p>
             </div>
           </div>
-          <button onClick={onClose} className="p-2 text-[var(--text-muted)] hover:text-[#fff] hover:bg-[var(--bg-hover)] rounded-lg transition-colors">
-            <X size={24} />
+          <button onClick={onClose} className="sylva-circle-btn" aria-label="Close modal">
+            <X size={20} />
           </button>
         </div>
 
@@ -97,7 +97,7 @@ export default function PastCampaignsModal({ isOpen, onClose, onImport }) {
                 <input 
                   type="text"
                   placeholder="Search past campaigns..."
-                  className="w-full bg-[var(--main-bg)] border border-[var(--card-border)] rounded-lg pl-10 pr-4 py-2 text-sm text-[#fff] focus:outline-none focus:border-[var(--brand)] transition-colors h-11"
+                  className="w-full bg-[var(--well)] border border-[var(--card-border)] rounded-xl pl-10 pr-4 py-2 text-sm text-[var(--text-primary)] focus:outline-none focus:border-[var(--brand)] transition-colors h-11"
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
                 />
@@ -148,9 +148,9 @@ export default function PastCampaignsModal({ isOpen, onClose, onImport }) {
                     </div>
                     <button 
                       onClick={handleUseForCampaign}
-                      className="flex items-center gap-2 px-4 py-2 bg-[var(--brand)] hover:opacity-90 text-[var(--text-inverse)] text-sm font-bold rounded-lg shadow-md transition-colors"
+                      className="sylva-btn sylva-btn--primary"
                     >
-                      <Check size={18} /> Reuse This Template
+                      <Check size={16} /> Reuse This Template
                     </button>
                   </div>
                   

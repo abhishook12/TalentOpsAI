@@ -218,7 +218,7 @@ export default function Dashboard() {
         tone: 'lime',
         icon: Sparkles,
         progress: Math.min(100, Math.max(18, newPeopleToday + enrichedToday)),
-        subtitle: 'Autonomous ingestion & deliverability verification output',
+        subtitle: isAdmin ? 'Open Web Harvesting · ingestion & verification' : 'View companies · ingestion & verification',
         onClick: () => navigate({ to: isAdmin ? '/admin/web-harvest' : '/directory' }),
       },
       {
@@ -452,75 +452,6 @@ export default function Dashboard() {
             }}
           >
             <SylvaCard
-              title="Data Integrity Health"
-              subtitle="Live quality metrics, completeness ratios, and risk signals."
-              actions={
-                <SylvaBadge tone={dataQuality?.needs_review_count > 0 ? 'sand' : 'lime'} dot>
-                  {dataQuality?.needs_review_count > 0 ? 'Attention' : 'Excellent'}
-                </SylvaBadge>
-              }
-              stagger
-            >
-              <div style={{ display: 'grid', gap: 14 }}>
-                {dataHealth.map((item) => (
-                  <div key={item.label} style={{ display: 'grid', gap: 6 }}>
-                    <div style={{ display: 'flex', justifyContent: 'space-between', gap: 10, alignItems: 'center' }}>
-                      <span className="sylva-eyebrow" style={{ padding: 0 }}>
-                        {item.label}
-                      </span>
-                      <span style={{ fontSize: 13.5, fontWeight: 700, color: 'var(--text)' }}>
-                        {percentText(item.value)}
-                      </span>
-                    </div>
-                    <ProgressBar
-                      value={typeof item.value === 'number' ? Math.max(0, 100 - item.value) : 0}
-                      tone={item.tone}
-                    />
-                  </div>
-                ))}
-              </div>
-            </SylvaCard>
-
-            <SylvaCard
-              title="System Alerts"
-              subtitle="Active validation signals and operational notifications."
-              stagger
-            >
-              <div style={{ display: 'grid', gap: 12 }}>
-                {alertItems.map((item) => {
-                  const IconComp = item.icon;
-                  return (
-                    <div
-                      key={item.title}
-                      style={{
-                        padding: 16,
-                        borderRadius: 16,
-                        background: 'var(--well)',
-                        border: '1px solid var(--line)',
-                      }}
-                    >
-                      <TimelineItem
-                        title={item.title}
-                        meta={item.meta}
-                        description={item.description}
-                        tone={item.tone}
-                        icon={IconComp}
-                      />
-                    </div>
-                  );
-                })}
-              </div>
-            </SylvaCard>
-          </div>
-
-          <div
-            style={{
-              display: 'grid',
-              gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 320px), 1fr))',
-              gap: 14,
-            }}
-          >
-            <SylvaCard
               title="Top Companies"
               subtitle="Organizations ranked by recruiter coverage."
               actions={
@@ -538,7 +469,7 @@ export default function Dashboard() {
                     <button
                       key={company.company_id || company.company_key || index}
                       type="button"
-                      onClick={() => navigate({ to: '/companies' })}
+                      onClick={() => navigate({ to: '/companies', search: { company: company.company_name } })}
                       style={{
                         display: 'flex',
                         justifyContent: 'space-between',
@@ -595,56 +526,6 @@ export default function Dashboard() {
                       Open directory
                     </SylvaButton>
                   }
-                />
-              )}
-            </SylvaCard>
-
-            <SylvaCard
-              title="Top Pages"
-              subtitle="Workspace visitation distribution."
-              actions={
-                <SylvaBadge tone="neutral">
-                  {visitsLoading && !visits ? <Skeleton width="44px" height="12px" /> : `${formatCount(totalPages)} views`}
-                </SylvaBadge>
-              }
-              stagger
-            >
-              {visitsLoading && !visits ? (
-                <SkeletonRow rows={4} gap={10} height={38} />
-              ) : topPages.length ? (
-                <div style={{ display: 'grid', gap: 12 }}>
-                  {topPages.map((page, index) => {
-                    const highest = topPages[0]?.visits || 1;
-                    const percent = Math.round((Number(page.visits || 0) / highest) * 100);
-                    return (
-                      <div key={`${page.page}-${index}`} style={{ display: 'grid', gap: 6 }}>
-                        <div style={{ display: 'flex', justifyContent: 'space-between', gap: 10, alignItems: 'center' }}>
-                          <span
-                            style={{
-                              fontSize: 13,
-                              fontWeight: 600,
-                              color: 'var(--text)',
-                              overflow: 'hidden',
-                              textOverflow: 'ellipsis',
-                              whiteSpace: 'nowrap',
-                            }}
-                          >
-                            {page.page}
-                          </span>
-                          <span style={{ fontSize: 12.5, fontWeight: 700, color: 'var(--muted)', fontFamily: 'var(--mono)' }}>
-                            {formatCount(page.visits)}
-                          </span>
-                        </div>
-                        <ProgressBar value={percent} tone={index === 0 ? 'accent' : 'neutral'} />
-                      </div>
-                    );
-                  })}
-                </div>
-              ) : (
-                <EmptyState
-                  icon={BarChart3}
-                  title="No traffic data yet"
-                  description="Browse the workspace to populate visit telemetry."
                 />
               )}
             </SylvaCard>

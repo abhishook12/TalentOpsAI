@@ -154,3 +154,49 @@ class TestGoldenDataset:
             })
             assert res.is_valid_candidate is False
             assert res.status == "REJECTED"
+
+    def test_bev_wood_affiliation_pill_and_social_proof_immunity(self):
+        """
+        Guarantees that LinkedIn profiles with wrapped headlines, social-proof lines
+        ('Followed by Kritika'), and affiliation pills ('Temporary Staffing Professionals + 1 more')
+        correctly extract the real company and location without leaking noise into title/company.
+        """
+        lines = [
+            "Bev Wood · 3rd",
+            "Payroll Manager EMEA | Payroll Manager SA | Global Head of",
+            "Operations Payroll | EOR | Re-Engineering Payroll Process through",
+            "Web Development & Innovation",
+            "Port Elizabeth, Eastern Cape, South Africa · Contact info",
+            "302 connections",
+            "Followed by Kritika",
+            "Temporary Staffing Professionals + 1 more",
+            "Message",
+            "More",
+            "About",
+            "I am an outgoing person...",
+        ]
+        ocr_text = "\n".join(lines)
+        ctx = {
+            "source_url": "https://www.linkedin.com/in/bev-wood-smile/",
+            "window_title": "Bev Wood | LinkedIn - Google Chrome",
+            "platform": "LinkedIn",
+        }
+        parsed = parse_with_modular_parsers(ocr_text, ctx)
+        assert parsed is not None
+        assert parsed["recruiter_name"] == "Bev Wood"
+        assert parsed["title"] == "Payroll Manager EMEA"
+        assert parsed["company_name"] == "Temporary Staffing Professionals"
+        assert "Port Elizabeth" in parsed["location"]
+        assert "South Africa" in parsed["location"]
+        assert "krit" not in (parsed["company_name"] or "").lower()
+        assert "krit" not in (parsed["title"] or "").lower()
+
+    def test_social_proof_words_never_valid_companies(self):
+        """Social proof names and fragments (krit, kritik, followed by) must never pass is_valid_company_name."""
+        from scout_desktop.extractor.patterns import is_valid_company_name
+        assert not is_valid_company_name("krit")
+        assert not is_valid_company_name("kritik")
+        assert not is_valid_company_name("kritil")
+        assert not is_valid_company_name("Followed by Kritika")
+        assert not is_valid_company_name("500+ connections")
+        assert not is_valid_company_name("1 mutual connection")

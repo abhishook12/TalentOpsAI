@@ -14,6 +14,9 @@ import threading
 import time
 from typing import Optional, List, Dict, Any, Tuple
 from pathlib import Path
+from ..utils.state_normalizer import ABBR_MAP
+
+VALID_US_STATE_CODES = set(ABBR_MAP.keys())
 
 logger = logging.getLogger("recruiter_store")
 
@@ -52,8 +55,8 @@ def _find_parquet_file() -> str:
 PARQUET_FILE = _find_parquet_file()
 
 
-def _find_local_recruiter_archive_shard() -> Optional[str]:
-    """Return the newest local archive shard that actually contains recruiter rows.
+def _find_local_recruiter_archive_shards() -> List[str]:
+    """Return local archive shards that contain recruiter rows.
 
     Archive storage contains several entity types, so filenames alone are not a
     safe discriminator. Inspecting one JSONL record keeps the fallback local,
@@ -62,13 +65,14 @@ def _find_local_recruiter_archive_shard() -> Optional[str]:
     """
     archive_dir = Path(PARQUET_DIR) / "archive_shards"
     if not archive_dir.exists():
-        return None
+        return []
 
     candidates = sorted(
         archive_dir.glob("*.jsonl.gz"),
         key=lambda path: path.stat().st_mtime,
         reverse=True,
     )
+    shards = []
     for candidate in candidates:
         try:
             with gzip.open(candidate, "rt", encoding="utf-8") as handle:
@@ -80,10 +84,10 @@ def _find_local_recruiter_archive_shard() -> Optional[str]:
                 and "recruiter_name" in first_row
                 and "company_id" in first_row
             ):
-                return str(candidate.resolve())
+                shards.append(str(candidate.resolve()))
         except (OSError, EOFError, UnicodeDecodeError, json.JSONDecodeError):
             continue
-    return None
+    return shards
 
 METRO_HUBS = {
     "SF_BAY_AREA": {
@@ -442,36 +446,81 @@ class RecruiterStore:
             parquet_path = f"'{primary_url}'"
 
         try:
-            source_relation = f"read_parquet({parquet_path})"
-            if os.path.exists(active_file):
-                try:
-                    # Validate the footer/schema before publishing the VIEW. A
-                    # truncated mirror can exist at the correct path and must
-                    # never degrade the store to an id-only table.
-                    temp_conn.execute(f"SELECT * FROM {source_relation} LIMIT 0")
-                except Exception as parquet_error:
-                    archive_shard = _find_local_recruiter_archive_shard()
-                    if not archive_shard:
-                        raise
-                    archive_sql_path = archive_shard.replace(os.sep, "/").replace("'", "''")
-                    source_relation = (
-                        "read_json_auto('"
-                        + archive_sql_path
-                        + "', compression='gzip', format='newline_delimited')"
-                    )
-                    temp_conn.execute(f"SELECT * FROM {source_relation} LIMIT 0")
-                    logger.warning(
-                        "Local Parquet mirror is unreadable (%s). Using validated local recruiter archive shard: %s",
-                        parquet_error,
-                        archive_shard,
-                    )
+            try:
+                from .archive_shard_sync import sync_recruiter_shards_from_storage
+                sync_recruiter_shards_from_storage(Path(PARQUET_DIR) / "archive_shards")
+            except Exception as sync_err:
+                logger.debug("Archive shard sync note: %s", sync_err)
 
-            # Use zero-copy VIEW to keep memory usage under 45MB and prevent Linux OOM exit 137
-            temp_conn.execute(f"""
-                CREATE VIEW recruiters AS 
-                SELECT * FROM {source_relation}
-            """
-            )
+            archive_shards = _find_local_recruiter_archive_shards()
+            if archive_shards:
+                temp_conn.execute("""
+                    CREATE TABLE archive_recruiters AS
+                    SELECT * EXCLUDE (filename)
+                    FROM read_json_auto(?, compression='gzip', format='newline_delimited',
+                                        union_by_name=true, filename=true, sample_size=-1)
+                    WHERE recruiter_id IS NOT NULL
+                    QUALIFY ROW_NUMBER() OVER (
+                        PARTITION BY recruiter_id
+                        ORDER BY TRY_CAST(regexp_extract(filename, '([0-9]+)_[a-f0-9]{16}[.]jsonl[.]gz$', 1)
+                                          AS BIGINT) DESC NULLS LAST, filename DESC
+                    ) = 1
+                """, [archive_shards])
+                source_relation = "archive_recruiters"
+                logger.info("Loaded %d local/synced recruiter archive shard(s).", len(archive_shards))
+            else:
+                source_relation = f"read_parquet({parquet_path})"
+                if os.path.exists(active_file):
+                    temp_conn.execute(f"SELECT * FROM {source_relation} LIMIT 0")
+
+            # Use zero-copy VIEW with person-level deduplication within each company
+            rel_cols = {
+                col[0]
+                for col in temp_conn.execute(f"SELECT * FROM {source_relation} LIMIT 0").description
+            }
+            if {"recruiter_id", "recruiter_name", "company_id"} <= rel_cols:
+                phone_expr = (
+                    "NULLIF(REGEXP_REPLACE(COALESCE(CAST(phone AS VARCHAR), ''), '[^0-9]', '', 'g'), '')"
+                    if "phone" in rel_cols
+                    else "NULL"
+                )
+                email_expr = (
+                    "NULLIF(LOWER(TRIM(CAST(email AS VARCHAR))), '')"
+                    if "email" in rel_cols
+                    else "NULL"
+                )
+                state_score = (
+                    "(CASE WHEN state IS NOT NULL AND TRIM(CAST(state AS VARCHAR)) != '' THEN 1 ELSE 0 END)"
+                    if "state" in rel_cols
+                    else "0"
+                )
+                comp_score = (
+                    "COALESCE(completeness_score, 0)"
+                    if "completeness_score" in rel_cols
+                    else "0"
+                )
+                temp_conn.execute(f"""
+                    CREATE TABLE recruiters AS
+                    SELECT * FROM {source_relation}
+                    QUALIFY ROW_NUMBER() OVER (
+                        PARTITION BY
+                            COALESCE(CAST(company_id AS VARCHAR), ''),
+                            LOWER(TRIM(COALESCE(CAST(recruiter_name AS VARCHAR), ''))),
+                            COALESCE({email_expr}, {phone_expr}, CAST(recruiter_id AS VARCHAR))
+                        ORDER BY
+                            (CASE WHEN {email_expr} IS NOT NULL THEN 1 ELSE 0 END) DESC,
+                            {state_score} DESC,
+                            {comp_score} DESC,
+                            recruiter_id DESC
+                    ) = 1
+                """)
+                if source_relation == "archive_recruiters":
+                    temp_conn.execute("DROP TABLE IF EXISTS archive_recruiters")
+            else:
+                temp_conn.execute(f"""
+                    CREATE VIEW recruiters AS 
+                    SELECT * FROM {source_relation}
+                """)
             
             res = temp_conn.execute("SELECT COUNT(*) FROM recruiters").fetchone()
             loaded_count = res[0] if res else 0
@@ -530,7 +579,7 @@ class RecruiterStore:
                     if d is None:
                         d = {}
                         state_map_by_comp[ck] = d
-                    st_label = st_up if st_up else "Unknown"
+                    st_label = st_up if st_up in VALID_US_STATE_CODES else "Unknown"
                     d[st_label] = d.get(st_label, 0) + int(cnt)
                 loaded_company_states_index = state_map_by_comp
             except Exception:
@@ -851,6 +900,7 @@ class RecruiterStore:
         except Exception:
             return []
         import math
+        import numpy as np
         import pandas as pd
         
         results = df.to_dict(orient='records')
@@ -860,6 +910,10 @@ class RecruiterStore:
             for k, v in row.items():
                 if v is None:
                     clean_row[k] = None
+                elif isinstance(v, np.ndarray):
+                    clean_row[k] = v.tolist()
+                elif isinstance(v, (list, tuple, dict)):
+                    clean_row[k] = v
                 elif isinstance(v, float) and math.isnan(v):
                     clean_row[k] = None
                 elif pd.isna(v):
@@ -954,8 +1008,13 @@ class RecruiterStore:
                 params.extend([like_pat] * len(search_fields))
 
         if state:
-            where_clauses.append("UPPER(COALESCE(state, '')) = ?")
-            params.append(state.upper())
+            st_upper = state.strip().upper()
+            if st_upper in ("UNKNOWN", "UNSET", "NONE", "N/A"):
+                valid_list = ", ".join(f"'{s}'" for s in sorted(VALID_US_STATE_CODES))
+                where_clauses.append(f"UPPER(TRIM(COALESCE(state, ''))) NOT IN ({valid_list})")
+            else:
+                where_clauses.append("UPPER(TRIM(COALESCE(state, ''))) = ?")
+                params.append(st_upper)
 
         if metro_hub and metro_hub.upper() in METRO_HUBS:
             hub = METRO_HUBS[metro_hub.upper()]
@@ -1111,7 +1170,7 @@ class RecruiterStore:
         query_sql = f"""
             SELECT * FROM recruiters 
             WHERE {where_sql}
-            ORDER BY {sort_col} {sort_dir} NULLS LAST
+            ORDER BY {sort_col} {sort_dir} NULLS LAST, recruiter_id ASC
             LIMIT ? OFFSET ?
         """
         params.extend([limit, offset])
@@ -1163,15 +1222,15 @@ class RecruiterStore:
                 OR LOWER(COALESCE(email3, '')) LIKE ?
                 OR LOWER(COALESCE(email4, '')) LIKE ?
                 OR LOWER(COALESCE(alternate_emails, '')) LIKE ?
-                OR LOWER(COALESCE(company_id, '')) LIKE ?
+                OR LOWER(COALESCE(CAST(company_id AS VARCHAR), '')) LIKE ?
             )""")
             params.extend([dom_like, dom_like, dom_like, dom_like, f"%{domain_target}%", f"%{domain_target}%"])
         else:
             match_ors.append("""(
                 LOWER(COALESCE(recruiter_name, '')) LIKE ?
                 OR LOWER(COALESCE(title, '')) LIKE ?
-                OR LOWER(COALESCE(company_id, '')) LIKE ?
-                OR LOWER(COALESCE(canonical_company_id, '')) LIKE ?
+                OR LOWER(COALESCE(CAST(company_id AS VARCHAR), '')) LIKE ?
+                OR LOWER(COALESCE(CAST(canonical_company_id AS VARCHAR), '')) LIKE ?
                 OR LOWER(COALESCE(email, '')) LIKE ?
                 OR LOWER(COALESCE(email2, '')) LIKE ?
                 OR LOWER(COALESCE(alternate_emails, '')) LIKE ?
@@ -1191,7 +1250,7 @@ class RecruiterStore:
             # Fuzzy Jaro-Winkler similarity inside DuckDB for typo resilience on company strings & names
             if compact and len(compact) >= 4:
                 match_ors.append(
-                    "jaro_winkler_similarity(regexp_replace(regexp_replace(lower(strip_accents(CAST(COALESCE(company_id, '') AS VARCHAR))), ?, ''), '[^[:alnum:]]', '', 'g'), ?) >= 0.84"
+                    "jaro_winkler_similarity(regexp_replace(regexp_replace(lower(strip_accents(COALESCE(CAST(company_id AS VARCHAR), ''))), ?, ''), '[^[:alnum:]]', '', 'g'), ?) >= 0.84"
                 )
                 params.extend([suffix, compact])
             if stem and len(stem) >= 4:
@@ -1215,7 +1274,7 @@ class RecruiterStore:
             if norm_names:
                 ph = ", ".join("?" for _ in norm_names)
                 match_ors.append(
-                    f"regexp_replace(regexp_replace(lower(strip_accents(CAST(COALESCE(company_id, '') AS VARCHAR))), ?, ''), '[^[:alnum:]]', '', 'g') IN ({ph})"
+                    f"regexp_replace(regexp_replace(lower(strip_accents(COALESCE(CAST(company_id AS VARCHAR), ''))), ?, ''), '[^[:alnum:]]', '', 'g') IN ({ph})"
                 )
                 params.append(suffix)
                 params.extend(norm_names)
@@ -1236,8 +1295,8 @@ class RecruiterStore:
         if company:
             c_key = company_key(company)
             where_parts.append(
-                "(LOWER(COALESCE(company_id,'')) LIKE ? OR LOWER(COALESCE(canonical_company_id,'')) LIKE ? "
-                "OR regexp_replace(regexp_replace(lower(strip_accents(CAST(COALESCE(company_id,'') AS VARCHAR))), ?, ''), '[^[:alnum:]]', '', 'g') LIKE ?)"
+                "(LOWER(COALESCE(CAST(company_id AS VARCHAR),'')) LIKE ? OR LOWER(COALESCE(CAST(canonical_company_id AS VARCHAR),'')) LIKE ? "
+                "OR regexp_replace(regexp_replace(lower(strip_accents(COALESCE(CAST(company_id AS VARCHAR), ''))), ?, ''), '[^[:alnum:]]', '', 'g') LIKE ?)"
             )
             params.extend([f"%{company.lower()}%", f"%{company.lower()}%", suffix, f"%{c_key or company.lower()}%"])
 
@@ -1268,7 +1327,7 @@ class RecruiterStore:
                       ELSE 0 END
                  + CASE WHEN LOWER(COALESCE(email,'')) LIKE ? THEN 90 ELSE 0 END
                  + CASE WHEN LOWER(COALESCE(title,'')) LIKE ? THEN 80 ELSE 0 END
-                 + CASE WHEN LOWER(COALESCE(company_id,'')) LIKE ? OR LOWER(COALESCE(canonical_company_id,'')) LIKE ? THEN 95 ELSE 0 END
+                 + CASE WHEN LOWER(COALESCE(CAST(company_id AS VARCHAR),'')) LIKE ? OR LOWER(COALESCE(CAST(canonical_company_id AS VARCHAR),'')) LIKE ? THEN 95 ELSE 0 END
                  + CASE WHEN ? != '' AND jaro_winkler_similarity(lower(strip_accents(COALESCE(recruiter_name,''))), ?) >= 0.84 THEN 60 ELSE 0 END
                  + COALESCE(completeness_score, 0) / 4
                 ) AS relevance_score

@@ -1,10 +1,14 @@
-export default function Section({ title, icon, children, action, style }) {
+export default function Section({ title, icon: Icon, children, action, style }) {
   return (
-    <div style={{ background: 'var(--card-bg)', border: '1px solid var(--card-border)', borderRadius: 6, overflow: 'hidden', marginBottom: 20, boxShadow: 'var(--shadow)', ...style }}>
-      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '14px 20px', borderBottom: '1px solid var(--card-border)', background: 'var(--panel-bg)' }}>
+    <div className="sylva-card" style={{ padding: 0, overflow: 'hidden', marginBottom: 20, ...style }}>
+      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, flexWrap: 'wrap', padding: '14px 20px', borderBottom: '1px solid var(--line)', background: 'var(--well)' }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-          <i className={`ti ${icon}`} style={{ color: 'var(--brand)', fontSize: 17 }} />
-          <span style={{ fontSize: 13, fontWeight: 600, color: 'var(--text-primary)', letterSpacing: '-0.01em' }}>{title}</span>
+          {Icon && (
+            typeof Icon === 'function'
+              ? <Icon size={17} style={{ color: 'var(--brand)', flexShrink: 0 }} />
+              : <span style={{ color: 'var(--brand)', display: 'inline-flex', alignItems: 'center' }}>{Icon}</span>
+          )}
+          <span style={{ fontSize: 13.5, fontWeight: 650, color: 'var(--text)', letterSpacing: '-0.01em' }}>{title}</span>
         </div>
         {action}
       </div>

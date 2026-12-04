@@ -7,6 +7,7 @@ and school detection.
 """
 
 import re
+import unicodedata
 from typing import Optional, Tuple, List, Dict, Any, Set
 
 # Rejection keywords for locations (prevents "Power Engineering" distractor bug and educational institute overlap)
@@ -43,7 +44,19 @@ GEO_INDICATORS = re.compile(
     r"manchester|birmingham|leeds|edinburgh|bristol|são paulo|sao paulo|buenos aires|bogotá|bogota|"
     r"las vegas|fort worth|milwaukee|indianapolis|columbus|charlotte|baltimore|tampa|orlando|"
     r"pittsburgh|cincinnati|cleveland|sacramento|kansas city|san antonio|el paso|nashville|"
-    r"memphis|oklahoma city|louisville|albuquerque|tucson|fresno|mesa|omaha|germantown|madison)\b",
+    r"memphis|oklahoma city|louisville|albuquerque|tucson|fresno|mesa|omaha|germantown|madison|"
+    r"south africa|eastern cape|western cape|northern cape|kwazulu-natal|gauteng|limpopo|mpumalanga|"
+    r"free state|north west|port elizabeth|cape town|johannesburg|durban|pretoria|east london|"
+    r"bloemfontein|pietermaritzburg|polokwane|nelspruit|kimberley|bisho|mahikeng|mbombela|"
+    r"nigeria|lagos|abuja|kenya|nairobi|ghana|accra|ethiopia|addis ababa|egypt|cairo|"
+    r"tanzania|dar es salaam|uganda|kampala|senegal|dakar|cameroon|douala|ivory coast|abidjan|"
+    r"morocco|casablanca|rabat|algeria|tunis|tunisia|angola|luanda|zambia|lusaka|"
+    r"zimbabwe|harare|botswana|gaborone|namibia|windhoek|mozambique|maputo|rwanda|kigali|"
+    r"new zealand|auckland|wellington|christchurch|oslo|helsinki|riga|tallinn|vilnius|"
+    r"budapest|prague|bratislava|zagreb|belgrade|sofia|bucharest|athens|istanbul|ankara|"
+    r"beirut|amman|riyadh|jeddah|doha|kuwait|muscat|abu dhabi|karachi|lahore|"
+    r"islamabad|dhaka|colombo|kathmandu|yangon|bangkok|hanoi|jakarta|manila|"
+    r"kuala lumpur|hong kong|taipei|seoul|osaka|beijing|shanghai|shenzhen|guangzhou)\b",
     re.IGNORECASE,
 )
 
@@ -182,14 +195,22 @@ DEGREE_KEYWORDS = re.compile(
 
 TITLE_KEYWORDS = re.compile(
     r"\b(?:director|manager|recruiter|recruiting|sourcer|engineer|engineering|"
-    r"developer|specialist|consultant|analyst|officer|lead|head|vp|president|"
-    r"designer|scientist|architect|advisor|partner|technician|intern|assistant|"
-    r"chairman|chairperson|chair|executive|founder|co-founder|chief|ceo|cto|cfo|coo|cro|cmo|"
+    r"developer|specialist|generalist|consultant|analyst|officer|lead|head|vp|president|"
+    r"designer|scientist|architect|advisor|partner|technician|technologist|intern|assistant|"
+    r"chairman|chairperson|chair|executive|founder|co-founder|chief|ceo|cto|cfo|coo|cro|cmo|cio|cpo|"
     r"principal|fellow|associate|administrator|coordinator|strategist|leader|counsel|"
-    r"supervisor|expert|educator|instructor|teacher|professor|trainer|coach|"
-    r"writer|editor|producer|artist|marketer|accountant|auditor|lawyer|attorney|"
-    r"physician|doctor|nurse|therapist|pharmacist|practitioner|operator|representative|"
-    r"advocate|agent|buyer|trader|underwriter|broker|investor|statistician|economist|researcher|scholar)\b",
+    r"supervisor|expert|educator|instructor|teacher|professor|trainer|coach|mentor|tutor|lecturer|"
+    r"writer|editor|producer|artist|marketer|accountant|auditor|lawyer|attorney|paralegal|"
+    r"physician|doctor|nurse|therapist|pharmacist|practitioner|clinician|operator|representative|"
+    r"advocate|agent|buyer|trader|underwriter|broker|investor|statistician|economist|researcher|scholar|"
+    r"headhunter|staffing|professional|planner|dispatcher|scheduler|handler|negotiator|"
+    r"evangelist|ambassador|steward|custodian|warden|ranger|pilot|captain|lieutenant|"
+    r"sergeant|corporal|surveyor|estimator|appraiser|adjuster|inspector|examiner|"
+    r"fabricator|welder|machinist|electrician|plumber|carpenter|painter|roofer|mechanic|"
+    r"scrum\s*master|agile\s*coach|product\s*owner|business\s*owner|delivery\s*lead|release\s*manager|"
+    r"proprietor|curator|archivist|librarian|author|copywriter|journalist|reporter|"
+    r"actuary|chemist|biologist|physicist|geologist|dentist|hygienist|optometrist|chiropractor|"
+    r"veterinarian|paramedic|fitter|millwright|pipefitter|mason|driver|chauffeur|courier|clerk)\b",
     re.IGNORECASE,
 )
 
@@ -492,7 +513,7 @@ KNOWN_STANDALONE_CORPS = frozenset({
     "randstad", "robert half", "allegis", "teksystems", "apex systems", "aerotek",
     "insight global", "collabera", "kforce", "manpower", "adecco", "kelly services",
     "amazon web services", "aws", "figma", "docker", "dropbox", "github", "gitlab",
-    "atlassian", "snowflake", "mongodb", "datadog", "elastic",
+    "atlassian", "snowflake", "mongodb", "datadog", "elastic", "morgan mckinley", "myntra",
 })
 
 # Thread-safe Dynamic Runtime Knowledge Sets (Synchronized from Fleet AI Teacher without app restart)
@@ -639,7 +660,15 @@ def is_plausible_title(text: Optional[str]) -> bool:
     t = clean_job_title(text) or text.strip()
     if len(t) < 3 or len(t) > 75:
         return False
-    return bool(TITLE_KEYWORDS.search(t))
+    # 1. Primary Keyword / Standard Occupation Match
+    if TITLE_KEYWORDS.search(t):
+        return True
+    # 2. Seniority Prefix + Functional Word (e.g. "Senior Account Lead", "Associate Partner")
+    if re.search(r"\b(?:senior|sr|junior|jr|lead|chief|head|principal|staff|executive|associate|assistant|global|regional|group)\b", t, re.IGNORECASE):
+        words = [w for w in t.split() if w.isalpha()]
+        if len(words) >= 2 and not is_valid_location(t) and not is_noise_text(t):
+            return True
+    return False
 
 
 def clean_location_text(text: Optional[str]) -> Optional[str]:
@@ -657,6 +686,9 @@ def clean_location_text(text: Optional[str]) -> Optional[str]:
     cleaned = re.sub(r"\s*[-–—]\s*[a-zA-Z]{1,4}$", "", cleaned)
     # Strip single-letter prefix before comma e.g. "D, "
     cleaned = re.sub(r"^[a-zA-Z],\s*", "", cleaned)
+    # Repair common dark-mode OCR character swaps on United States
+    cleaned = re.sub(r"\bUnited\s+(?:Yates|Stotes|Stutes|Sates|Stata|Statas)\b", "United States", cleaned, flags=re.I)
+    cleaned = re.sub(r"\bUnit[ae]d\s+States\b", "United States", cleaned, flags=re.I)
     cleaned = re.sub(r"^[\s\-_,·•|:]+|[\s\-_,·•|:]+$", "", cleaned)
     cleaned = re.sub(r"\s+", " ", cleaned).strip()
     return cleaned if len(cleaned) >= 3 else None
@@ -746,6 +778,32 @@ def extract_connection_degree(text: Optional[str]) -> Optional[str]:
     return m.group(1).lower() if m else None
 
 
+def normalize_capture_line(line: str) -> str:
+    """Normalize display characters without flattening columns or changing stored source text."""
+    return unicodedata.normalize("NFC", line).translate(_CAPTURE_TRANSLATION).strip(" \r\n")
+
+
+_CAPTURE_TRANSLATION = str.maketrans({"＠": "@", "｜": "|", "\u00a0": " ", "\u202f": " ", "\u200b": "", "\ufeff": ""})
+
+
+def explicit_employment(line: str) -> Optional[Tuple[str, str]]:
+    """Read an explicit role/employer pair from the first headline segment."""
+    segment = re.split(r"[|•·]|\s+I\s+(?=(?:ex\b|former\b))", normalize_capture_line(line), maxsplit=1, flags=re.I)[0]
+    pair = re.split(r"\s*@\s*|\s+at\s+", segment, maxsplit=1, flags=re.I)
+    if len(pair) != 2 or EMAIL_REGEX.search(segment):
+        return None
+    role, company = clean_job_title(pair[0]), clean_company_name(pair[1])
+    if not (role and company and is_valid_company_name(company)):
+        return None
+    if is_plausible_title(role):
+        return role, company
+    # Generalize: in "Role at VerifiedCompany", accept clean 1-4 word role not location/noise/action
+    role_words = [w for w in role.split() if w]
+    if 1 <= len(role_words) <= 4 and not is_valid_location(role) and not is_noise_text(role) and not UI_ACTIONS.search(role):
+        return role, company
+    return None
+
+
 def clean_title_and_company(headline: Optional[str], raw_company: Optional[str] = None) -> Tuple[Optional[str], Optional[str]]:
     """
     Decomposes headline into clean title and employer.
@@ -754,7 +812,10 @@ def clean_title_and_company(headline: Optional[str], raw_company: Optional[str] 
     if not headline:
         return None, clean_company_name(raw_company) if raw_company else None
 
-    h = headline.strip()
+    h = normalize_capture_line(headline)
+    explicit = explicit_employment(h)
+    if explicit and not raw_company:
+        return explicit
     # Split headline into pipe/bullet/en-dash delimited segments
     segments = [s.strip() for s in re.split(r"\s*[|•·\u2022\u00B7]\s*", h) if s.strip()]
     if not segments:
@@ -765,8 +826,8 @@ def clean_title_and_company(headline: Optional[str], raw_company: Optional[str] 
 
     for seg in segments:
         # Check if segment has explicit '@' or 'at'
-        if re.search(r"(?:^|\s+)@\s+", seg):
-            parts = re.split(r"(?:^|\s+)@\s+", seg, maxsplit=1)
+        if re.search(r"\s+@\s*(?=\w)", seg):
+            parts = re.split(r"\s+@\s*(?=\w)", seg, maxsplit=1)
             t_cand = clean_job_title(parts[0])
             c_cand = parts[1].strip() if len(parts) > 1 else ""
             if t_cand and not is_plausible_title(t_cand):
@@ -777,12 +838,13 @@ def clean_title_and_company(headline: Optional[str], raw_company: Optional[str] 
                         t_cand = rep_t
                 except Exception:
                     pass
-            if not best_title and t_cand and is_plausible_title(t_cand):
-                best_title = t_cand
-            if not best_company and c_cand:
-                cleaned_c = clean_company_name(c_cand)
-                if cleaned_c and is_valid_company_name(cleaned_c):
-                    best_company = cleaned_c
+            cleaned_c = clean_company_name(c_cand) if c_cand else None
+            is_valid_c = cleaned_c and is_valid_company_name(cleaned_c)
+            if not best_title and t_cand:
+                if is_plausible_title(t_cand) or (is_valid_c and 1 <= len(t_cand.split()) <= 4 and not is_valid_location(t_cand) and not is_noise_text(t_cand) and not UI_ACTIONS.search(t_cand)):
+                    best_title = t_cand
+            if not best_company and is_valid_c:
+                best_company = cleaned_c
         elif re.search(r"\s+at\s+", seg, re.IGNORECASE):
             parts = re.split(r"\s+at\s+", seg, maxsplit=1, flags=re.IGNORECASE)
             t_cand = clean_job_title(parts[0])
@@ -795,12 +857,13 @@ def clean_title_and_company(headline: Optional[str], raw_company: Optional[str] 
                         t_cand = rep_t
                 except Exception:
                     pass
-            if not best_title and t_cand and is_plausible_title(t_cand):
-                best_title = t_cand
-            if not best_company and c_cand:
-                cleaned_c = clean_company_name(c_cand)
-                if cleaned_c and is_valid_company_name(cleaned_c):
-                    best_company = cleaned_c
+            cleaned_c = clean_company_name(c_cand) if c_cand else None
+            is_valid_c = cleaned_c and is_valid_company_name(cleaned_c)
+            if not best_title and t_cand:
+                if is_plausible_title(t_cand) or (is_valid_c and 1 <= len(t_cand.split()) <= 4 and not is_valid_location(t_cand) and not is_noise_text(t_cand) and not UI_ACTIONS.search(t_cand)):
+                    best_title = t_cand
+            if not best_company and is_valid_c:
+                best_company = cleaned_c
         else:
             # Segment has NO '@' and NO 'at'
             t_cand = clean_job_title(seg)
@@ -882,8 +945,13 @@ def clean_company_name(comp: Optional[str]) -> Optional[str]:
     cleaned = re.sub(r"\b[pP]vt\.?\s*[lL1]td\.?\b", "Pvt Ltd", cleaned, flags=re.IGNORECASE)
     cleaned = re.sub(r"\b[cC]0(?:\.|\b)", "Co.", cleaned, flags=re.IGNORECASE)
     cleaned = re.sub(r"\.{2,}", ".", cleaned)
+    # Strip LinkedIn '+ N more' affiliation pill suffix e.g. 'Temporary Staffing Professionals + 1 more'
+    cleaned = re.sub(r"\s*\+\s*\d+\s*(?:more)?\b.*$", "", cleaned, flags=re.IGNORECASE).strip()
     # Strip contact info and connection/follower metric counts without stripping brand names containing 'Connections' (e.g. Business Connections Inc)
     cleaned = re.sub(r"\b(?:contact\s*info|contact\s*details|\d+\+?\s*connections?|mutual\s*connections?|followers?\s*[:\d])\b.*$", "", cleaned, flags=re.IGNORECASE).strip()
+    # Reject lines that are explicitly social-proof attribution (e.g. 'Followed by Kritika')
+    if re.search(r"^(?:followed\s+by|mutual\s+connections?)\b", cleaned, flags=re.IGNORECASE):
+        return None
     cleaned = re.sub(
         r"\s*[·•|]\s*(?:full-time|contract|part-time|internship|freelance|apprenticeship|seasonal|hybrid|remote|on-site).*",
         "",
@@ -1018,6 +1086,10 @@ def is_valid_company_name(text: Optional[str]) -> bool:
     if re.match(r"^\d+\s+[A-Za-z0-9]\b", t):
         return False
 
+    # Reject OCR misreads of UI words / buttons (e.g. "orotile", "orofile", "protile", "profle", "cannect", "messege")
+    if re.search(r"\b(?:orotile|orofile|protile|profle|profies|cannect|messege|inmail|fllow)\b", t_lower):
+        return False
+
     # Reject short words that are pronouns, prepositions, or OCR fragments (e.g. "My", "In", "At", "By", "To", "iHHI")
     # Exempt globally recognized 2-letter corporations (3M, HP, EY, BP, GE)
     if len(t) <= 2 and t_lower not in {"3m", "hp", "ey", "bp", "ge"}:
@@ -1102,6 +1174,10 @@ def is_valid_company_name(text: Optional[str]) -> bool:
     if re.match(r"^(?:all|every|other|another)\s+", t_lower) and not has_comp_org_suffix and t_lower not in KNOWN_STANDALONE_CORPS:
         return False
 
+    # Reject social proof lines (e.g. 'Followed by Kritika', '1 mutual connection')
+    if re.search(r"\b(?:followed\s+by|mutual\s+connections?|connections?\s+in\s+common|people\s+you\s+may)\b", t_lower):
+        return False
+
     # ===== Chrome / Browser / System UI Noise Blocklist =====
     # These are UI elements that OCR frequently misreads as company names
     chrome_ui_noise = {
@@ -1131,6 +1207,7 @@ def is_valid_company_name(text: Optional[str]) -> bool:
         "tnnsowceiic", "oracbcontractors", "oraciecontractors", "epnec metrcvolitan",
         "houstadt", "caudting", "javiles", "supertsi", "stcu", "malik", "jain",
         "hdlstadt ca-aating", "hdlstadt", "paladininc",
+        "krit", "kritik", "kritil", "kritika", "soh off", "techr", "ssinc", "sisinc", "q search",
         # Bogus UI & navigation noise
         "home", "feed", "jobright", "chatgpt", "turboscribe", "email id table",
         "ats", "at", "guided search", "guided search partners", "i'm locking",
@@ -1145,6 +1222,17 @@ def is_valid_company_name(text: Optional[str]) -> bool:
     if len(comp_tokens) == 1 and len(t) < 4:
         valid_short_corps = {"ibm", "sap", "pwc", "hp", "ey", "bp", "ge", "att", "ups", "aws", "bnp", "dhl", "adp", "3m", "8x8"}
         if t_lower not in valid_short_corps:
+            return False
+
+    # Single-word strings under 8 characters that match known human name fragments or social proof noise
+    if len(comp_tokens) == 1 and t_lower in {"krit", "kritik", "kritil", "kritika", "malik", "jain", "moh", "abhishek"}:
+        return False
+
+    # Single-word all-lowercase strings under 6 characters that are not known corporate abbreviations
+    # are almost always OCR name fragments (e.g. "krit" from "Kritika", "jain", "moh")
+    if len(comp_tokens) == 1 and len(t) <= 5 and t == t_lower:
+        valid_short_corps_lower = {"ibm", "sap", "pwc", "att", "ups", "aws", "bnp", "dhl", "adp", "3m", "8x8", "abb", "nab", "ing", "ubs", "aia", "aig", "aon", "bdo", "dbs", "dkb", "esb", "ifm", "ihi", "ing", "mtu", "nab", "ned", "ntt", "oci", "ptt", "rtl", "ses", "sky", "tui", "xpo", "yum"}
+        if t_lower not in valid_short_corps_lower:
             return False
 
     # Reject strings starting or ending with special characters or trailing digits (OCR artifacts like "%iApps", "-5", "System;", "281-")
@@ -1169,7 +1257,7 @@ def is_valid_company_name(text: Optional[str]) -> bool:
     if re.search(r"\b\d{3,}[-.\s]\d{3,}[-.\s]?\d{0,4}\b", t) or re.search(r"\b\d{7,}\b", t):
         return False
     # Reject strings containing individual professional job titles (e.g. "Cindy Davis Consultant", "Senior Software Engineer") unless corporate designators present
-    has_comp_org_suffix = bool(re.search(r"\b(?:group|partners|associates|consulting|consultancy|advisors?|advisers?|agency|capital|systems|inc|llc|corp|board|holdings|services|solutions|firm|network)\b", t, re.IGNORECASE))
+    has_comp_org_suffix = bool(re.search(r"\b(?:group|partners|associates|consulting|consultancy|advisors?|advisers?|agency|capital|systems|inc|llc|corp|board|holdings|services|solutions|firm|network|staffing|recruitment|recruiting|resourcing|talent|search|executive|ventures|labs?|studio|works|collective)\b", t, re.IGNORECASE))
     if not has_comp_org_suffix and re.search(
         r"\b(?:consultant|recruiter|sourcer|coordinator|advisor|adviser|specialist|manager|director|"
         r"officer|engineer|engineering|developer|architect|designer|analyst|scientist|researcher|"
@@ -1315,7 +1403,7 @@ def is_valid_company_name(text: Optional[str]) -> bool:
         return False
 
     # Pure job titles are not company names unless they contain explicit corporate/org identifiers
-    has_comp_suffix = bool(re.search(r"\b(?:inc|llc|ltd|corp|corporation|technologies|group|partners|holdings|labs|studio|ventures|consulting|agency|capital|systems)\b", t, re.IGNORECASE))
+    has_comp_suffix = bool(re.search(r"\b(?:inc|llc|ltd|corp|corporation|technologies|group|partners|holdings|labs|studio|ventures|consulting|agency|capital|systems|staffing|recruitment|recruiting|resourcing|executive|collective|works)\b", t, re.IGNORECASE))
     if not has_comp_suffix and is_plausible_title(t):
         return False
 
@@ -1326,6 +1414,7 @@ def is_valid_company_name(text: Optional[str]) -> bool:
     comp_tokens_lower = {re.sub(r"[^a-zA-Z0-9]", "", tok).lower() for tok in comp_tokens if tok}
     has_any_corp_marker = (
         t_lower in KNOWN_STANDALONE_CORPS
+        or t_lower in DYNAMIC_CORPS
         or any(d in comp_tokens_lower for d in EXPANDED_CORP_DESIGNATORS)
         or bool(re.search(r"\b(?:inc|llc|ltd|corp|corporation|technologies|technology|tech|tek|solutions|services|group|partners|holdings|labs|ventures|consulting|agency|capital|systems|analytics|logistics|cloud|digital|media|interactive|studios|infotech|ai)\b", t, re.IGNORECASE))
     )
@@ -1936,7 +2025,7 @@ def classify_semantic_entity(text: Optional[str]) -> Dict[str, Any]:
         return {"entity_type": "LOCATION", "confidence": 0.95, "details": "Geographic location or postal code"}
 
     # 15. Professional Job Titles
-    has_comp_suffix = bool(re.search(r"\b(?:inc|llc|ltd|corp|corporation|technologies|group|partners|holdings|labs|studio|ventures|consulting|agency|capital|systems)\b", t, re.IGNORECASE))
+    has_comp_suffix = bool(re.search(r"\b(?:inc|llc|ltd|corp|corporation|technologies|group|partners|holdings|labs|studio|ventures|consulting|agency|capital|systems|staffing|recruitment|recruiting|resourcing|executive|collective|works)\b", t, re.IGNORECASE))
     if not has_comp_suffix and is_plausible_title(t):
         return {"entity_type": "JOB_TITLE", "confidence": 0.92, "details": "Professional job title"}
 
@@ -1945,7 +2034,9 @@ def classify_semantic_entity(text: Optional[str]) -> Dict[str, Any]:
         return {"entity_type": "PERSON", "confidence": 0.95, "details": "Verified human person name"}
 
     if is_valid_company_name(t):
-        return {"entity_type": "COMPANY", "confidence": 0.85, "details": "Plausible company name"}
+        if has_explicit_commercial_marker or t_lower in KNOWN_STANDALONE_CORPS or t_lower in DYNAMIC_CORPS:
+            return {"entity_type": "COMPANY", "confidence": 0.95, "details": "Verified corporate entity with commercial marker"}
+        return {"entity_type": "COMPANY", "confidence": 0.50, "details": "Plausible unverified company name"}
 
     if is_valid_skill(t):
         return {"entity_type": "SKILL", "confidence": 0.70, "details": "Plausible professional skill"}

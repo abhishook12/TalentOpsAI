@@ -286,7 +286,10 @@ def verify_account(account_id: int, db: Session = Depends(get_db), current_user:
                     account.status = "connected"
                 else:
                     account.health_status = "error"
-                    account.status = "expired"
+                    # _refresh_google_token sets status to "needs_reauth" on invalid_grant;
+                    # only fall back to "expired" if it wasn't already set
+                    if account.status not in ("needs_reauth",):
+                        account.status = "needs_reauth"
         except Exception:
             account.health_status = "error"
             account.status = "disconnected"

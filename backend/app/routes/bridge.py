@@ -243,9 +243,23 @@ from ..services.auth_service import SECRET_KEY, ALGORITHM
 
 MOCK_OAUTH = os.getenv("MOCK_OAUTH", "False").lower() in ("true", "1", "yes")
 
-MSAL_CLIENT_ID = os.getenv("MSAL_CLIENT_ID", "replace_me")
-MSAL_CLIENT_SECRET = os.getenv("MSAL_CLIENT_SECRET", "replace_me")
-MSAL_TENANT_ID = os.getenv("MSAL_TENANT_ID", "common")
+def _get_msal_config():
+    """Read Microsoft OAuth settings dynamically so .env updates and import order never leave 'replace_me'."""
+    cid = (os.getenv("MSAL_CLIENT_ID") or "").strip()
+    csec = (os.getenv("MSAL_CLIENT_SECRET") or "").strip()
+    tid = (os.getenv("MSAL_TENANT_ID") or "common").strip() or "common"
+    if not cid or cid == "replace_me":
+        try:
+            from dotenv import load_dotenv
+            env_path = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "..", ".env"))
+            if os.path.exists(env_path):
+                load_dotenv(env_path, override=False)
+                cid = (os.getenv("MSAL_CLIENT_ID") or "").strip()
+                csec = (os.getenv("MSAL_CLIENT_SECRET") or "").strip()
+                tid = (os.getenv("MSAL_TENANT_ID") or "common").strip() or "common"
+        except Exception:
+            pass
+    return cid, csec, tid
 
 def _get_msal_redirect_uri(request=None):
     """Auto-detect the correct redirect URI based on request origin or env var."""
@@ -309,8 +323,19 @@ def bridge_oauth_login(request: Request, redirect_uri: str = '/profile?bridge=co
     if MOCK_OAUTH:
         # Mock redirect directly to callback with a fake auth code
         return RedirectResponse(url=f'/bridge/oauth/callback?code=mock_auth_code_123&state={state}')
-        
-    msal_url = f"https://login.microsoftonline.com/{MSAL_TENANT_ID}/oauth2/v2.0/authorize?client_id={MSAL_CLIENT_ID}&response_type=code&redirect_uri={urllib.parse.quote(msal_redirect)}&scope=Mail.Send%20Mail.ReadWrite%20offline_access%20User.Read&prompt=consent&state={state}"
+
+    msal_client_id, msal_client_secret, msal_tenant_id = _get_msal_config()
+    if not msal_client_id or msal_client_id == "replace_me" or not msal_client_secret or msal_client_secret == "replace_me":
+        return HTMLResponse(content="""
+        <html><head><style>body{font-family:system-ui,sans-serif;display:flex;align-items:center;justify-content:center;min-height:100vh;margin:0;background:#1a1a2e;color:#fff}
+        div{max-width:460px;text-align:center;padding:40px}.icon{font-size:48px;margin-bottom:16px}h2{color:#ff6b6b;margin-bottom:8px}
+        p{color:#a0a0b0;line-height:1.6;font-size:14px}button{margin-top:20px;padding:10px 24px;background:#0078D4;color:#fff;border:none;border-radius:8px;cursor:pointer;font-size:14px}</style></head>
+        <body><div><div class="icon">⚙️</div><h2>Outlook OAuth Not Configured</h2>
+        <p>Microsoft Outlook OAuth credentials (MSAL_CLIENT_ID and MSAL_CLIENT_SECRET) are not configured on this server. Please add them in your server environment variables, or use Local Desktop Outlook.</p>
+        <button onclick="window.close()">Close Window</button></div></body></html>
+        """, status_code=503)
+
+    msal_url = f"https://login.microsoftonline.com/{msal_tenant_id}/oauth2/v2.0/authorize?client_id={msal_client_id}&response_type=code&redirect_uri={urllib.parse.quote(msal_redirect)}&scope=Mail.Send%20Mail.ReadWrite%20offline_access%20User.Read&prompt=consent&state={state}"
     return RedirectResponse(url=msal_url)
 
 @router.get('/oauth/callback')
@@ -343,11 +368,12 @@ def bridge_oauth_callback(request: Request, code: str = None, state: str = None,
     connected_email = user_record.email if user_record else f"user_{user_id}@outlook.com"
     
     if not MOCK_OAUTH:
+        msal_client_id, msal_client_secret, msal_tenant_id = _get_msal_config()
         msal_redirect = _get_msal_redirect_uri(request)
-        token_url = f"https://login.microsoftonline.com/{MSAL_TENANT_ID}/oauth2/v2.0/token"
+        token_url = f"https://login.microsoftonline.com/{msal_tenant_id}/oauth2/v2.0/token"
         token_data = {
-            "client_id": MSAL_CLIENT_ID,
-            "client_secret": MSAL_CLIENT_SECRET,
+            "client_id": msal_client_id,
+            "client_secret": msal_client_secret,
             "code": code,
             "redirect_uri": msal_redirect,
             "grant_type": "authorization_code"

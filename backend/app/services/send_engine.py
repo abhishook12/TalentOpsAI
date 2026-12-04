@@ -298,9 +298,6 @@ def _get_campaign_eta(campaign_id: int) -> dict:
         }
 
 import os
-MSAL_CLIENT_ID = os.getenv("MSAL_CLIENT_ID", "replace_me")
-MSAL_CLIENT_SECRET = os.getenv("MSAL_CLIENT_SECRET", "replace_me")
-MSAL_TENANT_ID = os.getenv("MSAL_TENANT_ID", "common")
 
 from ..config import GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET
 
@@ -381,10 +378,16 @@ def _refresh_msal_token(account) -> str:
     from ..database import SessionLocal
     if not account.refresh_token:
         return None
-    token_url = f"https://login.microsoftonline.com/{MSAL_TENANT_ID}/oauth2/v2.0/token"
+    msal_client_id = (os.getenv("MSAL_CLIENT_ID") or "").strip()
+    msal_client_secret = (os.getenv("MSAL_CLIENT_SECRET") or "").strip()
+    msal_tenant_id = (os.getenv("MSAL_TENANT_ID") or "common").strip() or "common"
+    if not msal_client_id or msal_client_id == "replace_me" or not msal_client_secret or msal_client_secret == "replace_me":
+        logger.warning("[MSAL REFRESH] Missing MSAL_CLIENT_ID or MSAL_CLIENT_SECRET — cannot refresh token.")
+        return None
+    token_url = f"https://login.microsoftonline.com/{msal_tenant_id}/oauth2/v2.0/token"
     data = {
-        "client_id": MSAL_CLIENT_ID,
-        "client_secret": MSAL_CLIENT_SECRET,
+        "client_id": msal_client_id,
+        "client_secret": msal_client_secret,
         "refresh_token": account.refresh_token,
         "grant_type": "refresh_token"
     }

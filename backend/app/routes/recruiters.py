@@ -812,19 +812,6 @@ def search_recruiters(
         if not is_email_q and len(q_str) >= 3:
             comp_filters.append(Company.company_name.ilike(q_like))
             comp_filters.append(Company.canonical_name.ilike(q_like))
-            alias_cids = db.query(CompanyAlias.company_id).filter(
-                CompanyAlias.company_id.isnot(None),
-                or_(
-                    CompanyAlias.normalized_alias == q_key,
-                    CompanyAlias.alias.ilike(q_like),
-                ),
-            )
-            comp_filters.append(Company.company_id.in_(alias_cids))
-
-        if db.get_bind().dialect.name == "postgresql" and not is_email_q and len(q_str) >= 3:
-            comp_filters.append(sqlfunc.similarity(sqlfunc.coalesce(Company.canonical_name, Company.company_name), q_str) >= 0.35)
-            if q_key:
-                comp_filters.append(sqlfunc.similarity(Company.normalized_key, q_key) >= 0.40)
 
         if comp_filters:
             matched_companies = (
@@ -835,6 +822,40 @@ def search_recruiters(
                     or_(*comp_filters),
                 )
                 .limit(120)
+                .all()
+            )
+        if not matched_companies and not is_email_q and len(q_str) >= 3:
+            alias_cid_rows = db.query(CompanyAlias.company_id).filter(
+                CompanyAlias.company_id.isnot(None),
+                or_(
+                    CompanyAlias.normalized_alias == q_key,
+                    CompanyAlias.alias.ilike(q_like),
+                ),
+            ).limit(30).all()
+            alias_cids_list = [r[0] for r in alias_cid_rows if r[0] is not None]
+            if alias_cids_list:
+                matched_companies = (
+                    db.query(Company)
+                    .filter(
+                        Company.merged_into_id.is_(None),
+                        Company.is_active == True,  # noqa: E712
+                        Company.company_id.in_(alias_cids_list),
+                    )
+                    .limit(30)
+                    .all()
+                )
+        if not matched_companies and db.get_bind().dialect.name == "postgresql" and not is_email_q and len(q_str) >= 3:
+            sim_filters = [sqlfunc.similarity(sqlfunc.coalesce(Company.canonical_name, Company.company_name), q_str) >= 0.35]
+            if q_key:
+                sim_filters.append(sqlfunc.similarity(Company.normalized_key, q_key) >= 0.40)
+            matched_companies = (
+                db.query(Company)
+                .filter(
+                    Company.merged_into_id.is_(None),
+                    Company.is_active == True,  # noqa: E712
+                    or_(*sim_filters),
+                )
+                .limit(60)
                 .all()
             )
 
@@ -961,7 +982,8 @@ def search_recruiters(
             match_clauses.append(Recruiter.email.ilike(f"%@{dom_val}"))
             match_clauses.append(Recruiter.email2.ilike(f"%@{dom_val}"))
 
-        if db.get_bind().dialect.name == "postgresql":
+        # Avoid full-table pg_trgm similarity seq scans when DuckDB/ILIKE already found matches
+        if db.get_bind().dialect.name == "postgresql" and len(results) < 5:
             match_clauses.append(sqlfunc.similarity(Recruiter.recruiter_name, q_str) >= 0.35)
             match_clauses.append(sqlfunc.similarity(sqlfunc.coalesce(Company.canonical_name, Company.company_name), q_str) >= 0.35)
 
@@ -1005,7 +1027,8 @@ def search_recruiters(
                 )
             )
 
-        pg_recs = pg_query.limit(fetch_window).all()
+        pg_limit = min(fetch_window, max(lim_int, 50)) if len(results) >= lim_int else fetch_window
+        pg_recs = pg_query.limit(pg_limit).all()
         pg_rec_ids = {r.recruiter_id for r in pg_recs}
 
         if db.get_bind().dialect.name != "postgresql" and not is_email_q and not is_at_domain and len(q_str) >= 3:

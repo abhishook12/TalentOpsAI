@@ -592,7 +592,21 @@ def heal_proxy_accounts(db: Session = Depends(get_db), current_user: User = Depe
 # ---------------------------------------------------------
 # GOOGLE OAUTH
 # ---------------------------------------------------------
-from ..config import GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET, GOOGLE_REDIRECT_URI
+def _get_google_config():
+    """Read Google OAuth settings dynamically so .env updates and import order never leave empty values."""
+    cid = (os.getenv("GOOGLE_CLIENT_ID") or "").strip()
+    csec = (os.getenv("GOOGLE_CLIENT_SECRET") or "").strip()
+    if not cid or not csec:
+        try:
+            from dotenv import load_dotenv
+            env_path = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "..", ".env"))
+            if os.path.exists(env_path):
+                load_dotenv(env_path, override=False)
+                cid = (os.getenv("GOOGLE_CLIENT_ID") or "").strip()
+                csec = (os.getenv("GOOGLE_CLIENT_SECRET") or "").strip()
+        except Exception:
+            pass
+    return cid, csec
 
 def _get_google_redirect_uri(request=None):
     """Auto-detect the correct redirect URI based on request origin or env var."""
@@ -651,13 +665,24 @@ def bridge_google_login(request: Request, redirect_uri: str = "/settings?tab=api
     
     if MOCK_OAUTH:
         return RedirectResponse(url=f'/bridge/google/callback?code=mock_google_code&state={state}')
-        
+
+    google_client_id, google_client_secret = _get_google_config()
+    if not google_client_id or google_client_id == "replace_me" or not google_client_secret or google_client_secret == "replace_me":
+        return HTMLResponse(content="""
+        <html><head><style>body{font-family:system-ui,sans-serif;display:flex;align-items:center;justify-content:center;min-height:100vh;margin:0;background:#1a1a2e;color:#fff}
+        div{max-width:460px;text-align:center;padding:40px}.icon{font-size:48px;margin-bottom:16px}h2{color:#ff6b6b;margin-bottom:8px}
+        p{color:#a0a0b0;line-height:1.6;font-size:14px}button{margin-top:20px;padding:10px 24px;background:#ea4335;color:#fff;border:none;border-radius:8px;cursor:pointer;font-size:14px}</style></head>
+        <body><div><div class="icon">⚙️</div><h2>Gmail OAuth Not Configured</h2>
+        <p>Google Gmail OAuth credentials (GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET) are not configured on this server. Please add them in your server environment variables.</p>
+        <button onclick="window.close()">Close Window</button></div></body></html>
+        """, status_code=503)
+
     google_redirect = _get_google_redirect_uri(request)
     # Request gmail.send for sending, plus standard email/profile
     scope = urllib.parse.quote("https://www.googleapis.com/auth/gmail.send email profile")
     google_url = (
         "https://accounts.google.com/o/oauth2/v2/auth?"
-        f"client_id={GOOGLE_CLIENT_ID}&"
+        f"client_id={google_client_id}&"
         "response_type=code&"
         f"redirect_uri={urllib.parse.quote(google_redirect)}&"
         f"scope={scope}&"
@@ -690,11 +715,12 @@ def bridge_google_callback(request: Request, code: str = None, state: str = None
     connected_email = f"user_{user_id}@gmail.com"
     
     if not MOCK_OAUTH:
+        google_client_id, google_client_secret = _get_google_config()
         token_url = "https://oauth2.googleapis.com/token"
         google_redirect = _get_google_redirect_uri(request)
         token_data = {
-            "client_id": GOOGLE_CLIENT_ID,
-            "client_secret": GOOGLE_CLIENT_SECRET,
+            "client_id": google_client_id,
+            "client_secret": google_client_secret,
             "code": code,
             "redirect_uri": google_redirect,
             "grant_type": "authorization_code"

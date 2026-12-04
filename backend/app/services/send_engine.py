@@ -107,11 +107,10 @@ def _send_via_local_outlook_com(payload: dict) -> tuple[bool, str]:
                         if from_email and smtp.lower() == from_email.lower():
                             matching_account = acc
                             break
-                    # Fallback: use the first available account
-                    if not matching_account and accounts.Count > 0:
-                        matching_account = accounts.Item(1)
                 except Exception:
-                    pass
+                    return False, "Cannot inspect local Outlook accounts"
+                if matching_account is None:
+                    return False, "Connected sender is unavailable in local Outlook"
 
                 # ── 2. Create and configure the mail item ──
                 mail = outlook.CreateItem(0)  # olMailItem
@@ -127,33 +126,13 @@ def _send_via_local_outlook_com(payload: dict) -> tuple[bool, str]:
                 except Exception:
                     pass
 
-                if matching_account:
-                    # Use the low-level OLEOBJ invoke to set SendUsingAccount
-                    # (property DISPID 64209 = SendUsingAccount)
+                try:
+                    mail._oleobj_.Invoke(*(64209, 0, 8, 0, matching_account))
+                except Exception:
                     try:
-                        mail._oleobj_.Invoke(*(64209, 0, 8, 0, matching_account))
+                        mail.SendUsingAccount = matching_account
                     except Exception:
-                        # Fallback — assign directly (works on most Outlook builds)
-                        try:
-                            mail.SendUsingAccount = matching_account
-                        except Exception:
-                            pass
-
-                # ── 3. SentOnBehalfOfName guard — NEVER set for cross-domain ──
-                # Identical logic to local_outlook_bridge.py lines 83-95
-                if from_email and matching_account:
-                    try:
-                        account_addr = str(getattr(matching_account, "SmtpAddress", ""))
-                        account_domain = account_addr.split("@")[-1].lower() if "@" in account_addr else ""
-                        from_domain = str(from_email).split("@")[-1].lower() if "@" in str(from_email) else ""
-                        if (
-                            account_domain
-                            and account_domain == from_domain
-                            and str(from_email).lower() != account_addr.lower()
-                        ):
-                            mail.SentOnBehalfOfName = str(from_email)
-                    except Exception:
-                        pass
+                        return False, "Cannot select the connected local Outlook account"
 
                 # ── 4. ReplyTo for clean reply routing ──
                 if from_email and not str(from_email).lower().startswith("outlook_"):
@@ -189,6 +168,19 @@ _cancel_events: dict[int, asyncio.Event] = {}
 
 def _utcnow():
     return datetime.now(timezone.utc)
+
+def _owned_sender_account(db, user_id, sender_account_id):
+    from ..models.auth_models import ConnectedEmailAccount, User
+
+    if user_id is None:
+        return None
+    owned = db.query(ConnectedEmailAccount).filter_by(user_id=user_id)
+    if sender_account_id is None:
+        sender_account_id = db.query(User.default_sender_id).filter_by(id=user_id).scalar()
+    if sender_account_id is not None:
+        return owned.filter_by(account_id=sender_account_id).first()
+    return owned.filter_by(status="connected").first()
+
 
 def _check_account_health(sender_account_id: int, user_id: int) -> tuple[bool, str]:
     from ..models.auth_models import ConnectedEmailAccount, User
@@ -430,17 +422,10 @@ async def _send_email_via_provider(sender_account_id: int, user_id: int, payload
     def _do_request(retry_auth=True):
         try:
             with SessionLocal() as db:
-                if sender_account_id:
-                    account = db.query(ConnectedEmailAccount).filter(ConnectedEmailAccount.account_id == sender_account_id).first()
-                else:
-                    user = db.query(User).filter(User.id == user_id).first()
-                    if user and user.default_sender_id:
-                        account = db.query(ConnectedEmailAccount).filter(ConnectedEmailAccount.account_id == user.default_sender_id).first()
-                    else:
-                        account = db.query(ConnectedEmailAccount).filter(ConnectedEmailAccount.user_id == user_id).first()
-                
-                if not account:
-                    return False, "No sending account found", "auth_error"
+                account = _owned_sender_account(db, user_id, sender_account_id)
+
+                if not account or account.status != "connected":
+                    return False, "No connected sending account found", "auth_error"
                 
                 user = db.query(User).filter(User.id == user_id).first()
                 user_name = f"{user.first_name or ''} {user.last_name or ''}".strip() if user else ""
@@ -489,7 +474,7 @@ async def _send_email_via_provider(sender_account_id: int, user_id: int, payload
 
                 if account.provider in ("microsoft", "outlook") and not (account.smtp_host and account.smtp_pass):
                     if not account.access_token or account.access_token == "local_outlook_com":
-                        com_ok, com_err = _send_via_local_outlook_com(payload)
+                        com_ok, com_err = _send_via_local_outlook_com({**payload, "from_email": account.email_address})
                         return com_ok, com_err, "outlook_com_error" if not com_ok else None
                     access_token = account.access_token
                     headers = {
@@ -758,19 +743,8 @@ async def _worker_task(worker_id: int, campaign_id: int, queue: asyncio.Queue, s
     can_direct_send = False
     provider_name = "outlook_com"  # Default: direct local Outlook COM send (lands in Sent Items)
     with SessionLocal() as db:
-        if sender_account_id:
-            acc = db.query(ConnectedEmailAccount).filter(ConnectedEmailAccount.account_id == sender_account_id).first()
-        else:
-            u = db.query(User).filter(User.id == user_id).first()
-            if u and u.default_sender_id:
-                acc = db.query(ConnectedEmailAccount).filter(ConnectedEmailAccount.account_id == u.default_sender_id).first()
-            else:
-                acc = db.query(ConnectedEmailAccount).filter(
-                    ConnectedEmailAccount.user_id == user_id,
-                    ConnectedEmailAccount.status == "connected",
-                    ~ConnectedEmailAccount.email_address.like("outlook_%")
-                ).first() or db.query(ConnectedEmailAccount).filter(ConnectedEmailAccount.user_id == user_id).first()
-        
+        acc = _owned_sender_account(db, user_id, sender_account_id)
+
         if acc and acc.email_address and acc.email_address.lower().startswith("outlook_"):
             better_acc = db.query(ConnectedEmailAccount).filter(
                 ConnectedEmailAccount.user_id == user_id,
@@ -814,7 +788,7 @@ async def _worker_task(worker_id: int, campaign_id: int, queue: asyncio.Queue, s
                         EmailLog.status == EmailLogStatus.sending.value
                     ).first()
                     if existing_active_log and not can_direct_send:
-                        camp_meta = json.loads(camp.metadata_json) if (camp and camp.metadata_json) else {}
+                        camp_meta = json.loads(campaign.metadata_json) if campaign.metadata_json else {}
                         camp_cc = camp_meta.get("cc")
                         camp_bcc = camp_meta.get("bcc")
                         return existing_active_log.recipient_email, existing_active_log.subject, existing_active_log.body_html, existing_active_log.log_id, camp_cc, camp_bcc
@@ -945,10 +919,8 @@ async def _worker_task(worker_id: int, campaign_id: int, queue: asyncio.Queue, s
                 # ── Direct Local Outlook COM Send ──
                 # Send through the locally-installed Outlook via COM automation.
                 # This guarantees the email appears in the user's Sent Items folder.
-                def _outlook_com_dispatch():
-                    return _send_via_local_outlook_com(payload)
-
-                com_success, com_error = await asyncio.to_thread(_outlook_com_dispatch)
+                # Recheck sender ownership and connection state immediately before dispatch.
+                com_success, com_error, _ = await _send_email_via_provider(sender_account_id, user_id, payload)
 
                 def _record_outlook_com_result(success, error):
                     with SessionLocal() as db:

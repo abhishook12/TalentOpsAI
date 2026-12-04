@@ -67,6 +67,19 @@ class ParquetWriter:
         """Get the current maximum recruiter_id."""
         if not os.path.exists(PARQUET_FILE):
             return 0
+
+    def _replace_validated(self, temp_path: str, expected_columns) -> None:
+        row_count = validate_parquet_candidate(temp_path, expected_columns)
+        if os.path.exists(PARQUET_FILE):
+            # Preserve only a mirror that passes the same integrity checks.
+            try:
+                validate_parquet_candidate(PARQUET_FILE, expected_columns)
+                shutil.copy2(PARQUET_FILE, f"{PARQUET_FILE}.last-known-good")
+            except Exception as exc:
+                logger.warning("Active Parquet was not eligible for last-known-good backup: %s", exc)
+        if not safe_replace_parquet(temp_path, PARQUET_FILE):
+            raise RuntimeError("Could not atomically replace the Parquet mirror")
+        logger.info("Validated and replaced Parquet mirror with %s rows", row_count)
         try:
             res = con.execute(f"SELECT MAX(recruiter_id) FROM read_parquet('{PARQUET_FILE.replace(os.sep, '/')}')").fetchone()
             return int(res[0]) if res and res[0] is not None else 0
@@ -103,7 +116,7 @@ class ParquetWriter:
         if not records:
             return 0
 
-        with self._lock:
+        with self._lock, parquet_write_lock(PARQUET_FILE):
             start_time = time.time()
             con = safe_duckdb_connect(threads=1)
             
@@ -165,7 +178,7 @@ class ParquetWriter:
         if not valid_updates:
             return 0
 
-        with self._lock:
+        with self._lock, parquet_write_lock(PARQUET_FILE):
             if not os.path.exists(PARQUET_FILE):
                 return 0
 

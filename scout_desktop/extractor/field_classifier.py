@@ -30,6 +30,9 @@ from scout_desktop.extractor.patterns import (
     BROWSER_CHROME_NOISE,
     QUALIFICATION_AND_REQUIREMENT_WORDS,
     CHECKMARK_AND_STATUS_SYMBOLS,
+    is_valid_location,
+    is_plausible_school,
+    register_learned_entity,
 )
 
 
@@ -280,6 +283,17 @@ class FieldClassifier:
                         best_company = cl_h
                         comp_conf = 0.88
                         break
+
+        # Pass 4: LinkedIn's compact affiliation rail can show an employer as a
+        # bare proper name beside the profile, followed immediately by a school.
+        # A bare employer such as "Morgan McKinley" deliberately fails the
+        # generic company validator because it looks like a human name.  This
+        # layout relationship is independent, visible evidence, so it is safe
+        # to recognise it without weakening the global anti-noise rules.
+        if not best_company and header_lines:
+            best_company = cls.extract_linkedin_affiliation_company(header_lines)
+            if best_company:
+                comp_conf = 0.88
 
         return best_title, title_conf, best_company, comp_conf
 

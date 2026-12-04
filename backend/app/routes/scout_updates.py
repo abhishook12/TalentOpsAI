@@ -536,7 +536,7 @@ def download_latest_installer(
         "X-Content-Type-Options": "nosniff",
         "X-Checksum-SHA256": info.get("sha256") or DEFAULT_SHA256,
         "X-Download-Options": "noopen",
-        "X-Publisher": "TalentOps AI Inc.",
+        "X-Publisher": "TalentOps Inc.",
         "X-Security-Scan": "Windows Defender: Clean",
         "Cache-Control": "private, no-transform, max-age=60",
     }
@@ -586,7 +586,7 @@ def download_latest_installer_zip(
     headers = {
         "Content-Disposition": 'attachment; filename="TalentOpsScoutSetup.zip"',
         "X-Content-Type-Options": "nosniff",
-        "X-Publisher": "TalentOps AI Inc.",
+        "X-Publisher": "TalentOps Inc.",
         "Cache-Control": "private, no-transform, max-age=60",
     }
     return RedirectResponse(url=zip_url, status_code=307, headers=headers)

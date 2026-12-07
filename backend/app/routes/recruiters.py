@@ -729,6 +729,76 @@ def apply_recruiter_update(r, update_data: dict, db: Session):
     return r
 
 from ..services.recruiter_store import recruiter_store
+import threading
+import time as _time
+from types import SimpleNamespace
+
+_company_idx_lock = threading.Lock()
+_company_idx_cache: dict = {"ts": 0.0, "data": None}
+
+
+def _get_company_search_index(db: Session):
+    """Build or return a 5-minute in-memory index of active companies and aliases for instant search."""
+    if db.get_bind().dialect.name != "postgresql":
+        return None
+    now = _time.monotonic()
+    cached = _company_idx_cache.get("data")
+    if cached is not None and (now - _company_idx_cache.get("ts", 0.0)) < 300.0:
+        return cached
+    with _company_idx_lock:
+        now = _time.monotonic()
+        cached = _company_idx_cache.get("data")
+        if cached is not None and (now - _company_idx_cache.get("ts", 0.0)) < 300.0:
+            return cached
+        from ..models.data_quality_models import CompanyAlias
+        rows = db.query(
+            Company.company_id,
+            Company.company_name,
+            Company.canonical_name,
+            Company.primary_domain,
+            Company.website,
+            Company.logo_url,
+            Company.normalized_key,
+            Company.normalized_stem,
+            Company.company_size,
+            Company.company_type,
+            Company.industry,
+            Company.merged_into_id,
+            Company.is_active,
+        ).all()
+        by_id = {}
+        active_list = []
+        for r in rows:
+            obj = SimpleNamespace(
+                company_id=r[0],
+                company_name=r[1],
+                canonical_name=r[2],
+                primary_domain=r[3],
+                website=r[4],
+                logo_url=r[5],
+                normalized_key=r[6],
+                normalized_stem=r[7],
+                company_size=r[8],
+                company_type=r[9],
+                industry=r[10],
+                merged_into_id=r[11],
+                is_active=r[12],
+            )
+            by_id[obj.company_id] = obj
+            if obj.merged_into_id is None and obj.is_active:
+                active_list.append(obj)
+        al_rows = db.query(CompanyAlias.company_id, CompanyAlias.alias, CompanyAlias.normalized_alias).filter(
+            CompanyAlias.company_id.isnot(None)
+        ).all()
+        aliases_by_cid = {}
+        for cid, al_txt, norm_al in al_rows:
+            if al_txt:
+                aliases_by_cid.setdefault(cid, []).append((al_txt, (norm_al or "").lower()))
+        idx = {"by_id": by_id, "active": active_list, "aliases_by_cid": aliases_by_cid}
+        _company_idx_cache["data"] = idx
+        _company_idx_cache["ts"] = now
+        return idx
+
 
 # --- Smart Ranked Search ---
 @router.get("/search")
@@ -743,6 +813,7 @@ def search_recruiters(
     seniority_level: Optional[str] = Query(None, description="Filter by seniority level"),
     offset: int = Query(0, ge=0, description="Pagination offset"),
     limit: int = Query(50, ge=1, le=200),
+    fast: bool = Query(False, description="Skip remote DB merge when local cache already has enough matches"),
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user_from_request)
 ):
@@ -765,7 +836,7 @@ def search_recruiters(
     sen_str = seniority_level if isinstance(seniority_level, str) and seniority_level.strip() else None
     lim_int = limit if isinstance(limit, int) else 50
     off_int = offset if isinstance(offset, int) and offset >= 0 else 0
-    fetch_window = max(off_int + lim_int + 200, 500)
+    fetch_window = max(off_int + lim_int + 30, 120) if lim_int <= 100 else max(off_int + lim_int + 50, 200)
 
     data_version = recruiter_store.data_version
     cache_key = f"rec_search_v2_{data_version}_{q_str.lower()}_{comp_str or ''}_{loc_str or ''}_{spec_str or ''}_{sen_str or ''}_{fetch_window}"
@@ -801,63 +872,92 @@ def search_recruiters(
         extra_domains.add(q_dom)
 
     try:
-        comp_filters = []
-        if q_dom:
-            comp_filters.append(sqlfunc.lower(Company.primary_domain) == q_dom)
-            comp_filters.append(Company.website.ilike(f"%{q_dom}%"))
-        if q_key:
-            comp_filters.append(Company.normalized_key == q_key)
-        if q_stem:
-            comp_filters.append(Company.normalized_stem == q_stem)
-        if not is_email_q and len(q_str) >= 3:
-            comp_filters.append(Company.company_name.ilike(q_like))
-            comp_filters.append(Company.canonical_name.ilike(q_like))
+        comp_idx = _get_company_search_index(db)
+        if comp_idx is not None:
+            # Ultra-fast in-memory company + alias resolution (< 3ms)
+            aliases_by_cid = comp_idx["aliases_by_cid"]
+            for c_obj in comp_idx["active"]:
+                cname_l = (c_obj.company_name or "").lower()
+                canon_l = (c_obj.canonical_name or "").lower()
+                dom_l = (c_obj.primary_domain or "").lower()
+                web_l = (c_obj.website or "").lower()
+                hit = False
+                if q_dom and (dom_l == q_dom or q_dom in web_l):
+                    hit = True
+                elif q_key and c_obj.normalized_key == q_key:
+                    hit = True
+                elif q_stem and c_obj.normalized_stem == q_stem:
+                    hit = True
+                elif not is_email_q and len(q_str) >= 2 and (q_lower in cname_l or q_lower in canon_l):
+                    hit = True
+                elif not is_email_q and len(q_str) >= 3:
+                    for al_txt, norm_al in aliases_by_cid.get(c_obj.company_id, ()):
+                        if (q_key and norm_al == q_key) or q_lower in al_txt.lower():
+                            hit = True
+                            break
+                if hit:
+                    matched_companies.append(c_obj)
+                    if len(matched_companies) >= 120:
+                        break
+        else:
+            comp_filters = []
+            if q_dom:
+                comp_filters.append(sqlfunc.lower(Company.primary_domain) == q_dom)
+                comp_filters.append(Company.website.ilike(f"%{q_dom}%"))
+            if q_key:
+                comp_filters.append(Company.normalized_key == q_key)
+            if q_stem:
+                comp_filters.append(Company.normalized_stem == q_stem)
+            if not is_email_q and len(q_str) >= 3:
+                comp_filters.append(Company.company_name.ilike(q_like))
+                comp_filters.append(Company.canonical_name.ilike(q_like))
 
-        if comp_filters:
-            matched_companies = (
-                db.query(Company)
-                .filter(
-                    Company.merged_into_id.is_(None),
-                    Company.is_active == True,  # noqa: E712
-                    or_(*comp_filters),
-                )
-                .limit(120)
-                .all()
-            )
-        if not matched_companies and not is_email_q and len(q_str) >= 3:
-            alias_cid_rows = db.query(CompanyAlias.company_id).filter(
-                CompanyAlias.company_id.isnot(None),
-                or_(
-                    CompanyAlias.normalized_alias == q_key,
-                    CompanyAlias.alias.ilike(q_like),
-                ),
-            ).limit(30).all()
-            alias_cids_list = [r[0] for r in alias_cid_rows if r[0] is not None]
-            if alias_cids_list:
+        if comp_idx is None:
+            if comp_filters:
                 matched_companies = (
                     db.query(Company)
                     .filter(
                         Company.merged_into_id.is_(None),
                         Company.is_active == True,  # noqa: E712
-                        Company.company_id.in_(alias_cids_list),
+                        or_(*comp_filters),
                     )
-                    .limit(30)
+                    .limit(120)
                     .all()
                 )
-        if not matched_companies and db.get_bind().dialect.name == "postgresql" and not is_email_q and len(q_str) >= 3:
-            sim_filters = [sqlfunc.similarity(sqlfunc.coalesce(Company.canonical_name, Company.company_name), q_str) >= 0.35]
-            if q_key:
-                sim_filters.append(sqlfunc.similarity(Company.normalized_key, q_key) >= 0.40)
-            matched_companies = (
-                db.query(Company)
-                .filter(
-                    Company.merged_into_id.is_(None),
-                    Company.is_active == True,  # noqa: E712
-                    or_(*sim_filters),
+            if not matched_companies and not is_email_q and len(q_str) >= 3:
+                alias_cid_rows = db.query(CompanyAlias.company_id).filter(
+                    CompanyAlias.company_id.isnot(None),
+                    or_(
+                        CompanyAlias.normalized_alias == q_key,
+                        CompanyAlias.alias.ilike(q_like),
+                    ),
+                ).limit(30).all()
+                alias_cids_list = [r[0] for r in alias_cid_rows if r[0] is not None]
+                if alias_cids_list:
+                    matched_companies = (
+                        db.query(Company)
+                        .filter(
+                            Company.merged_into_id.is_(None),
+                            Company.is_active == True,  # noqa: E712
+                            Company.company_id.in_(alias_cids_list),
+                        )
+                        .limit(30)
+                        .all()
+                    )
+            if not matched_companies and db.get_bind().dialect.name == "postgresql" and not is_email_q and len(q_str) >= 3:
+                sim_filters = [sqlfunc.similarity(sqlfunc.coalesce(Company.canonical_name, Company.company_name), q_str) >= 0.35]
+                if q_key:
+                    sim_filters.append(sqlfunc.similarity(Company.normalized_key, q_key) >= 0.40)
+                matched_companies = (
+                    db.query(Company)
+                    .filter(
+                        Company.merged_into_id.is_(None),
+                        Company.is_active == True,  # noqa: E712
+                        or_(*sim_filters),
+                    )
+                    .limit(60)
+                    .all()
                 )
-                .limit(60)
-                .all()
-            )
 
         if q_key and len(q_key) >= 4 and len(matched_companies) < 15:
             seen_mc = {c.company_id for c in matched_companies}
@@ -964,113 +1064,118 @@ def search_recruiters(
             logger.error("RecruiterStore fallback search also failed: %s", e2)
             results = []
 
+    fast_mode = isinstance(fast, bool) and fast
     # ── 3. Live PostgreSQL / SQLite Canonical Search & Merge ───────────────
-    try:
-        match_clauses = [
-            Recruiter.recruiter_name.ilike(q_like),
-            Recruiter.email.ilike(q_like),
-            Recruiter.email2.ilike(q_like),
-            Recruiter.title.ilike(q_like),
-            Recruiter.linkedin.ilike(q_like),
-            Company.company_name.ilike(q_like),
-            Company.canonical_name.ilike(q_like),
-        ]
-        if matched_cids:
-            match_clauses.append(Recruiter.company_id.in_(matched_cids))
-        for dom_val in extra_domains:
-            match_clauses.append(sqlfunc.lower(Recruiter.email_domain) == dom_val)
-            match_clauses.append(Recruiter.email.ilike(f"%@{dom_val}"))
-            match_clauses.append(Recruiter.email2.ilike(f"%@{dom_val}"))
-
-        # Avoid full-table pg_trgm similarity seq scans when DuckDB/ILIKE already found matches
-        if db.get_bind().dialect.name == "postgresql" and len(results) < 5:
-            match_clauses.append(sqlfunc.similarity(Recruiter.recruiter_name, q_str) >= 0.35)
-            match_clauses.append(sqlfunc.similarity(sqlfunc.coalesce(Company.canonical_name, Company.company_name), q_str) >= 0.35)
-
-        pg_query = (
-            db.query(Recruiter)
-            .outerjoin(Company, Recruiter.company_id == Company.company_id)
-            .options(joinedload(Recruiter.company))
-            .filter(
-                Recruiter.merged_into_id.is_(None),
-                Recruiter.is_active == True,  # noqa: E712
-                or_(*match_clauses),
-            )
-        )
-        if comp_str:
-            c_filt = [Company.company_name.ilike(f"%{comp_str}%")]
-            if comp_filter_cids:
-                c_filt.append(Recruiter.company_id.in_(comp_filter_cids))
-            if comp_filter_dom:
-                c_filt.append(sqlfunc.lower(Recruiter.email_domain) == comp_filter_dom)
-                c_filt.append(Recruiter.email.ilike(f"%@{comp_filter_dom}"))
-            pg_query = pg_query.filter(or_(*c_filt))
-        if loc_str:
-            pg_query = pg_query.filter(Recruiter.location.ilike(f"%{loc_str}%"))
-        if spec_str:
-            pg_query = pg_query.filter(
-                or_(
-                    Recruiter.specialization.ilike(f"%{spec_str}%"),
-                    Recruiter.taxonomy_category.ilike(f"%{spec_str}%"),
-                    Recruiter.title.ilike(f"%{spec_str}%")
-                )
-            )
-        if sen_str:
-            from ..utils.title_normalizer import normalize_seniority_query_param, SENIORITY_LEGACY_MAP
-            gran = normalize_seniority_query_param(sen_str)
-            leg = SENIORITY_LEGACY_MAP.get(gran, sen_str)
-            pg_query = pg_query.filter(
-                or_(
-                    Recruiter.metadata_json.ilike(f'%"seniority_level": "{leg}"%'),
-                    Recruiter.metadata_json.ilike(f'%"granular_seniority": "{gran}"%'),
-                    Recruiter.title.ilike(f'%{sen_str}%')
-                )
-            )
-
-        pg_limit = min(fetch_window, max(lim_int, 50)) if len(results) >= lim_int else fetch_window
-        pg_recs = pg_query.limit(pg_limit).all()
-        pg_rec_ids = {r.recruiter_id for r in pg_recs}
-
-        if db.get_bind().dialect.name != "postgresql" and not is_email_q and not is_at_domain and len(q_str) >= 3:
-            cand_q = db.query(Recruiter).options(joinedload(Recruiter.company)).filter(
-                Recruiter.merged_into_id.is_(None),
-                Recruiter.is_active == True,  # noqa: E712
-            )
-            if comp_filter_cids:
-                cand_q = cand_q.filter(Recruiter.company_id.in_(comp_filter_cids))
-            for cand_r in cand_q.limit(400).all():
-                if cand_r.recruiter_id not in pg_rec_ids and person_name_similarity(q_str, cand_r.recruiter_name) >= 0.80:
-                    pg_recs.append(cand_r)
-                    pg_rec_ids.add(cand_r.recruiter_id)
-
-        parquet_int_ids = []
-        for x in results:
-            rid = x.get("recruiter_id")
-            if rid is not None:
-                try:
-                    parquet_int_ids.append(int(rid))
-                except (ValueError, TypeError):
-                    pass
-        merged_away_ids = set()
-        if parquet_int_ids:
-            merged_away_rows = db.query(Recruiter.recruiter_id).filter(
-                Recruiter.recruiter_id.in_(parquet_int_ids),
-                or_(Recruiter.merged_into_id.isnot(None), Recruiter.is_active == False),  # noqa: E712
-            ).all()
-            merged_away_ids = {rid for (rid,) in merged_away_rows}
-
-        if merged_away_ids or pg_rec_ids:
-            results = [
-                x for x in results
-                if x.get("recruiter_id") not in merged_away_ids and x.get("recruiter_id") not in pg_rec_ids
+    if not (fast_mode and len(results) >= lim_int):
+        try:
+            match_clauses = [
+                Recruiter.recruiter_name.ilike(q_like),
+                Recruiter.email.ilike(q_like),
+                Recruiter.email2.ilike(q_like),
+                Recruiter.title.ilike(q_like),
             ]
+            if comp_idx is None:
+                match_clauses.extend([
+                    Recruiter.linkedin.ilike(q_like),
+                    Company.company_name.ilike(q_like),
+                    Company.canonical_name.ilike(q_like),
+                ])
+            if matched_cids:
+                match_clauses.append(Recruiter.company_id.in_(matched_cids))
+            for dom_val in extra_domains:
+                match_clauses.append(sqlfunc.lower(Recruiter.email_domain) == dom_val)
+                match_clauses.append(Recruiter.email.ilike(f"%@{dom_val}"))
+                match_clauses.append(Recruiter.email2.ilike(f"%@{dom_val}"))
 
-        for r in reversed(pg_recs):
-            rec_dict = serialize_recruiter(r)
-            rec_dict["relevance_score"] = 300
-            results.insert(0, rec_dict)
-    except Exception as e:
-        logger.warning("Error searching live PostgreSQL records: %s", e)
+            # Avoid full-table pg_trgm similarity seq scans when DuckDB/ILIKE already found matches
+            if db.get_bind().dialect.name == "postgresql" and len(results) < 5:
+                match_clauses.append(sqlfunc.similarity(Recruiter.recruiter_name, q_str) >= 0.35)
+                match_clauses.append(sqlfunc.similarity(sqlfunc.coalesce(Company.canonical_name, Company.company_name), q_str) >= 0.35)
+
+            pg_query = (
+                db.query(Recruiter)
+                .outerjoin(Company, Recruiter.company_id == Company.company_id)
+                .options(joinedload(Recruiter.company))
+                .filter(
+                    Recruiter.merged_into_id.is_(None),
+                    Recruiter.is_active == True,  # noqa: E712
+                    or_(*match_clauses),
+                )
+            )
+            if comp_str:
+                c_filt = [Company.company_name.ilike(f"%{comp_str}%")]
+                if comp_filter_cids:
+                    c_filt.append(Recruiter.company_id.in_(comp_filter_cids))
+                if comp_filter_dom:
+                    c_filt.append(sqlfunc.lower(Recruiter.email_domain) == comp_filter_dom)
+                    c_filt.append(Recruiter.email.ilike(f"%@{comp_filter_dom}"))
+                pg_query = pg_query.filter(or_(*c_filt))
+            if loc_str:
+                pg_query = pg_query.filter(Recruiter.location.ilike(f"%{loc_str}%"))
+            if spec_str:
+                pg_query = pg_query.filter(
+                    or_(
+                        Recruiter.specialization.ilike(f"%{spec_str}%"),
+                        Recruiter.taxonomy_category.ilike(f"%{spec_str}%"),
+                        Recruiter.title.ilike(f"%{spec_str}%")
+                    )
+                )
+            if sen_str:
+                from ..utils.title_normalizer import normalize_seniority_query_param, SENIORITY_LEGACY_MAP
+                gran = normalize_seniority_query_param(sen_str)
+                leg = SENIORITY_LEGACY_MAP.get(gran, sen_str)
+                pg_query = pg_query.filter(
+                    or_(
+                        Recruiter.metadata_json.ilike(f'%"seniority_level": "{leg}"%'),
+                        Recruiter.metadata_json.ilike(f'%"granular_seniority": "{gran}"%'),
+                        Recruiter.title.ilike(f'%{sen_str}%')
+                    )
+                )
+
+            pg_limit = min(fetch_window, max(lim_int, 50)) if len(results) >= lim_int else fetch_window
+            pg_recs = pg_query.limit(pg_limit).all()
+            pg_rec_ids = {r.recruiter_id for r in pg_recs}
+
+            if db.get_bind().dialect.name != "postgresql" and not is_email_q and not is_at_domain and len(q_str) >= 3:
+                cand_q = db.query(Recruiter).options(joinedload(Recruiter.company)).filter(
+                    Recruiter.merged_into_id.is_(None),
+                    Recruiter.is_active == True,  # noqa: E712
+                )
+                if comp_filter_cids:
+                    cand_q = cand_q.filter(Recruiter.company_id.in_(comp_filter_cids))
+                for cand_r in cand_q.limit(400).all():
+                    if cand_r.recruiter_id not in pg_rec_ids and person_name_similarity(q_str, cand_r.recruiter_name) >= 0.80:
+                        pg_recs.append(cand_r)
+                        pg_rec_ids.add(cand_r.recruiter_id)
+
+            parquet_int_ids = []
+            for x in results:
+                rid = x.get("recruiter_id")
+                if rid is not None:
+                    try:
+                        parquet_int_ids.append(int(rid))
+                    except (ValueError, TypeError):
+                        pass
+            merged_away_ids = set()
+            if parquet_int_ids:
+                merged_away_rows = db.query(Recruiter.recruiter_id).filter(
+                    Recruiter.recruiter_id.in_(parquet_int_ids),
+                    or_(Recruiter.merged_into_id.isnot(None), Recruiter.is_active == False),  # noqa: E712
+                ).all()
+                merged_away_ids = {rid for (rid,) in merged_away_rows}
+
+            if merged_away_ids or pg_rec_ids:
+                results = [
+                    x for x in results
+                    if x.get("recruiter_id") not in merged_away_ids and x.get("recruiter_id") not in pg_rec_ids
+                ]
+
+            for r in reversed(pg_recs):
+                rec_dict = serialize_recruiter(r)
+                rec_dict["relevance_score"] = 300
+                results.insert(0, rec_dict)
+        except Exception as e:
+            logger.warning("Error searching live PostgreSQL records: %s", e)
 
     # ── 4. Resolve Canonical Companies & Aliases Batch ────────────────────
     comp_ids_set = set()
@@ -1088,21 +1193,35 @@ def search_recruiters(
     company_aliases_map: dict = {}
     if comp_ids_set:
         try:
-            comps = db.query(Company).filter(Company.company_id.in_(list(comp_ids_set))).all()
-            redirect_ids = {c.merged_into_id for c in comps if c.merged_into_id is not None} - comp_ids_set
-            if redirect_ids:
-                comps.extend(db.query(Company).filter(Company.company_id.in_(list(redirect_ids))).all())
-            by_id = {c.company_id: c for c in comps}
-            for cid_k, c_obj in by_id.items():
-                target_c = by_id.get(c_obj.merged_into_id) if c_obj.merged_into_id else c_obj
-                companies_dict[cid_k] = target_c or c_obj
+            comp_idx = _get_company_search_index(db)
+            if comp_idx is not None:
+                by_id = comp_idx["by_id"]
+                aliases_by_cid = comp_idx["aliases_by_cid"]
+                for cid_k in comp_ids_set:
+                    c_obj = by_id.get(cid_k)
+                    if c_obj:
+                        target_c = by_id.get(c_obj.merged_into_id) if c_obj.merged_into_id else c_obj
+                        final_c = target_c or c_obj
+                        companies_dict[cid_k] = final_c
+                        al_list = [al_txt for al_txt, _ in aliases_by_cid.get(final_c.company_id, ())]
+                        if al_list:
+                            company_aliases_map[final_c.company_id] = al_list
+            else:
+                comps = db.query(Company).filter(Company.company_id.in_(list(comp_ids_set))).all()
+                redirect_ids = {c.merged_into_id for c in comps if c.merged_into_id is not None} - comp_ids_set
+                if redirect_ids:
+                    comps.extend(db.query(Company).filter(Company.company_id.in_(list(redirect_ids))).all())
+                by_id = {c.company_id: c for c in comps}
+                for cid_k, c_obj in by_id.items():
+                    target_c = by_id.get(c_obj.merged_into_id) if c_obj.merged_into_id else c_obj
+                    companies_dict[cid_k] = target_c or c_obj
 
-            canon_cids = list({c.company_id for c in companies_dict.values()})
-            if canon_cids:
-                al_rows = db.query(CompanyAlias).filter(CompanyAlias.company_id.in_(canon_cids)).all()
-                for al in al_rows:
-                    if al.alias:
-                        company_aliases_map.setdefault(al.company_id, []).append(al.alias)
+                canon_cids = list({c.company_id for c in companies_dict.values()})
+                if canon_cids:
+                    al_rows = db.query(CompanyAlias).filter(CompanyAlias.company_id.in_(canon_cids)).all()
+                    for al in al_rows:
+                        if al.alias:
+                            company_aliases_map.setdefault(al.company_id, []).append(al.alias)
         except Exception:
             pass
 

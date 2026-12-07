@@ -110,7 +110,7 @@ export default function CommandPalette() {
     const timer = setTimeout(async () => {
       try {
         const [recRes, compRes] = await Promise.all([
-          api.get('/recruiters/search', { params: { q, limit: 5 }, signal: controller.signal }).catch(() => ({ data: [] })),
+          api.get('/recruiters/search', { params: { q, limit: 5, fast: true }, signal: controller.signal }).catch(() => ({ data: [] })),
           api.get('/analytics/companies-search', { params: { q, limit: 4, min_recruiters: 1 }, signal: controller.signal }).catch(() => ({ data: [] })),
         ]);
         const recs = Array.isArray(recRes?.data) ? recRes.data : [];
@@ -122,7 +122,7 @@ export default function CommandPalette() {
       } finally {
         setSearchingLive(false);
       }
-    }, 220);
+    }, 140);
 
     return () => {
       clearTimeout(timer);

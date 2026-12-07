@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState, useCallback } from 'react'
+import React, { useEffect, useMemo, useRef, useState, useCallback } from 'react'
 import { useNavigate } from '@tanstack/react-router'
 import {
   Sparkles,
@@ -835,10 +835,43 @@ export default function AISearch() {
     })
   }
 
+  const searchCacheRef = useRef(new Map())
+
   useEffect(() => {
     const controller = new AbortController()
+    const qClean = query.trim()
+    const qLower = qClean.toLowerCase()
+    const hasExtraFilters = Boolean(filterCompany.trim() || filterLocation.trim() || filterSpecialization.trim())
+
+    if (qClean.length >= 2 && !hasExtraFilters) {
+      const exactHit = searchCacheRef.current.get(qLower)
+      if (exactHit) {
+        setSearchResults(exactHit.items)
+        setTotalResultCount(exactHit.total)
+        setSelectedId((prev) => (prev && exactHit.items.some((x) => x.recruiter_id === prev) ? prev : null))
+        setLoading(false)
+        setError('')
+        return () => controller.abort()
+      }
+      // Instant client-side prefix guessing from previously fetched prefix results
+      for (let len = qLower.length - 1; len >= 2; len -= 1) {
+        const prefixHit = searchCacheRef.current.get(qLower.slice(0, len))
+        if (prefixHit && prefixHit.items.length > 0) {
+          const guessed = prefixHit.items.filter((r) => {
+            const hay = `${r.recruiter_name || r.name || ''} ${r.email || ''} ${r.company || r.company_name || ''} ${r.title || ''} ${r.location || ''}`.toLowerCase()
+            return hay.includes(qLower)
+          })
+          if (guessed.length > 0) {
+            setSearchResults(guessed)
+            setTotalResultCount(guessed.length)
+          }
+          break
+        }
+      }
+    }
+
     const t = setTimeout(async () => {
-      if (query.trim().length < 2) {
+      if (qClean.length < 2) {
         setSearchResults([])
         setTotalResultCount(0)
         setSelectedId(null)
@@ -849,28 +882,56 @@ export default function AISearch() {
 
       setLoading(true)
       setError('')
-      try {
-        const params = { q: query.trim(), limit: 100 }
-        if (filterCompany.trim()) params.company = filterCompany.trim()
-        if (filterLocation.trim()) params.location = filterLocation.trim()
-        if (filterSpecialization.trim()) params.specialization = filterSpecialization.trim()
-
-        const res = await api.get('/recruiters/search', { params, signal: controller.signal })
-        const rawList = Array.isArray(res.data) ? res.data : []
-        const tierOrder = { EXACT: 0, STRONG: 1, FUZZY: 2 }
+      const tierOrder = { EXACT: 0, STRONG: 1, FUZZY: 2 }
+      const sortAndSet = (rawList, hdrCountVal, cacheIt) => {
         const sorted = [...rawList].sort((a, b) => {
           const ra = tierOrder[String(a.match_tier || '').toUpperCase()] ?? (matchTypeFor(a, query) === 'Exact' ? 0 : 2)
           const rb = tierOrder[String(b.match_tier || '').toUpperCase()] ?? (matchTypeFor(b, query) === 'Exact' ? 0 : 2)
           return ra - rb
         })
-
-        const hdrCount = Number(res.headers?.['x-total-count'])
-        setTotalResultCount(Number.isFinite(hdrCount) && hdrCount >= sorted.length ? hdrCount : sorted.length)
+        const hdrCount = Number(hdrCountVal)
+        const totalCnt = Number.isFinite(hdrCount) && hdrCount >= sorted.length ? hdrCount : sorted.length
+        if (cacheIt && !hasExtraFilters) {
+          if (searchCacheRef.current.size > 50) {
+            const firstKey = searchCacheRef.current.keys().next().value
+            searchCacheRef.current.delete(firstKey)
+          }
+          searchCacheRef.current.set(qLower, { items: sorted, total: totalCnt })
+        }
+        setTotalResultCount(totalCnt)
         setSearchResults(sorted)
         setSelectedId((prev) => (prev && sorted.some((x) => x.recruiter_id === prev) ? prev : null))
+        return sorted
+      }
+
+      try {
+        // Stage 1: Instant 25-row fast typeahead (skips slow remote DB merge when local cache has matches)
+        if (!hasExtraFilters) {
+          const fastRes = await api.get('/recruiters/search', {
+            params: { q: qClean, limit: 25, fast: true },
+            signal: controller.signal,
+          })
+          if (controller.signal.aborted) return
+          const fastList = Array.isArray(fastRes.data) ? fastRes.data : []
+          if (fastList.length > 0) {
+            sortAndSet(fastList, fastRes.headers?.['x-total-count'], false)
+            setLoading(false)
+          }
+        }
+
+        // Stage 2: Full 100-row Postgres-merged result in background
+        const params = { q: qClean, limit: 100 }
+        if (filterCompany.trim()) params.company = filterCompany.trim()
+        if (filterLocation.trim()) params.location = filterLocation.trim()
+        if (filterSpecialization.trim()) params.specialization = filterSpecialization.trim()
+
+        const res = await api.get('/recruiters/search', { params, signal: controller.signal })
+        if (controller.signal.aborted) return
+        const rawList = Array.isArray(res.data) ? res.data : []
+        const sorted = sortAndSet(rawList, res.headers?.['x-total-count'], true)
 
         logAction('SEARCH_RECRUITERS', {
-          q: query.trim(),
+          q: qClean,
           company: filterCompany.trim() || null,
           location: filterLocation.trim() || null,
           specialization: filterSpecialization.trim() || null,
@@ -885,7 +946,7 @@ export default function AISearch() {
       } finally {
         if (!controller.signal.aborted) setLoading(false)
       }
-    }, 350)
+    }, 150)
 
     return () => {
       clearTimeout(t)

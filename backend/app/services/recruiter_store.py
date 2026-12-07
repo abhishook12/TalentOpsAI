@@ -1240,26 +1240,7 @@ class RecruiterStore:
             )""")
             params.extend([q_like] * 10)
 
-            if compact and len(compact) >= 3:
-                for column in ("company_id", "canonical_company_id"):
-                    match_ors.append(
-                        f"regexp_replace(regexp_replace(lower(strip_accents(CAST({column} AS VARCHAR))), ?, ''), '[^[:alnum:]]', '', 'g') LIKE ?"
-                    )
-                    params.extend([suffix, f"%{compact}%"])
-
-            # Fuzzy Jaro-Winkler similarity inside DuckDB for typo resilience on company strings & names
-            if compact and len(compact) >= 4:
-                match_ors.append(
-                    "jaro_winkler_similarity(regexp_replace(regexp_replace(lower(strip_accents(COALESCE(CAST(company_id AS VARCHAR), ''))), ?, ''), '[^[:alnum:]]', '', 'g'), ?) >= 0.84"
-                )
-                params.extend([suffix, compact])
-            if stem and len(stem) >= 4:
-                match_ors.append(
-                    "jaro_winkler_similarity(lower(strip_accents(COALESCE(recruiter_name, ''))), ?) >= 0.84"
-                )
-                params.append(stem)
-
-        # Bridge canonical company IDs, alias strings, and corporate domains discovered from PostgreSQL
+        # Bridge canonical company IDs and corporate domains discovered from PostgreSQL
         if extra_company_ids:
             id_strs = [str(cid).strip() for cid in extra_company_ids if str(cid).strip()]
             if id_strs:
@@ -1268,16 +1249,6 @@ class RecruiterStore:
                 params.extend(id_strs)
                 match_ors.append(f"CAST(canonical_company_id AS VARCHAR) IN ({ph})")
                 params.extend(id_strs)
-
-        if extra_company_names:
-            norm_names = sorted({company_key(n) for n in extra_company_names if company_key(n)})
-            if norm_names:
-                ph = ", ".join("?" for _ in norm_names)
-                match_ors.append(
-                    f"regexp_replace(regexp_replace(lower(strip_accents(COALESCE(CAST(company_id AS VARCHAR), ''))), ?, ''), '[^[:alnum:]]', '', 'g') IN ({ph})"
-                )
-                params.append(suffix)
-                params.extend(norm_names)
 
         if extra_domains:
             doms = sorted({str(d).strip().lower() for d in extra_domains if str(d).strip()})

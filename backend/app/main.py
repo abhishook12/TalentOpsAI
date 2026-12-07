@@ -815,8 +815,10 @@ async def startup_event():
                 try:
                     from .database import SessionLocal
                     from .routes.analytics import _get_pg_company_directory_index, companies_search
+                    from .routes.recruiters import _get_company_search_index
                     from fastapi import Response
                     with SessionLocal() as warm_db:
+                        _get_company_search_index(warm_db)
                         _get_pg_company_directory_index(warm_db)
                         companies_search(Response(), q=None, state=None, min_recruiters=1, limit=199, skip=0, db=warm_db, current_user=None)
                         companies_search(Response(), q=None, state=None, min_recruiters=0, limit=100, skip=0, db=warm_db, current_user=None)

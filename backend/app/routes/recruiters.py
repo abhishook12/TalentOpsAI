@@ -1364,7 +1364,7 @@ def get_recruiters(
 ):
     # Cache ALL recruiter list queries aggressively
     data_version = recruiter_store.data_version
-    cache_key = f"rec_list_duckdb_{data_version}_{page}_{limit}_{search or ''}_{state or ''}_{metro_hub or ''}_{company_id or ''}_{company_key or ''}_{company or ''}_{title or ''}_{sort_by}_{sort_desc}_{needs_review}_{has_phone}_{is_active}_{is_deliverable}_{specialization_sector or ''}_{seniority_level or ''}_{timezone_code or ''}_{company_scale or ''}_{data_source or ''}_{date_filter or ''}"
+    cache_key = f"rec_list_duckdb_{data_version}_{page}_{limit}_{search or ''}_{state or ''}_{city or ''}_{metro_hub or ''}_{company_id or ''}_{company_key or ''}_{company or ''}_{title or ''}_{sort_by}_{sort_desc}_{needs_review}_{has_phone}_{is_active}_{is_deliverable}_{specialization_sector or ''}_{seniority_level or ''}_{timezone_code or ''}_{company_scale or ''}_{data_source or ''}_{date_filter or ''}"
     cached = analytics_cache.get(cache_key)
     if cached is not None:
         response.headers["X-Total-Count"] = str(len(cached))
@@ -1376,6 +1376,7 @@ def get_recruiters(
         limit=limit,
         search=search,
         state=state,
+        city=city,
         metro_hub=metro_hub,
         company_id=company_id,
         company_key=company_key,

@@ -1,20 +1,13 @@
 import React, { useEffect, useMemo, useRef, useState, useCallback } from 'react'
 import { useNavigate } from '@tanstack/react-router'
 import {
-  Sparkles,
-  Code,
-  FolderPlus,
-  Share2,
-  Download,
   Search,
   Loader2,
-  SlidersHorizontal,
   X,
   AlertTriangle,
   Columns3,
   ArrowUpDown,
   Target,
-  Pencil,
   Copy,
   UserSearch,
   Building2,
@@ -31,16 +24,12 @@ import {
   Database,
   FileText,
   ChevronDown,
-  LockOpen,
-  Save,
 } from 'lucide-react'
-import { exportToExcel } from '../services/export'
 import api, { API, getErrorMessage, logAction } from '../services/api'
 import { CompanyIdentity } from '../components/CompanyIdentity'
 import { useSessionState } from '../hooks/useSessionState'
-import SaveToTalentPoolModal from '../components/talent_pools/SaveToTalentPoolModal'
 import { useAuth } from '../context/AuthContext'
-import NaturalLanguageFilter from '../components/ai/NaturalLanguageFilter'
+import { resolveStateInput, resolveCityToState } from '../utils/geoResolve'
 import AIExplainabilityModal from '../components/ai/AIExplainabilityModal'
 import PersonIntelligenceWorkspace from '../components/ai/PersonIntelligenceWorkspace'
 import CompanyIntelligenceWorkspace from '../components/ai/CompanyIntelligenceWorkspace'
@@ -50,7 +39,6 @@ import {
   SylvaCard,
   SylvaButton,
   SylvaBadge,
-  SylvaDialog,
   LinkedInIcon,
 } from '../components/sylva'
 
@@ -85,21 +73,6 @@ function matchTypeFor(rec, q) {
 function safe(v) {
   return v && String(v).trim() ? String(v).trim() : 'Not available'
 }
-
-const EDIT_FORM_FIELDS = [
-  ['Full name', 'recruiter_name'],
-  ['Email', 'email'],
-  ['Email 2', 'email2'],
-  ['Email 3', 'email3'],
-  ['Email 4', 'email4'],
-  ['Phone', 'phone'],
-  ['Phone 2', 'phone2'],
-  ['Phone 3', 'phone3'],
-  ['Phone 4', 'phone4'],
-  ['LinkedIn', 'linkedin'],
-  ['Location', 'location'],
-  ['Specialization', 'specialization'],
-]
 
 function unwrapContactValues(raw) {
   if (!raw) return []
@@ -415,7 +388,7 @@ const SearchResultRow = React.memo(function SearchResultRow({ r, active, query, 
                 style={{ fontSize: 10.5, color: emMeta.color, fontWeight: 600, marginTop: 2 }}
                 title={r.email_validation_reason || ''}
               >
-                {emMeta.bad ? `⚠ ${emMeta.label}` : emMeta.label}
+                {emMeta.label}
               </div>
             ) : null}
           </div>
@@ -634,7 +607,6 @@ function buildRecruiterInsight(record) {
 }
 
 export default function AISearch() {
-  const { login } = useAuth()
   const navigate = useNavigate()
 
   const handleOutreach = useCallback((candidate) => {
@@ -716,7 +688,6 @@ export default function AISearch() {
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState('')
   const [selectedId, setSelectedId] = useSessionState('ai_selectedId', null)
-  const [showFilters, setShowFilters] = useSessionState('ai_showFilters', false)
   const [toastMsg, setToastMsg] = useState('')
   const [selectedDetail, setSelectedDetail] = useState(null)
   const [selectedDetailLoading, setSelectedDetailLoading] = useState(false)
@@ -734,8 +705,9 @@ export default function AISearch() {
   }, [setSelectedId])
 
   const [filterCompany, setFilterCompany] = useSessionState('ai_filterCompany', '')
-  const [filterLocation, setFilterLocation] = useSessionState('ai_filterLocation', '')
-  const [filterSpecialization, setFilterSpecialization] = useSessionState('ai_filterSpecialization', '')
+  const [filterState, setFilterState] = useSessionState('ai_filterState', '')
+  const [filterCity, setFilterCity] = useSessionState('ai_filterCity', '')
+  const [cityFallbackNotice, setCityFallbackNotice] = useState('')
   const [sortBy, setSortBy] = useSessionState('ai_sortBy', 'relevance')
   const [visibleCols, setVisibleCols] = useSessionState('ai_visibleCols', {
     email: true,
@@ -763,87 +735,31 @@ export default function AISearch() {
     }
   }, [openMenu])
 
-  const [editOpen, setEditOpen] = useState(false)
-  const [editAuthed, setEditAuthed] = useState(false)
-  const [editPin, setEditPin] = useState('')
-  const [editError, setEditError] = useState('')
-  const [editSaving, setEditSaving] = useState(false)
-  const [editForm, setEditForm] = useState({
-    recruiter_name: '',
-    email: '',
-    email2: '',
-    email3: '',
-    email4: '',
-    phone: '',
-    phone2: '',
-    phone3: '',
-    phone4: '',
-    linkedin: '',
-    location: '',
-    specialization: '',
-    notes: '',
-  })
-
-  const [booleanModalOpen, setBooleanModalOpen] = useState(false)
-  const [booleanRole, setBooleanRole] = useState('')
-  const [booleanSkills, setBooleanSkills] = useState('')
-  const [booleanExcluded, setBooleanExcluded] = useState('')
-  const [booleanLocation, setBooleanLocation] = useState('')
-  const [booleanJD, setBooleanJD] = useState('')
-  const [booleanGenerating, setBooleanGenerating] = useState(false)
-  const [booleanResult, setBooleanResult] = useState(null)
-  const [poolModalOpen, setPoolModalOpen] = useState(false)
-
-  const handleGenerateBoolean = async () => {
-    setBooleanGenerating(true)
-    try {
-      const payload = {
-        role: booleanRole.trim() || undefined,
-        required_skills: booleanSkills ? booleanSkills.split(',').map((s) => s.trim()).filter(Boolean) : [],
-        excluded_keywords: booleanExcluded ? booleanExcluded.split(',').map((s) => s.trim()).filter(Boolean) : [],
-        location: booleanLocation.trim() || undefined,
-        job_description: booleanJD.trim() || undefined,
-      }
-      const res = await api.post('/ai/boolean-builder', payload)
-      setBooleanResult(res.data)
-    } catch {
-      setToastMsg('Failed to generate Boolean string')
-    } finally {
-      setBooleanGenerating(false)
-    }
-  }
-
-  const primeEditState = (record) => {
-    setEditError('')
-    setEditPin('')
-    setEditSaving(false)
-    setEditAuthed(false)
-    setEditForm({
-      recruiter_name: record?.recruiter_name || '',
-      email: record?.email || '',
-      email2: record?.email2 || '',
-      email3: record?.email3 || '',
-      email4: record?.email4 || '',
-      phone: record?.phone || '',
-      phone2: record?.phone2 || '',
-      phone3: record?.phone3 || '',
-      phone4: record?.phone4 || '',
-      linkedin: record?.linkedin || '',
-      location: record?.location || '',
-      specialization: record?.specialization || '',
-      notes: record?.notes || '',
-    })
-  }
-
+  const stateResolution = useMemo(() => resolveStateInput(filterState), [filterState])
   const searchCacheRef = useRef(new Map())
 
   useEffect(() => {
     const controller = new AbortController()
     const qClean = query.trim()
     const qLower = qClean.toLowerCase()
-    const hasExtraFilters = Boolean(filterCompany.trim() || filterLocation.trim() || filterSpecialization.trim())
+    const compClean = filterCompany.trim()
+    const stateClean = filterState.trim()
+    const cityClean = filterCity.trim()
 
-    if (qClean.length >= 2 && !hasExtraFilters) {
+    const resolvedStateCode = stateResolution.matched?.code || (stateClean.length === 2 ? stateClean.toUpperCase() : '')
+    const hasFilterBar = Boolean(compClean || stateClean || cityClean)
+
+    if (!hasFilterBar && qClean.length < 2) {
+      setSearchResults([])
+      setTotalResultCount(0)
+      setSelectedId(null)
+      setLoading(false)
+      setError('')
+      setCityFallbackNotice('')
+      return () => controller.abort()
+    }
+
+    if (qClean.length >= 2 && !hasFilterBar) {
       const exactHit = searchCacheRef.current.get(qLower)
       if (exactHit) {
         setSearchResults(exactHit.items)
@@ -851,9 +767,9 @@ export default function AISearch() {
         setSelectedId((prev) => (prev && exactHit.items.some((x) => x.recruiter_id === prev) ? prev : null))
         setLoading(false)
         setError('')
+        setCityFallbackNotice('')
         return () => controller.abort()
       }
-      // Instant client-side prefix guessing from previously fetched prefix results
       for (let len = qLower.length - 1; len >= 2; len -= 1) {
         const prefixHit = searchCacheRef.current.get(qLower.slice(0, len))
         if (prefixHit && prefixHit.items.length > 0) {
@@ -871,17 +787,9 @@ export default function AISearch() {
     }
 
     const t = setTimeout(async () => {
-      if (qClean.length < 2) {
-        setSearchResults([])
-        setTotalResultCount(0)
-        setSelectedId(null)
-        setLoading(false)
-        setError('')
-        return
-      }
-
       setLoading(true)
       setError('')
+      setCityFallbackNotice('')
       const tierOrder = { EXACT: 0, STRONG: 1, FUZZY: 2 }
       const sortAndSet = (rawList, hdrCountVal, cacheIt) => {
         const sorted = [...rawList].sort((a, b) => {
@@ -891,7 +799,7 @@ export default function AISearch() {
         })
         const hdrCount = Number(hdrCountVal)
         const totalCnt = Number.isFinite(hdrCount) && hdrCount >= sorted.length ? hdrCount : sorted.length
-        if (cacheIt && !hasExtraFilters) {
+        if (cacheIt && !hasFilterBar) {
           if (searchCacheRef.current.size > 50) {
             const firstKey = searchCacheRef.current.keys().next().value
             searchCacheRef.current.delete(firstKey)
@@ -905,36 +813,59 @@ export default function AISearch() {
       }
 
       try {
-        // Stage 1: Instant 25-row fast typeahead (skips slow remote DB merge when local cache has matches)
-        if (!hasExtraFilters) {
-          const fastRes = await api.get('/recruiters/search', {
-            params: { q: qClean, limit: 25, fast: true },
-            signal: controller.signal,
-          })
+        if (hasFilterBar) {
+          const listParams = { page: 1, limit: 100 }
+          if (qClean) listParams.search = qClean
+          if (compClean) listParams.company = compClean
+          if (stateClean) listParams.state = resolvedStateCode || stateClean
+          if (cityClean) listParams.city = cityClean
+
+          const res = await api.get('/recruiters/', { params: listParams, signal: controller.signal })
           if (controller.signal.aborted) return
-          const fastList = Array.isArray(fastRes.data) ? fastRes.data : []
-          if (fastList.length > 0) {
-            sortAndSet(fastList, fastRes.headers?.['x-total-count'], false)
-            setLoading(false)
+          const payload = res.data
+          let rawList = Array.isArray(payload) ? payload : (Array.isArray(payload?.results) ? payload.results : [])
+          let totalCnt = Array.isArray(payload) ? rawList.length : (payload?.total_count ?? rawList.length)
+
+          // Smart City-to-State fallback ONLY if no people were found in that specific city
+          if (rawList.length === 0 && cityClean && !resolvedStateCode) {
+            const fallbackState = resolveCityToState(cityClean)
+            if (fallbackState) {
+              const fbParams = { ...listParams, state: fallbackState.code }
+              delete fbParams.city
+              const fbRes = await api.get('/recruiters/', { params: fbParams, signal: controller.signal })
+              if (controller.signal.aborted) return
+              const fbPayload = fbRes.data
+              rawList = Array.isArray(fbPayload) ? fbPayload : (Array.isArray(fbPayload?.results) ? fbPayload.results : [])
+              totalCnt = Array.isArray(fbPayload) ? rawList.length : (fbPayload?.total_count ?? rawList.length)
+              if (rawList.length > 0) {
+                setCityFallbackNotice(`No people found in ${cityClean}. Showing people in ${fallbackState.name} (${fallbackState.code}) instead.`)
+              }
+            }
           }
+
+          sortAndSet(rawList, totalCnt, false)
+          return
         }
 
-        // Stage 2: Full 100-row Postgres-merged result in background
-        const params = { q: qClean, limit: 100 }
-        if (filterCompany.trim()) params.company = filterCompany.trim()
-        if (filterLocation.trim()) params.location = filterLocation.trim()
-        if (filterSpecialization.trim()) params.specialization = filterSpecialization.trim()
+        // Fast typeahead when searching by name/email/company without filter bar
+        const fastRes = await api.get('/recruiters/search', {
+          params: { q: qClean, limit: 25, fast: true },
+          signal: controller.signal,
+        })
+        if (controller.signal.aborted) return
+        const fastList = Array.isArray(fastRes.data) ? fastRes.data : []
+        if (fastList.length > 0) {
+          sortAndSet(fastList, fastRes.headers?.['x-total-count'], false)
+          setLoading(false)
+        }
 
-        const res = await api.get('/recruiters/search', { params, signal: controller.signal })
+        const res = await api.get('/recruiters/search', { params: { q: qClean, limit: 100 }, signal: controller.signal })
         if (controller.signal.aborted) return
         const rawList = Array.isArray(res.data) ? res.data : []
         const sorted = sortAndSet(rawList, res.headers?.['x-total-count'], true)
 
         logAction('SEARCH_RECRUITERS', {
           q: qClean,
-          company: filterCompany.trim() || null,
-          location: filterLocation.trim() || null,
-          specialization: filterSpecialization.trim() || null,
           results: Array.isArray(sorted) ? sorted.length : 0,
           context: 'ai_search',
         })
@@ -952,7 +883,7 @@ export default function AISearch() {
       clearTimeout(t)
       controller.abort()
     }
-  }, [query, filterCompany, filterLocation, filterSpecialization, setSelectedId])
+  }, [query, filterCompany, filterState, filterCity, stateResolution, setSelectedId])
 
   const selectedSummary = useMemo(
     () => searchResults.find((r) => r.recruiter_id === selectedId) || null,
@@ -986,17 +917,9 @@ export default function AISearch() {
 
   const selectedInsight = useMemo(() => buildRecruiterInsight(selected), [selected])
 
-  useEffect(() => {
-    if (editOpen) setEditAuthed(true)
-  }, [editOpen, selected])
-
-  const activeFiltersCount = useMemo(() => {
-    let n = 0
-    if (filterCompany.trim()) n += 1
-    if (filterLocation.trim()) n += 1
-    if (filterSpecialization.trim()) n += 1
-    return n
-  }, [filterCompany, filterLocation, filterSpecialization])
+  const hasSearchOrFilters = Boolean(
+    query.trim() || filterState.trim() || filterCity.trim() || filterCompany.trim()
+  )
 
   const sortedResults = useMemo(() => {
     if (!Array.isArray(searchResults) || searchResults.length === 0) return []
@@ -1038,73 +961,113 @@ export default function AISearch() {
     setError('')
     setLoading(false)
     setFilterCompany('')
-    setFilterLocation('')
-    setFilterSpecialization('')
-    setShowFilters(false)
+    setFilterState('')
+    setFilterCity('')
+    setCityFallbackNotice('')
     setOpenMenu(null)
   }
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 14, height: '100%' }}>
       <SylvaPageHeader
-        eyebrow="Intelligence • Search"
+        eyebrow="Intelligence / Search"
         title="Recruiter Search"
         highlight="Search"
-        actions={
-          <>
-            <SylvaButton type="button" variant="primary" size="sm" icon={Code} onClick={() => setBooleanModalOpen(true)}>
-              Boolean Sourcing
-            </SylvaButton>
-            <SylvaButton
-              type="button"
-              variant="glass"
-              size="sm"
-              icon={FolderPlus}
-              onClick={() => {
-                if (searchResults.length === 0) {
-                  setToastMsg('No search results to save')
-                  setTimeout(() => setToastMsg(''), 2000)
-                  return
-                }
-                setPoolModalOpen(true)
-              }}
-            >
-              Save to Pool
-            </SylvaButton>
-            <button
-              type="button"
-              className="sylva-icon-btn"
-              title="Copy Link"
-              onClick={() => {
-                navigator.clipboard.writeText(window.location.href)
-                setToastMsg('Link copied to clipboard')
-                setTimeout(() => setToastMsg(''), 1800)
-              }}
-            >
-              <Share2 size={15} />
-            </button>
-            <button
-              type="button"
-              className="sylva-icon-btn"
-              title="Export to Excel"
-              onClick={() => exportToExcel(sortedResults, 'AI_Search_Results.xlsx')}
-            >
-              <Download size={15} />
-            </button>
-          </>
-        }
       />
 
-      <NaturalLanguageFilter
-        onApplyFilters={(filters) => {
-          if (filters.company) setFilterCompany(filters.company)
-          if (filters.state) setFilterLocation(filters.state)
-          if (filters.title) setFilterSpecialization(filters.title)
-          if (!query && (filters.title || filters.company)) {
-            setQuery(filters.title || filters.company)
-          }
-        }}
-      />
+      {/* Simple State, City, Company Filtration Bar */}
+      <SylvaCard style={{ padding: '12px 14px' }}>
+        <div
+          style={{
+            display: 'grid',
+            gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 190px), 1fr))',
+            gap: 10,
+            alignItems: 'end',
+          }}
+        >
+          <div style={{ position: 'relative' }}>
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 5 }}>
+              <label style={{ fontSize: 11.5, fontWeight: 700, color: 'var(--text-secondary)' }}>State</label>
+              {stateResolution.matched && (
+                <span style={{ fontSize: 11, fontWeight: 600, color: 'var(--tone-lime-ink)' }}>
+                  {stateResolution.matched.name} ({stateResolution.matched.code})
+                </span>
+              )}
+            </div>
+            <input
+              name="talentops-noautofill-state"
+              autoComplete="off"
+              data-lpignore="true"
+              data-form-type="other"
+              value={filterState}
+              onChange={(e) => setFilterState(e.target.value)}
+              placeholder="Type state (e.g. cal, tx, ny)"
+            />
+            {!stateResolution.matched && stateResolution.candidates.length > 1 && stateResolution.candidates.length <= 5 && (
+              <div style={{ display: 'flex', flexWrap: 'wrap', gap: 4, marginTop: 6 }}>
+                {stateResolution.candidates.map((st) => (
+                  <button
+                    key={st.code}
+                    type="button"
+                    onClick={() => setFilterState(st.name)}
+                    style={{
+                      border: '1px solid var(--card-border)',
+                      background: 'var(--well)',
+                      color: 'var(--text-primary)',
+                      borderRadius: 999,
+                      padding: '2px 8px',
+                      fontSize: 11,
+                      cursor: 'pointer',
+                    }}
+                  >
+                    {st.name} ({st.code})
+                  </button>
+                ))}
+              </div>
+            )}
+          </div>
+
+          <div>
+            <label style={{ display: 'block', fontSize: 11.5, fontWeight: 700, color: 'var(--text-secondary)', marginBottom: 5 }}>City</label>
+            <input
+              name="talentops-noautofill-city"
+              autoComplete="off"
+              data-lpignore="true"
+              data-form-type="other"
+              value={filterCity}
+              onChange={(e) => setFilterCity(e.target.value)}
+              placeholder="City (e.g. Austin, Seattle)"
+            />
+          </div>
+
+          <div>
+            <label style={{ display: 'block', fontSize: 11.5, fontWeight: 700, color: 'var(--text-secondary)', marginBottom: 5 }}>Company</label>
+            <input
+              name="talentops-noautofill-company"
+              autoComplete="off"
+              data-lpignore="true"
+              data-form-type="other"
+              value={filterCompany}
+              onChange={(e) => setFilterCompany(e.target.value)}
+              placeholder="Company (e.g. Robert Half)"
+            />
+          </div>
+
+          {hasSearchOrFilters && (
+            <div>
+              <SylvaButton type="button" variant="glass" onClick={clearAll} style={{ width: '100%', justifyContent: 'center' }}>
+                Clear Filters
+              </SylvaButton>
+            </div>
+          )}
+        </div>
+
+        {cityFallbackNotice && (
+          <div style={{ marginTop: 8, fontSize: 12, color: 'var(--tone-sky-ink)', fontWeight: 600 }}>
+            {cityFallbackNotice}
+          </div>
+        )}
+      </SylvaCard>
 
       <div className="sylva-split-search">
         {/* Search Results Pane */}
@@ -1114,6 +1077,10 @@ export default function AISearch() {
               <div style={{ position: 'relative', flex: 1 }}>
                 <Search size={16} style={{ position: 'absolute', left: 14, top: '50%', transform: 'translateY(-50%)', color: 'var(--text-muted)', pointerEvents: 'none' }} />
                 <input
+                  name="talentops-noautofill-query"
+                  autoComplete="off"
+                  data-lpignore="true"
+                  data-form-type="other"
                   value={query}
                   onChange={(e) => setQuery(e.target.value)}
                   placeholder="Search by name, email, company, title…"
@@ -1124,95 +1091,14 @@ export default function AISearch() {
                 )}
               </div>
 
-              <button
-                type="button"
-                onClick={() => setShowFilters((v) => !v)}
-                title="Filters"
-                className="sylva-icon-btn"
-                style={{
-                  width: 42,
-                  height: 42,
-                  background: showFilters ? 'var(--tone-lime-bg)' : undefined,
-                  color: showFilters ? 'var(--tone-lime-ink)' : undefined,
-                  position: 'relative',
-                }}
-              >
-                <SlidersHorizontal size={16} />
-                {activeFiltersCount > 0 && (
-                  <span
-                    style={{
-                      position: 'absolute',
-                      top: -4,
-                      right: -4,
-                      width: 18,
-                      height: 18,
-                      borderRadius: 999,
-                      background: 'var(--accent)',
-                      color: 'var(--accent-ink)',
-                      fontSize: 10.5,
-                      fontWeight: 700,
-                      display: 'flex',
-                      alignItems: 'center',
-                      justifyContent: 'center',
-                    }}
-                  >
-                    {activeFiltersCount}
-                  </span>
-                )}
-              </button>
-
               <button type="button" onClick={clearAll} title="Clear" className="sylva-icon-btn" style={{ width: 42, height: 42 }}>
                 <X size={16} />
               </button>
             </div>
-
-            {showFilters && (
-              <div
-                style={{
-                  marginTop: 10,
-                  padding: 12,
-                  borderRadius: 'var(--radius-sm)',
-                  border: '1px solid var(--card-border)',
-                  background: 'var(--bg-elevated)',
-                  display: 'grid',
-                  gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 170px), 1fr))',
-                  gap: 10,
-                }}
-              >
-                {[
-                  { label: 'Company', value: filterCompany, onChange: setFilterCompany, placeholder: 'e.g. Acme Staffing' },
-                  { label: 'Location', value: filterLocation, onChange: setFilterLocation, placeholder: 'State (e.g. TX)' },
-                  { label: 'Specialization', value: filterSpecialization, onChange: setFilterSpecialization, placeholder: 'e.g. Java / Data' },
-                ].map((f) => (
-                  <div key={f.label}>
-                    <div style={{ fontSize: 12, fontWeight: 600, color: 'var(--text-secondary)', marginBottom: 5 }}>{f.label}</div>
-                    <input value={f.value} onChange={(e) => f.onChange(e.target.value)} placeholder={f.placeholder} />
-                  </div>
-                ))}
-
-                <div style={{ gridColumn: '1 / -1', display: 'flex', justifyContent: 'flex-end', gap: 8 }}>
-                  <SylvaButton
-                    type="button"
-                    variant="glass"
-                    size="sm"
-                    onClick={() => {
-                      setFilterCompany('')
-                      setFilterLocation('')
-                      setFilterSpecialization('')
-                    }}
-                  >
-                    Reset filters
-                  </SylvaButton>
-                  <SylvaButton type="button" variant="primary" size="sm" onClick={() => setShowFilters(false)}>
-                    Done
-                  </SylvaButton>
-                </div>
-              </div>
-            )}
           </div>
 
           <div style={{ flex: 1, overflow: 'auto' }}>
-            {!query.trim() && !loading && !error && (
+            {!hasSearchOrFilters && !loading && !error && (
               <div style={{ height: '100%', display: 'grid', placeItems: 'center', padding: 24, textAlign: 'center', color: 'var(--text-muted)' }}>
                 <div>
                   <div
@@ -1248,7 +1134,7 @@ export default function AISearch() {
               </div>
             )}
 
-            {query.trim() && !error && (
+            {hasSearchOrFilters && !error && (
               <>
                 <div
                   style={{
@@ -1515,51 +1401,23 @@ export default function AISearch() {
             <div style={{ fontSize: 13, fontWeight: 700, color: 'var(--text-primary)' }}>Recruiter Details</div>
             <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
               {selected && (
-                <>
-                  <SylvaButton
-                    type="button"
-                    variant="glass"
-                    size="sm"
-                    icon={Target}
-                    onClick={() => {
-                      setSelectedCandidateForExplain(selected)
-                      setExplainModalOpen(true)
-                    }}
-                    title="Explain match score decomposition"
-                  >
-                    Why? Breakdown
-                  </SylvaButton>
-                  <button
-                    type="button"
-                    className="sylva-icon-btn"
-                    style={{ width: 32, height: 32 }}
-                    onClick={() => {
-                      try {
-                        sessionStorage.setItem('talentops_active_candidate', JSON.stringify(selected))
-                      } catch {
-                        // ignore storage quota
-                      }
-                      navigate({ to: `/recruiters/${selected.recruiter_id}` })
-                    }}
-                    title="Open full recruiter profile"
-                  >
-                    <ExternalLink size={14} />
-                  </button>
-                </>
+                <button
+                  type="button"
+                  className="sylva-icon-btn"
+                  style={{ width: 32, height: 32 }}
+                  onClick={() => {
+                    try {
+                      sessionStorage.setItem('talentops_active_candidate', JSON.stringify(selected))
+                    } catch {
+                      // ignore storage quota
+                    }
+                    navigate({ to: `/recruiters/${selected.recruiter_id}` })
+                  }}
+                  title="Open full recruiter profile"
+                >
+                  <ExternalLink size={14} />
+                </button>
               )}
-              <button
-                type="button"
-                className="sylva-icon-btn"
-                style={{ width: 32, height: 32 }}
-                onClick={() => {
-                  primeEditState(selected)
-                  setEditOpen(true)
-                }}
-                title={!selected ? 'Select a recruiter to edit' : 'Edit recruiter'}
-                disabled={!selected}
-              >
-                <Pencil size={14} />
-              </button>
               <button
                 type="button"
                 className="sylva-icon-btn"
@@ -1684,20 +1542,10 @@ export default function AISearch() {
                       <div style={{ minWidth: 0, flex: 1 }}>
                         <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
                           <span style={{ fontSize: 17, fontWeight: 700, color: 'var(--text-primary)' }}>{safe(selected.recruiter_name)}</span>
-                          {selected.name_inferred && (
-                            <SylvaBadge tone="sky" title="Last name inferred from verified corporate email format">
-                              Name Inferred
-                            </SylvaBadge>
-                          )}
                           <SourceProvenanceBadge source={selected.data_source} size="xs" detailed={false} />
                         </div>
-                        <div style={{ marginTop: 2, fontSize: 12.5, color: 'var(--text-secondary)', display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
-                          <span>{selected.title || selected.specialization || 'Not available'}</span>
-                          {(selected.title_source || selected.updated_at) && (
-                            <span style={{ fontSize: 10.5, color: 'var(--text-muted)' }}>
-                              ({[selected.title_source && `Source: ${selected.title_source}`, selected.updated_at && `Updated: ${new Date(selected.updated_at).toLocaleDateString()}`].filter(Boolean).join(' · ')})
-                            </span>
-                          )}
+                        <div style={{ marginTop: 2, fontSize: 12.5, color: 'var(--text-secondary)' }}>
+                          {selected.title || selected.specialization || 'Not available'}
                         </div>
                         <div style={{ marginTop: 4, fontSize: 12, color: 'var(--text-muted)', display: 'flex', alignItems: 'center', gap: 6 }}>
                           <Building2 size={13} />
@@ -1709,119 +1557,9 @@ export default function AISearch() {
                         </div>
                       </div>
                     </div>
-
-                    {(() => {
-                      const mb = badgeForMatch(matchTypeFor(selected, query), selected)
-                      return (
-                        <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: 4, flexShrink: 0 }}>
-                          <SylvaBadge tone={mb.tone} icon={Target} title={mb.title}>
-                            {mb.label}
-                          </SylvaBadge>
-                          {(selected?.completeness_score !== undefined && selected?.completeness_score !== null) && (
-                            <span style={{ fontSize: 11.5, fontWeight: 600, color: 'var(--text-muted)' }} title={mb.title}>
-                              Completeness <strong style={{ color: 'var(--tone-lime-ink)' }}>{selected.completeness_score}%</strong>
-                            </span>
-                          )}
-                        </div>
-                      )
-                    })()}
                   </div>
                 )
               })()}
-
-              {/* AI Semantic Match Card */}
-              <div
-                style={{
-                  background: 'var(--bg-elevated)',
-                  border: '1px solid var(--card-border)',
-                  borderRadius: 'var(--radius-sm)',
-                  padding: '12px 14px',
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'space-between',
-                  gap: 12,
-                }}
-              >
-                <div style={{ display: 'flex', alignItems: 'center', gap: 10, flex: 1, minWidth: 0 }}>
-                  <div
-                    style={{
-                      width: 34,
-                      height: 34,
-                      borderRadius: '50%',
-                      background: 'var(--tone-lime-bg)',
-                      color: 'var(--tone-lime-ink)',
-                      display: 'grid',
-                      placeItems: 'center',
-                      flexShrink: 0,
-                    }}
-                  >
-                    <Target size={16} />
-                  </div>
-                  <div style={{ flex: 1, minWidth: 0 }}>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-                      <span style={{ fontSize: 12.5, fontWeight: 700, color: 'var(--text-primary)' }}>Profile Match</span>
-                      <span style={{ fontSize: 12.5, fontWeight: 700, color: 'var(--tone-lime-ink)' }}>{selected?.trust_score || 94}%</span>
-                    </div>
-                    <div style={{ fontSize: 11, color: 'var(--text-muted)', marginTop: 1 }}>
-                      Career Progression: <strong style={{ color: 'var(--text-secondary)' }}>Accelerated</strong>
-                    </div>
-                    <div style={{ width: '100%', height: 5, borderRadius: 999, background: 'var(--pill-bg)', marginTop: 6, overflow: 'hidden' }}>
-                      <div style={{ width: `${selected?.trust_score || 94}%`, height: '100%', borderRadius: 999, background: 'var(--accent)' }} />
-                    </div>
-                  </div>
-                </div>
-                <SylvaButton
-                  type="button"
-                  variant="glass"
-                  size="sm"
-                  icon={Target}
-                  onClick={() => {
-                    setSelectedCandidateForExplain(selected)
-                    setExplainModalOpen(true)
-                  }}
-                >
-                  Breakdown
-                </SylvaButton>
-              </div>
-
-              {/* Action Buttons */}
-              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 145px), 1fr))', gap: 10 }}>
-                <SylvaButton
-                  type="button"
-                  variant="primary"
-                  icon={Briefcase}
-                  onClick={() => {
-                    setIntelligenceWorkspacePerson(selected)
-                    window.dispatchEvent(new CustomEvent('talentops:set-copilot-context', { detail: selected }))
-                  }}
-                  style={{ width: '100%', justifyContent: 'center' }}
-                >
-                  Dossier Workspace
-                </SylvaButton>
-                {(() => {
-                  const emMeta = emailStatusMeta(selected.email_status, selected.is_deliverable)
-                  const outreachDisabled = !selected.email || emMeta.bad || !emMeta.good
-                  return (
-                    <SylvaButton
-                      type="button"
-                      variant="glass"
-                      icon={Send}
-                      disabled={emMeta.bad && !selectedInsight.emails?.some((em) => em && em !== selected.email)}
-                      onClick={() => handleOutreach(selected)}
-                      style={{ width: '100%', justifyContent: 'center' }}
-                      title={
-                        emMeta.bad
-                          ? `Outreach blocked: ${selected.email_validation_reason || emMeta.label}`
-                          : outreachDisabled
-                            ? 'Unverified email — verify before automated outreach'
-                            : 'Open campaign email composer with candidate email pre-filled'
-                      }
-                    >
-                      {emMeta.bad ? 'Email Flagged' : 'Outreach'}
-                    </SylvaButton>
-                  )
-                })()}
-              </div>
 
               {/* Contact Information */}
               <div style={{ border: '1px solid var(--card-border)', borderRadius: 'var(--radius-sm)', padding: 14, background: 'var(--bg-elevated)' }}>
@@ -1861,7 +1599,7 @@ export default function AISearch() {
                             tone={emMeta.tone}
                             title={selected.email_validation_reason || `Email validation status: ${emMeta.label}`}
                           >
-                            {emMeta.bad ? `⚠ ${emMeta.label}` : emMeta.label}
+                            {emMeta.label}
                           </SylvaBadge>
                         )
                       })()}
@@ -2117,20 +1855,7 @@ export default function AISearch() {
                     </div>
                   </div>
 
-                  <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10, marginTop: 4 }}>
-                    <div style={{ border: '1px solid var(--card-border)', borderRadius: 'var(--radius-xs)', padding: '10px 12px', background: 'var(--pill-bg)' }}>
-                      <div style={{ display: 'flex', alignItems: 'center', gap: 5, fontSize: 11.5, fontWeight: 700, color: 'var(--text-primary)' }}>
-                        <CheckCircle2 size={13} style={{ color: 'var(--tone-lime-ink)' }} />
-                        <span>Completeness</span>
-                      </div>
-                      <div style={{ fontSize: 10.5, color: 'var(--text-muted)', marginTop: 2 }}>
-                        {selected?.completeness_score !== undefined && selected?.completeness_score !== null ? `${selected.completeness_score}%` : 'Not available'}
-                      </div>
-                      <div style={{ width: '100%', height: 4, borderRadius: 999, background: 'var(--card-border)', marginTop: 6, overflow: 'hidden' }}>
-                        <div style={{ width: `${selected?.completeness_score ?? 0}%`, height: '100%', borderRadius: 999, background: 'var(--accent)' }} />
-                      </div>
-                    </div>
-
+                  <div style={{ display: 'grid', gridTemplateColumns: '1fr', gap: 10, marginTop: 4 }}>
                     {(() => {
                       const quality = getDataQualitySummary(selected)
                       return (
@@ -2191,6 +1916,81 @@ export default function AISearch() {
                   ) : null}
                 </div>
               </details>
+
+              {/* Deep End: Profile Match + Workspace Actions */}
+              <div
+                style={{
+                  background: 'var(--bg-elevated)',
+                  border: '1px solid var(--card-border)',
+                  borderRadius: 'var(--radius-sm)',
+                  padding: '12px 14px',
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: 10,
+                }}
+              >
+                <div
+                  style={{
+                    width: 34,
+                    height: 34,
+                    borderRadius: '50%',
+                    background: 'var(--tone-lime-bg)',
+                    color: 'var(--tone-lime-ink)',
+                    display: 'grid',
+                    placeItems: 'center',
+                    flexShrink: 0,
+                  }}
+                >
+                  <Target size={16} />
+                </div>
+                <div style={{ flex: 1, minWidth: 0 }}>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+                    <span style={{ fontSize: 12.5, fontWeight: 700, color: 'var(--text-primary)' }}>Profile Match</span>
+                    <span style={{ fontSize: 12.5, fontWeight: 700, color: 'var(--tone-lime-ink)' }}>{selected?.trust_score || 94}%</span>
+                  </div>
+                  <div style={{ width: '100%', height: 5, borderRadius: 999, background: 'var(--pill-bg)', marginTop: 6, overflow: 'hidden' }}>
+                    <div style={{ width: `${selected?.trust_score || 94}%`, height: '100%', borderRadius: 999, background: 'var(--accent)' }} />
+                  </div>
+                </div>
+              </div>
+
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 145px), 1fr))', gap: 10 }}>
+                <SylvaButton
+                  type="button"
+                  variant="primary"
+                  icon={Briefcase}
+                  onClick={() => {
+                    setIntelligenceWorkspacePerson(selected)
+                    window.dispatchEvent(new CustomEvent('talentops:set-copilot-context', { detail: selected }))
+                  }}
+                  style={{ width: '100%', justifyContent: 'center' }}
+                >
+                  Dossier Workspace
+                </SylvaButton>
+                {(() => {
+                  const emMeta = emailStatusMeta(selected.email_status, selected.is_deliverable)
+                  const outreachDisabled = !selected.email || emMeta.bad || !emMeta.good
+                  return (
+                    <SylvaButton
+                      type="button"
+                      variant="glass"
+                      icon={Send}
+                      disabled={emMeta.bad && !selectedInsight.emails?.some((em) => em && em !== selected.email)}
+                      onClick={() => handleOutreach(selected)}
+                      style={{ width: '100%', justifyContent: 'center' }}
+                      title={
+                        emMeta.bad
+                          ? `Outreach blocked: ${selected.email_validation_reason || emMeta.label}`
+                          : outreachDisabled
+                            ? 'Unverified email — verify before automated outreach'
+                            : 'Open campaign email composer with candidate email pre-filled'
+                      }
+                    >
+                      {emMeta.bad ? 'Email Flagged' : 'Outreach'}
+                    </SylvaButton>
+                  )
+                })()}
+              </div>
             </div>
           )}
         </SylvaCard>
@@ -2212,281 +2012,6 @@ export default function AISearch() {
         >
           {toastMsg}
         </div>
-      )}
-
-      {/* Edit Recruiter Dialog */}
-      <SylvaDialog isOpen={editOpen} onClose={() => setEditOpen(false)} maxWidth={620} title="Edit Recruiter">
-        {!editAuthed ? (
-          <div style={{ display: 'grid', gap: 12 }}>
-            <div style={{ fontSize: 12.5, color: 'var(--text-muted)', lineHeight: 1.5 }}>
-              Editing is locked. Enter admin PIN to unlock editing.
-            </div>
-            <div style={{ display: 'flex', gap: 10, alignItems: 'center' }}>
-              <input
-                value={editPin}
-                onChange={(e) => setEditPin(e.target.value)}
-                type="password"
-                placeholder="Admin PIN"
-                autoFocus
-                onKeyDown={(e) => {
-                  if (e.key === 'Enter') {
-                    e.preventDefault()
-                    ;(async () => {
-                      setEditError('')
-                      try {
-                        await login(editPin, true)
-                        setEditAuthed(true)
-                      } catch (err) {
-                        setEditError(getErrorMessage(err, 'Invalid PIN'))
-                      }
-                    })()
-                  }
-                }}
-              />
-              <SylvaButton
-                type="button"
-                variant="primary"
-                icon={LockOpen}
-                onClick={async () => {
-                  setEditError('')
-                  try {
-                    await login(editPin, true)
-                    setEditAuthed(true)
-                  } catch (err) {
-                    setEditError(getErrorMessage(err, 'Invalid PIN'))
-                  }
-                }}
-              >
-                Unlock
-              </SylvaButton>
-            </div>
-            {editError && <div style={{ fontSize: 12, color: 'var(--tone-coral-ink)' }}>{editError}</div>}
-          </div>
-        ) : (
-          <div style={{ display: 'grid', gap: 12 }}>
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 190px), 1fr))', gap: 10 }}>
-              {EDIT_FORM_FIELDS.map(([label, key]) => (
-                <div key={key} style={{ display: 'flex', flexDirection: 'column', gap: 5 }}>
-                  <div style={{ fontSize: 11, fontWeight: 700, color: 'var(--text-muted)', letterSpacing: '0.05em', textTransform: 'uppercase' }}>
-                    {label}
-                  </div>
-                  <input value={editForm[key]} onChange={(e) => setEditForm((p) => ({ ...p, [key]: e.target.value }))} />
-                </div>
-              ))}
-            </div>
-
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 5 }}>
-              <div style={{ fontSize: 11, fontWeight: 700, color: 'var(--text-muted)', letterSpacing: '0.05em', textTransform: 'uppercase' }}>
-                Notes
-              </div>
-              <textarea
-                value={editForm.notes}
-                onChange={(e) => setEditForm((p) => ({ ...p, notes: e.target.value }))}
-                style={{ minHeight: 84, resize: 'vertical' }}
-              />
-            </div>
-
-            {editError && <div style={{ fontSize: 12, color: 'var(--tone-coral-ink)' }}>{editError}</div>}
-
-            <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 10 }}>
-              <SylvaButton type="button" variant="glass" onClick={() => setEditOpen(false)}>
-                Cancel
-              </SylvaButton>
-              <SylvaButton
-                type="button"
-                variant="primary"
-                icon={Save}
-                loading={editSaving}
-                disabled={editSaving || !selected?.recruiter_id}
-                onClick={async () => {
-                  if (!selected?.recruiter_id) return
-                  setEditSaving(true)
-                  setEditError('')
-                  try {
-                    const payload = {
-                      recruiter_name: editForm.recruiter_name || null,
-                      email: editForm.email || null,
-                      email2: editForm.email2 || null,
-                      email3: editForm.email3 || null,
-                      email4: editForm.email4 || null,
-                      phone: editForm.phone || null,
-                      phone2: editForm.phone2 || null,
-                      phone3: editForm.phone3 || null,
-                      phone4: editForm.phone4 || null,
-                      linkedin: editForm.linkedin || null,
-                      location: editForm.location || null,
-                      specialization: editForm.specialization || null,
-                      notes: editForm.notes || null,
-                    }
-                    const { data } = await api.put(`/recruiters/${selected.recruiter_id}`, payload)
-                    setSearchResults((prev) => prev.map((r) => (r.recruiter_id === selected.recruiter_id ? { ...r, ...data } : r)))
-                    setSelectedDetail(data)
-                    setToastMsg('Recruiter updated')
-                    setTimeout(() => setToastMsg(''), 1400)
-                    setEditOpen(false)
-                  } catch (err) {
-                    setEditError(getErrorMessage(err, 'Update failed'))
-                  } finally {
-                    setEditSaving(false)
-                  }
-                }}
-              >
-                {editSaving ? 'Saving…' : 'Save changes'}
-              </SylvaButton>
-            </div>
-          </div>
-        )}
-      </SylvaDialog>
-
-      {/* AI Boolean Query Generator Dialog */}
-      <SylvaDialog
-        isOpen={booleanModalOpen}
-        onClose={() => setBooleanModalOpen(false)}
-        maxWidth={680}
-        title={
-          <span style={{ display: 'inline-flex', alignItems: 'center', gap: 10 }}>
-            <span style={{ width: 32, height: 32, borderRadius: 10, background: 'var(--accent)', color: 'var(--accent-ink)', display: 'inline-flex', alignItems: 'center', justifyContent: 'center' }}>
-              <Code size={16} />
-            </span>
-            <span>Boolean Query Generator</span>
-          </span>
-        }
-        subtitle="Synthesize cross-platform Boolean strings for LinkedIn, Google X-Ray & TalentOps"
-      >
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 190px), 1fr))', gap: 12 }}>
-            <div>
-              <label style={{ fontSize: 11, fontWeight: 700, color: 'var(--text-muted)', textTransform: 'uppercase' }}>Target Role / Title</label>
-              <input
-                type="text"
-                placeholder="e.g. Senior Recruiter, TA Lead"
-                value={booleanRole}
-                onChange={(e) => setBooleanRole(e.target.value)}
-                style={{ marginTop: 4 }}
-              />
-            </div>
-            <div>
-              <label style={{ fontSize: 11, fontWeight: 700, color: 'var(--text-muted)', textTransform: 'uppercase' }}>Location (State / City)</label>
-              <input
-                type="text"
-                placeholder="e.g. CA, Texas, Austin"
-                value={booleanLocation}
-                onChange={(e) => setBooleanLocation(e.target.value)}
-                style={{ marginTop: 4 }}
-              />
-            </div>
-          </div>
-
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 190px), 1fr))', gap: 12 }}>
-            <div>
-              <label style={{ fontSize: 11, fontWeight: 700, color: 'var(--text-muted)', textTransform: 'uppercase' }}>Must-Have Skills (comma-separated)</label>
-              <input
-                type="text"
-                placeholder="e.g. React, TypeScript, GraphQL"
-                value={booleanSkills}
-                onChange={(e) => setBooleanSkills(e.target.value)}
-                style={{ marginTop: 4 }}
-              />
-            </div>
-            <div>
-              <label style={{ fontSize: 11, fontWeight: 700, color: 'var(--text-muted)', textTransform: 'uppercase' }}>Exclude Keywords (comma-separated)</label>
-              <input
-                type="text"
-                placeholder="e.g. Intern, Junior, Entry"
-                value={booleanExcluded}
-                onChange={(e) => setBooleanExcluded(e.target.value)}
-                style={{ marginTop: 4 }}
-              />
-            </div>
-          </div>
-
-          <div>
-            <label style={{ fontSize: 11, fontWeight: 700, color: 'var(--text-muted)', textTransform: 'uppercase' }}>Or Paste Job Description / Notes</label>
-            <textarea
-              rows={3}
-              placeholder="Paste JD to auto-extract skills and target role..."
-              value={booleanJD}
-              onChange={(e) => setBooleanJD(e.target.value)}
-              style={{ marginTop: 4, resize: 'vertical' }}
-            />
-          </div>
-
-          <div style={{ display: 'flex', justifyContent: 'flex-end' }}>
-            <SylvaButton type="button" variant="primary" onClick={handleGenerateBoolean} loading={booleanGenerating} icon={Sparkles}>
-              {booleanGenerating ? 'Generating...' : 'Generate Sourcing Strings'}
-            </SylvaButton>
-          </div>
-
-          {booleanResult && (
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 12, borderTop: '1px solid var(--card-border)', paddingTop: 14 }}>
-              <div style={{ padding: 12, borderRadius: 'var(--radius-sm)', background: 'var(--tone-lime-bg)', border: '1px solid color-mix(in srgb, var(--accent) 40%, transparent)' }}>
-                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 6 }}>
-                  <span style={{ fontSize: 12, fontWeight: 700, color: 'var(--tone-lime-ink)' }}>TalentOps Direct Query</span>
-                  <SylvaButton
-                    type="button"
-                    variant="primary"
-                    size="sm"
-                    onClick={() => {
-                      setQuery(booleanResult.talentops_query)
-                      setBooleanModalOpen(false)
-                    }}
-                  >
-                    Run Search Now
-                  </SylvaButton>
-                </div>
-                <div style={{ fontFamily: 'monospace', fontSize: 12, color: 'var(--text-primary)' }}>{booleanResult.talentops_query}</div>
-              </div>
-
-              <div style={{ padding: 12, borderRadius: 'var(--radius-sm)', background: 'var(--tone-sky-bg)', border: '1px solid color-mix(in srgb, var(--sky) 35%, transparent)' }}>
-                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 6 }}>
-                  <span style={{ fontSize: 12, fontWeight: 700, color: 'var(--tone-sky-ink)' }}>LinkedIn Recruiter Boolean String</span>
-                  <SylvaButton
-                    type="button"
-                    variant="glass"
-                    size="sm"
-                    onClick={() => {
-                      navigator.clipboard.writeText(booleanResult.linkedin_boolean)
-                      setToastMsg('Copied LinkedIn Boolean!')
-                      setTimeout(() => setToastMsg(''), 1400)
-                    }}
-                  >
-                    Copy Boolean
-                  </SylvaButton>
-                </div>
-                <div style={{ fontFamily: 'monospace', fontSize: 11.5, color: 'var(--text-primary)', wordBreak: 'break-all' }}>
-                  {booleanResult.linkedin_boolean}
-                </div>
-              </div>
-
-              <div style={{ padding: 12, borderRadius: 'var(--radius-sm)', background: 'var(--bg-elevated)', border: '1px solid var(--card-border)' }}>
-                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 6 }}>
-                  <span style={{ fontSize: 12, fontWeight: 700, color: 'var(--text-secondary)' }}>Google X-Ray Sourcing String</span>
-                  <a
-                    href={booleanResult.google_xray_url}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="sylva-btn sylva-btn--glass sylva-btn--sm"
-                    style={{ textDecoration: 'none' }}
-                  >
-                    Open Google X-Ray
-                  </a>
-                </div>
-                <div style={{ fontFamily: 'monospace', fontSize: 11.5, color: 'var(--text-primary)', wordBreak: 'break-all' }}>
-                  {booleanResult.google_xray_query}
-                </div>
-              </div>
-            </div>
-          )}
-        </div>
-      </SylvaDialog>
-
-      {poolModalOpen && (
-        <SaveToTalentPoolModal
-          isOpen={poolModalOpen}
-          onClose={() => setPoolModalOpen(false)}
-          recruiterIds={searchResults.map((r) => r.recruiter_id ?? r.id)}
-          onSaved={() => setToastMsg('Candidates saved to Talent Pool!')}
-        />
       )}
 
       {explainModalOpen && selectedCandidateForExplain && (

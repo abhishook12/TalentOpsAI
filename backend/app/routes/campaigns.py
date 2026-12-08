@@ -996,10 +996,29 @@ def enroll_emails(campaign_id: int, payload: EnrollEmailsRequest, db: Session = 
                 ))
         
         if new_recs:
-            db.add_all(new_recs)
-            db.flush()
-            for r in new_recs:
-                rec_by_email[r.email.lower()] = r
+            try:
+                with db.begin_nested():
+                    db.add_all(new_recs)
+                    db.flush()
+                for r in new_recs:
+                    rec_by_email[r.email.lower()] = r
+            except IntegrityError:
+                # Concurrent insert or existing row hidden by case/filter: resolve individually via savepoints
+                for rec_obj in new_recs:
+                    em_lower = rec_obj.email.lower()
+                    existing_one = db.query(Recruiter).filter(func.lower(Recruiter.email) == em_lower).first()
+                    if existing_one:
+                        rec_by_email[em_lower] = existing_one
+                        continue
+                    try:
+                        with db.begin_nested():
+                            db.add(rec_obj)
+                            db.flush()
+                        rec_by_email[em_lower] = rec_obj
+                    except IntegrityError:
+                        existing_one = db.query(Recruiter).filter(func.lower(Recruiter.email) == em_lower).first()
+                        if existing_one:
+                            rec_by_email[em_lower] = existing_one
 
         # 3. Bulk Select Enrollments
         all_rec_ids = [r.recruiter_id for r in rec_by_email.values()]
@@ -2354,10 +2373,29 @@ def api_prepare_preview(campaign_id: int, request: PreparePreviewRequest, db: Se
                 ))
         
         if new_recs:
-            db.add_all(new_recs)
-            db.flush()
-            for r in new_recs:
-                rec_by_email[r.email.lower()] = r
+            try:
+                with db.begin_nested():
+                    db.add_all(new_recs)
+                    db.flush()
+                for r in new_recs:
+                    rec_by_email[r.email.lower()] = r
+            except IntegrityError:
+                # Concurrent insert or existing row hidden by case/filter: resolve individually via savepoints
+                for rec_obj in new_recs:
+                    em_lower = rec_obj.email.lower()
+                    existing_one = db.query(Recruiter).filter(func.lower(Recruiter.email) == em_lower).first()
+                    if existing_one:
+                        rec_by_email[em_lower] = existing_one
+                        continue
+                    try:
+                        with db.begin_nested():
+                            db.add(rec_obj)
+                            db.flush()
+                        rec_by_email[em_lower] = rec_obj
+                    except IntegrityError:
+                        existing_one = db.query(Recruiter).filter(func.lower(Recruiter.email) == em_lower).first()
+                        if existing_one:
+                            rec_by_email[em_lower] = existing_one
 
         all_rec_ids = [r.recruiter_id for r in rec_by_email.values()]
         existing_enrollments = db.query(CampaignRecruiter.recruiter_id).filter(

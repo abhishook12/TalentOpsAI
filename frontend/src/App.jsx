@@ -4,7 +4,6 @@ import Sidebar from './components/Sidebar';
 import UpdateCenter from './components/UpdateCenter';
 import { AuthProvider, useAuth } from './context/AuthContext';
 import Maintenance from './pages/Maintenance';
-import api from './services/api';
 import BombproofErrorBoundary from './components/ui/BombproofErrorBoundary';
 import { AnalyticsProvider } from './context/AnalyticsProvider';
 import { ThemeProvider, useTheme } from './context/ThemeContext';
@@ -36,7 +35,6 @@ import {
 
 const CommandPalette = lazy(() => import('./components/CommandPalette'));
 const AISidePanel = lazy(() => import('./components/ai/AISidePanel'));
-const ProcessLoadModal = lazy(() => import('./components/telemetry/ProcessLoadModal'));
 
 const PAGE_NAMES = {
   '/': 'Overview',
@@ -211,9 +209,6 @@ function AppShell() {
   const [shortcutsOpen, setShortcutsOpen] = useState(false);
 
   const [aiPanelOpen, setAiPanelOpen] = useState(false);
-  const [dbConnected, setDbConnected] = useState(true);
-  const [dbRecordCount, setDbRecordCount] = useState('446k+');
-  const [processModalOpen, setProcessModalOpen] = useState(false);
 
   // Persist sidebar collapsed state
   useEffect(() => {
@@ -248,24 +243,6 @@ function AppShell() {
       window.removeEventListener('talentops:open-copilot', onToggleCopilot);
       window.removeEventListener('talentops:toggle-shortcuts', onToggleShortcuts);
     };
-  }, []);
-
-  useEffect(() => {
-    const controller = new AbortController();
-    Promise.all([
-      api.get('/version', { signal: controller.signal }).catch(() => null),
-      api.get('/health', { signal: controller.signal }).catch(() => null),
-    ]).then(([, healthRes]) => {
-      if (
-        healthRes?.data?.status === 'healthy' ||
-        healthRes?.data?.components?.database?.status === 'healthy'
-      ) {
-        setDbConnected(true);
-        const records = healthRes?.data?.components?.recruiter_store?.records;
-        if (records) setDbRecordCount(`${Math.round(records / 1000)}k+`);
-      }
-    });
-    return () => controller.abort();
   }, []);
 
   // Scroll to top & run subtle Sylva GSAP page entrance on route change
@@ -473,13 +450,6 @@ function AppShell() {
           onToggle={() => setAiPanelOpen(!aiPanelOpen)}
           currentContext={{ name: pageName, path: location.pathname, search: location.search }}
         />
-        {processModalOpen && (
-          <ProcessLoadModal
-            isOpen={processModalOpen}
-            onClose={() => setProcessModalOpen(false)}
-            dbRecordCount={dbRecordCount}
-          />
-        )}
       </Suspense>
 
       <ShortcutsModal isOpen={shortcutsOpen} onClose={() => setShortcutsOpen(false)} />
@@ -611,26 +581,6 @@ function AppShell() {
                 }
               />
 
-              <button
-                type="button"
-                className="sylva-pill-btn"
-                onClick={() => setProcessModalOpen(true)}
-                aria-label="System health and execution metrics"
-                title="System health & engine metrics"
-              >
-                <span
-                  aria-hidden="true"
-                  style={{
-                    width: 7,
-                    height: 7,
-                    borderRadius: '50%',
-                    background: dbConnected ? 'var(--good)' : 'var(--bad)',
-                    boxShadow: dbConnected ? '0 0 8px var(--good)' : '0 0 8px var(--bad)',
-                  }}
-                />
-                <span>{dbRecordCount}</span>
-              </button>
-
               <SylvaIconButton
                 label="TalentOps Copilot"
                 icon={Bot}
@@ -680,18 +630,6 @@ function AppShell() {
               </div>
 
               <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
-                <span className={`sylva-badge ${dbConnected ? 'sylva-badge--lime' : 'sylva-badge--coral'}`} style={{ padding: '2px 9px' }}>
-                  <span
-                    aria-hidden="true"
-                    style={{
-                      width: 6,
-                      height: 6,
-                      borderRadius: '50%',
-                      background: dbConnected ? 'var(--good)' : 'var(--bad)',
-                    }}
-                  />
-                  {dbConnected ? 'Database Connected' : 'Database Reconnecting...'}
-                </span>
                 <span>© {new Date().getFullYear()} TalentOps</span>
               </div>
             </footer>

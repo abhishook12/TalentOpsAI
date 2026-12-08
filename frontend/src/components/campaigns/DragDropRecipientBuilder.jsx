@@ -173,7 +173,8 @@ export default function DragDropRecipientBuilder({ recipients, onChange, onValid
                   placeholder="Search recipients..."
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
-                  className="w-full bg-[var(--bg-page)] border border-[var(--border)] rounded-md py-1.5 pl-8 pr-3 text-xs text-[var(--text-primary)] focus:outline-none focus:border-[var(--brand)]"
+                  style={{ paddingLeft: '34px' }}
+                  className="w-full bg-[var(--bg-page)] border border-[var(--border)] rounded-md py-1.5 pr-3 text-xs text-[var(--text-primary)] focus:outline-none focus:border-[var(--brand)]"
                 />
               </div>
               <div className="relative">

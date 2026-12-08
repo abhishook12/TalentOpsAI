@@ -87,6 +87,7 @@ export default function RichTextComposer({
   signature = ''
 }) {
   const editor = useEditor({
+    immediatelyRender: false,
     extensions: [
       StarterKit,
       Underline,

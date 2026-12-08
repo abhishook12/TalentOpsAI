@@ -1,5 +1,4 @@
 import {
-  Globe,
   Users,
   Sparkles,
   AlertTriangle,
@@ -10,7 +9,6 @@ import {
   Upload,
   Building2,
   BarChart3,
-  ArrowRight,
 } from 'lucide-react';
 import { useMemo, useState, useCallback, useRef } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
@@ -39,11 +37,6 @@ function formatCount(value) {
 
 function percentText(value) {
   return typeof value === 'number' ? `${value}%` : '—';
-}
-
-function formatTime(date) {
-  if (!date) return '—';
-  return date.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' });
 }
 
 function getGreeting() {
@@ -82,7 +75,6 @@ export default function Dashboard() {
   const navigate = useNavigate();
   const { isAdmin, user } = useAuth();
   const queryClient = useQueryClient();
-  const [lastUpdated, setLastUpdated] = useState(() => new Date());
   const [refreshError, setRefreshError] = useState(null);
   const isManualRefreshing = useRef(false);
 
@@ -103,7 +95,6 @@ export default function Dashboard() {
     'dashboard-kpis',
     async () => {
       const res = (await api.get('/analytics/dashboard')).data;
-      setLastUpdated(new Date());
       setRefreshError(null);
       return res;
     },
@@ -178,7 +169,6 @@ export default function Dashboard() {
         queryClient.refetchQueries({ queryKey: ['dashboard-top-companies'] }),
         queryClient.refetchQueries({ queryKey: ['recruiters-by-state'] }),
       ]);
-      setLastUpdated(new Date());
     } catch (err) {
       setRefreshError(getErrorMessage(err, 'Refresh failed. Previous data preserved.'));
     } finally {
@@ -299,7 +289,6 @@ export default function Dashboard() {
         highlightTone="lime"
         actions={
           <>
-            <SylvaBadge tone="neutral">Updated {formatTime(lastUpdated)}</SylvaBadge>
             <SylvaButton
               variant="glass"
               icon={RefreshCw}
@@ -315,65 +304,6 @@ export default function Dashboard() {
           </>
         }
       />
-
-      {isAdmin && (
-        <SylvaCard
-          stagger
-          onClick={() => navigate({ to: '/admin/web-harvest' })}
-          style={{
-            padding: '14px 20px',
-            display: 'flex',
-            flexWrap: 'wrap',
-            alignItems: 'center',
-            justifyContent: 'space-between',
-            gap: 14,
-            cursor: 'pointer',
-            background: 'color-mix(in oklab, var(--lime) 14%, var(--glass))',
-          }}
-        >
-          <div style={{ display: 'flex', alignItems: 'center', gap: 14, minWidth: 0 }}>
-            <div
-              style={{
-                width: 40,
-                height: 40,
-                borderRadius: 14,
-                background: 'var(--glass-2)',
-                border: '1px solid var(--rim)',
-                display: 'grid',
-                placeItems: 'center',
-                color: 'var(--brand)',
-                flexShrink: 0,
-              }}
-            >
-              <Globe size={20} />
-            </div>
-            <div style={{ minWidth: 0 }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
-                <span style={{ fontSize: 14.5, fontWeight: 700, color: 'var(--text)' }}>
-                  WebHarvest Autonomous Discovery Engine
-                </span>
-                <SylvaBadge tone="lime" dot>
-                  24/7 Background Active
-                </SylvaBadge>
-              </div>
-              <div style={{ fontSize: 13, color: 'var(--muted)', marginTop: 2 }}>
-                Server-side crawler discovering & enriching verified corporate contacts into the master catalog.
-              </div>
-            </div>
-          </div>
-          <SylvaButton
-            size="sm"
-            variant="glass"
-            icon={ArrowRight}
-            onClick={(e) => {
-              e.stopPropagation();
-              navigate({ to: '/admin/web-harvest' });
-            }}
-          >
-            Harvesting Center
-          </SylvaButton>
-        </SylvaCard>
-      )}
 
       {refreshError && !hasCoreData && (
         <SylvaCard style={{ padding: 14, borderColor: 'color-mix(in oklab, var(--bad) 40%, transparent)' }}>

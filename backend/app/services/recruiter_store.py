@@ -377,6 +377,42 @@ class RecruiterStore:
         finally:
             self._lock.release()
 
+    def _get_table_columns(self) -> set:
+        """Return cached set of column names in the loaded DuckDB recruiters table."""
+        cols = getattr(self, "_cached_columns", None)
+        if cols is not None:
+            return cols
+        try:
+            with self._lock:
+                if self._conn is not None:
+                    cols = {r[0] for r in self._conn.execute("DESCRIBE recruiters").fetchall()}
+                    self._cached_columns = cols
+                    return cols
+        except Exception:
+            pass
+        return set()
+
+    @staticmethod
+    def _build_seniority_fallback_clause(seniority_level: str) -> Tuple[str, List[str]]:
+        """Map seniority filter to title/specialization LIKE clauses when Parquet lacks seniority_level."""
+        key = seniority_level.strip().lower()
+        keyword_map = {
+            "executive": ["%director%", "%vp%", "%vice president%", "%chief%", "%head of%", "%executive%", "%partner%", "%founder%", "%ceo%", "%cto%", "%cfo%", "%svp%", "%evp%"],
+            "vp_executive": ["%vp%", "%vice president%", "%chief%", "%head of%", "%executive%", "%partner%", "%founder%", "%ceo%", "%cto%", "%cfo%", "%svp%", "%evp%"],
+            "director": ["%director%"],
+            "lead": ["%lead%", "%principal%", "%staff%", "%manager%"],
+            "lead_staff": ["%lead%", "%principal%", "%staff%", "%manager%"],
+            "senior": ["%senior%", "%sr.%", "%sr %"],
+            "campus": ["%campus%", "%entry%", "%associate%", "%coordinator%", "%intern%", "%university%"],
+            "entry": ["%campus%", "%entry%", "%associate%", "%coordinator%", "%intern%", "%university%"],
+        }
+        patterns = keyword_map.get(key)
+        if not patterns:
+            return "", []
+        expr = "LOWER(COALESCE(title, '') || ' ' || COALESCE(specialization, ''))"
+        clause = "(" + " OR ".join([f"{expr} LIKE ?" for _ in patterns]) + ")"
+        return clause, patterns
+
     def release_connection(self):
         """Release open DuckDB file handles before file replacement."""
         with self._lock:
@@ -940,6 +976,7 @@ class RecruiterStore:
         limit: int = 50,
         search: Optional[str] = None,
         state: Optional[str] = None,
+        city: Optional[str] = None,
         metro_hub: Optional[str] = None,
         company_id: Optional[int] = None,
         company_key: Optional[str] = None,
@@ -1016,6 +1053,11 @@ class RecruiterStore:
                 where_clauses.append("UPPER(TRIM(COALESCE(state, ''))) = ?")
                 params.append(st_upper)
 
+        if city and city.strip():
+            city_like = f"%{city.strip().lower()}%"
+            where_clauses.append("(LOWER(COALESCE(normalized_city, '')) LIKE ? OR LOWER(COALESCE(location, '')) LIKE ?)")
+            params.extend([city_like, city_like])
+
         if metro_hub and metro_hub.upper() in METRO_HUBS:
             hub = METRO_HUBS[metro_hub.upper()]
             states_ph = ",".join(["?"] * len(hub["states"]))
@@ -1037,7 +1079,11 @@ class RecruiterStore:
             comp_candidates.append(str(company_name).strip())
 
         if comp_candidates:
-            if len(comp_candidates) == 1:
+            if len(comp_candidates) == 1 and company_name and not company_key and company_id is None:
+                c_like = f"%{comp_candidates[0].lower()}%"
+                where_clauses.append("(LOWER(COALESCE(CAST(company_id AS VARCHAR), '')) LIKE ? OR LOWER(COALESCE(company_name_raw, '')) LIKE ?)")
+                params.extend([c_like, c_like])
+            elif len(comp_candidates) == 1:
                 where_clauses.append("LOWER(COALESCE(CAST(company_id AS VARCHAR), '')) = LOWER(?)")
                 params.append(comp_candidates[0])
             else:
@@ -1054,14 +1100,21 @@ class RecruiterStore:
             params.append(f"%{specialization_sector.lower()}%")
 
         if seniority_level:
-            where_clauses.append("seniority_level = ?")
-            params.append(seniority_level)
+            cols = self._get_table_columns()
+            if "seniority_level" in cols:
+                where_clauses.append("seniority_level = ?")
+                params.append(seniority_level)
+            else:
+                sen_sql, sen_params = self._build_seniority_fallback_clause(seniority_level)
+                if sen_sql:
+                    where_clauses.append(sen_sql)
+                    params.extend(sen_params)
 
-        if timezone_code:
+        if timezone_code and "timezone_code" in self._get_table_columns():
             where_clauses.append("timezone_code = ?")
             params.append(timezone_code.upper())
 
-        if company_scale:
+        if company_scale and "company_scale" in self._get_table_columns():
             where_clauses.append("company_scale = ?")
             params.append(company_scale)
 
@@ -1120,7 +1173,9 @@ class RecruiterStore:
         cur = self._conn.cursor()
         only_comp_and_state = (
             comp_candidates
+            and not (company_name and not company_key and company_id is None)
             and not search
+            and not city
             and not metro_hub
             and not specialization
             and not specialization_sector
@@ -1280,11 +1335,18 @@ class RecruiterStore:
             params.extend([f"%{specialization.lower()}%"] * 3)
 
         if seniority_level:
-            from ..utils.title_normalizer import normalize_seniority_query_param, SENIORITY_LEGACY_MAP
-            gran = normalize_seniority_query_param(seniority_level)
-            leg = SENIORITY_LEGACY_MAP.get(gran, seniority_level)
-            where_parts.append("(seniority_level = ? OR seniority_level = ? OR LOWER(COALESCE(seniority_level, '')) = ?)")
-            params.extend([leg, gran, seniority_level.lower()])
+            cols = self._get_table_columns()
+            if "seniority_level" in cols:
+                from ..utils.title_normalizer import normalize_seniority_query_param, SENIORITY_LEGACY_MAP
+                gran = normalize_seniority_query_param(seniority_level)
+                leg = SENIORITY_LEGACY_MAP.get(gran, seniority_level)
+                where_parts.append("(seniority_level = ? OR seniority_level = ? OR LOWER(COALESCE(seniority_level, '')) = ?)")
+                params.extend([leg, gran, seniority_level.lower()])
+            else:
+                sen_sql, sen_params = self._build_seniority_fallback_clause(seniority_level)
+                if sen_sql:
+                    where_parts.append(sen_sql)
+                    params.extend(sen_params)
 
         where_sql = " AND ".join(where_parts)
 

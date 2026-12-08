@@ -19,18 +19,23 @@ export default function DomainHealthModal({ isOpen, onClose, initialDomain = '' 
       const res = await api.post('/campaigns/inspect-domain-health', { domain });
       if (res.data) {
         setReport(res.data);
-        toast.success(`Domain audit complete for ${res.data.domain}`);
+        toast.success(`Domain audit complete for ${res.data.domain}`, { id: 'domain-audit-ok' });
       }
     } catch (err) {
-      toast.error('Domain inspection failed: ' + (err.response?.data?.detail || err.message));
+      toast.error('Domain inspection failed: ' + (err.response?.data?.detail || err.message), { id: 'domain-audit-err' });
     } finally {
       setLoading(false);
     }
   }, [domain]);
 
+  const didAutoInspectRef = React.useRef(false);
   useEffect(() => {
-    if (isOpen && domain) {
+    if (isOpen && domain && !didAutoInspectRef.current) {
+      didAutoInspectRef.current = true;
       handleInspect();
+    }
+    if (!isOpen) {
+      didAutoInspectRef.current = false;
     }
   }, [isOpen, domain, handleInspect]);
 
@@ -66,13 +71,14 @@ export default function DomainHealthModal({ isOpen, onClose, initialDomain = '' 
         <div className="p-6 border-b border-[var(--card-border)] bg-[var(--card-bg)]">
           <div className="flex gap-2">
             <div className="relative flex-1">
-              <Globe className="w-4 h-4 text-[var(--text-muted)] absolute left-3 top-1/2 -translate-y-1/2" />
+              <Globe className="w-4 h-4 text-[var(--text-muted)] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
               <input
                 type="text"
                 value={domain}
                 onChange={(e) => setDomain(e.target.value)}
                 placeholder="e.g. yourcompany.com or sender@yourcompany.com"
-                className="w-full bg-[var(--well)] border border-[var(--card-border)] rounded-xl pl-9 pr-3 py-2 text-xs text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:outline-none focus:border-[var(--brand)]"
+                style={{ paddingLeft: '38px' }}
+                className="w-full bg-[var(--well)] border border-[var(--card-border)] rounded-xl pr-3 py-2 text-xs text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:outline-none focus:border-[var(--brand)]"
               />
             </div>
             <button

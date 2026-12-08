@@ -16,17 +16,26 @@ export const API = import.meta.env.DEV
   ? (typeof window !== 'undefined' && window.location?.hostname ? `http://${window.location.hostname}:8000` : 'http://127.0.0.1:8000') 
   : resolveApiUrl()
 
-// ── Immediate Backend Warm-Up ──────────────────────────────────────────────
-// Fire a lightweight /ping the instant this module loads (before React mounts).
-// When on Vercel, uses same-origin /api/ping to avoid CORS preflights and edge rate limits.
-if (!import.meta.env.DEV) {
-  const pingUrl = API.startsWith('http') ? `${API}/ping` : `${API}/ping`
-  fetch(pingUrl, { method: 'GET' }).catch(() => {})
+// ── IST Working-Hours Window (Mon–Fri, 07:00–16:30 IST) ───────────────────
+// Keeps Render warm only during the 5 working days between 7:00 AM and 4:30 PM IST.
+// Outside that window (evenings, nights, weekends), Render sleeps naturally.
+export const isWithinIstWorkingHours = (nowMs = Date.now()) => {
+  const istDate = new Date(nowMs + 330 * 60 * 1000)
+  const day = istDate.getUTCDay() // 0 = Sun, 1 = Mon ... 5 = Fri, 6 = Sat
+  if (day < 1 || day > 5) return false
+  const mins = istDate.getUTCHours() * 60 + istDate.getUTCMinutes()
+  return mins >= 7 * 60 && mins <= 16 * 60 + 30
 }
 
-// Keep backend warm only while user is actively using or recently interacted with the site.
-// Render free-tier sleeps after 15m of inactivity. If user has been idle > 25 minutes,
-// let Render sleep naturally to preserve monthly instance hours.
+// ── Immediate Backend Warm-Up ──────────────────────────────────────────────
+// Fire a lightweight /ping the instant this module loads (before React mounts).
+// When on Vercel, uses same-origin /api/ping with cache: 'no-store' to reach Render.
+if (!import.meta.env.DEV && isWithinIstWorkingHours()) {
+  const pingUrl = `${API}/ping`
+  fetch(pingUrl, { method: 'GET', cache: 'no-store' }).catch(() => {})
+}
+
+// Keep backend warm only while user is actively using the site during Mon–Fri 7:00 AM–4:30 PM IST.
 if (typeof window !== 'undefined' && !import.meta.env.DEV) {
   let lastWarmTime = 0
   let lastUserActivity = Date.now()
@@ -43,6 +52,8 @@ if (typeof window !== 'undefined' && !import.meta.env.DEV) {
   window.addEventListener('touchstart', recordActivity, { passive: true })
 
   const warmBackend = () => {
+    // Only ping during 5 working days (Mon–Fri), 7:00 AM–4:30 PM IST
+    if (!isWithinIstWorkingHours()) return
     // Never ping if tab is hidden/minimized
     if (typeof document !== 'undefined' && document.hidden) return
     const now = Date.now()
@@ -51,8 +62,8 @@ if (typeof window !== 'undefined' && !import.meta.env.DEV) {
     // Throttle: at most once every 5 minutes
     if (now - lastWarmTime < 5 * 60 * 1000) return
     lastWarmTime = now
-    const pingUrl = API.startsWith('http') ? `${API}/ping` : `${API}/ping`
-    fetch(pingUrl, { method: 'GET' }).catch(() => {})
+    const pingUrl = `${API}/ping`
+    fetch(pingUrl, { method: 'GET', cache: 'no-store' }).catch(() => {})
   }
 
   // Check every 8 minutes
@@ -265,9 +276,15 @@ async function smartRequest(method, url, data, config = {}) {
         throw error
       }
       if (attempt < maxAttempts && isRetryableError(error)) {
-        const is429 = error?.response?.status === 429
+        const status = error?.response?.status
+        const is429 = status === 429
+        const isWakeUp = status === 502 || status === 503 || status === 504
         const retryAfterSec = error?.response?.headers?.['retry-after']
-        const delay = is429 ? (retryAfterSec ? Math.min(parseInt(retryAfterSec, 10) * 1000, 5000) : 2500) : retryDelayMs
+        const delay = is429
+          ? (retryAfterSec ? Math.min(parseInt(retryAfterSec, 10) * 1000, 5000) : 2500)
+          : isWakeUp
+            ? 4000
+            : retryDelayMs
         await sleep(delay)
         continue
       }

@@ -21,13 +21,13 @@
     {
       "source": "/api/ping",
       "headers": [
-        { "key": "Cache-Control", "value": "public, max-age=60, s-maxage=300" }
+        { "key": "Cache-Control", "value": "no-store, no-cache, must-revalidate, max-age=0" }
       ]
     },
     {
       "source": "/api/health",
       "headers": [
-        { "key": "Cache-Control", "value": "public, max-age=60, s-maxage=300" }
+        { "key": "Cache-Control", "value": "no-store, no-cache, must-revalidate, max-age=0" }
       ]
     },
     {

@@ -554,6 +554,7 @@ export default function Campaigns() {
 
   // ── Send State ────────────────────────────────────────────────────────────────
   const [isSending, setIsSending] = useState(false);
+  const [missingConfirm, setMissingConfirm] = useState(null);
 
   // ── Recipients panel collapsed on mobile ─────────────────────────────────────
   const [recipientsCollapsed, setRecipientsCollapsed] = useState(false);
@@ -1053,7 +1054,7 @@ export default function Campaigns() {
   // ─────────────────────────────────────────────────────────────────────────────
   // Send campaign & Pre-Flight Deliverability Gate
   // ─────────────────────────────────────────────────────────────────────────────
-  const handleSend = useCallback(async () => {
+  const handleSend = useCallback(async (skipMissingCheck = false) => {
     if (isSending) return;
     setSendError(null);
 
@@ -1067,13 +1068,15 @@ export default function Campaigns() {
       toast.error('Mail is not connected. Please connect a Gmail or Outlook account before sending.');
       return;
     }
-    if (!subject.trim()) {
-      toast.error('Subject line is missing. Please enter a subject line before sending.');
-      return;
-    }
-    if (!body.trim() || body.trim().length <= 3) {
-      toast.error('Email message body cannot be empty.');
-      return;
+
+    if (skipMissingCheck !== true) {
+      const missing = [];
+      if (!subject.trim()) missing.push('Subject line is empty');
+      if (!body.trim() || body.trim().length <= 3) missing.push('Message body is empty');
+      if (missing.length > 0) {
+        setMissingConfirm(missing);
+        return;
+      }
     }
 
     setIsSending(true);
@@ -1275,8 +1278,8 @@ export default function Campaigns() {
     toast.success('Saved to Template Library');
   };
 
-  // Send button readiness
-  const localIsReady = Boolean(senderAccountId && validatedRecipients.valid_count > 0 && subject.trim().length > 0 && body.trim().length > 3);
+  // Send button readiness (missing subject/body asks once instead of blocking)
+  const localIsReady = Boolean(senderAccountId && validatedRecipients.valid_count > 0);
   const sendLabel = isSending ? 'Starting...' : 'Send Campaign';
 
   // ─────────────────────────────────────────────────────────────────────────────
@@ -1289,21 +1292,12 @@ export default function Campaigns() {
         {/* Header */}
         <div className="flex items-start justify-between flex-wrap gap-4">
           <div>
-            <h1 style={{ fontSize: 28, fontWeight: 900, letterSpacing: '-0.02em', margin: 0 }}>Campaigns</h1>
-            <p style={{ color: 'var(--text-secondary)', marginTop: 4, fontSize: 14 }}>Outbound email campaigns & delivery monitoring.</p>
+            <h1 style={{ fontSize: 28, fontWeight: 900, letterSpacing: '-0.02em', margin: 0 }}>Mass Mailing</h1>
+            <p style={{ color: 'var(--text-secondary)', marginTop: 4, fontSize: 14 }}>Mass mailing outreach & delivery monitoring.</p>
           </div>
           <div className="flex items-center gap-3">
-            <button onClick={() => setShowDomainHealth(true)} className="sylva-btn sylva-btn--glass sylva-btn--sm">
-              <Activity size={14} /> Domain Health
-            </button>
-            <button onClick={() => setShowSequenceGenerator(true)} className="sylva-btn sylva-btn--glass sylva-btn--sm" style={{ color: 'var(--brand)', borderColor: 'var(--brand-border)' }}>
-              <Zap size={14} /> Sequence
-            </button>
-            <button onClick={() => setShowTemplateLibrary(true)} className="sylva-btn sylva-btn--glass sylva-btn--sm">
-              <Clock size={14} /> Templates
-            </button>
             <button onFocus={warmEditor} onPointerEnter={warmEditor} onClick={() => startNewCampaign()} className="flex items-center gap-2 px-4 py-2 text-sm font-bold rounded-lg bg-[var(--text-primary)] text-[var(--main-bg)] hover:opacity-90 transition-opacity">
-              <Plus size={16} /> New Campaign
+              <Plus size={16} /> New Mass Mailing
             </button>
           </div>
         </div>
@@ -1644,7 +1638,7 @@ export default function Campaigns() {
               initialDomain={fromEmail || 'talentops.ai'}
             />
           )}
-        </React.Suspense>
+      </React.Suspense>
       </div>
     );
   }
@@ -1964,27 +1958,6 @@ export default function Campaigns() {
                       >
                         Bcc {bcc ? `(${bcc.split(/[,;]+/).filter(Boolean).length})` : ''}
                       </button>
-                      <button
-                        type="button"
-                        onClick={() => setIsABTest(!isABTest)}
-                        style={{
-                          fontSize: 11,
-                          fontWeight: 600,
-                          display: 'flex',
-                          alignItems: 'center',
-                          gap: 5,
-                          padding: '3px 9px',
-                          borderRadius: 6,
-                          background: isABTest ? 'var(--brand-bg)' : 'var(--well)',
-                          color: isABTest ? '#a1a1aa' : 'var(--text-muted)',
-                          border: isABTest ? '1px solid var(--brand-border)' : '1px solid var(--card-border)',
-                          cursor: 'pointer',
-                          transition: 'all 0.15s ease'
-                        }}
-                      >
-                        <Sparkles size={12} />
-                        {isABTest ? 'Disable A/B Split' : 'Enable A/B Split Test'}
-                      </button>
                     </div>
                   </div>
 
@@ -2243,7 +2216,7 @@ export default function Campaigns() {
                   <div style={{ flex: 1, background: 'var(--bg-surface)', border: '1px solid var(--card-border)', borderRadius: 6, overflow: 'hidden', minHeight: 280 }}>
                     <React.Suspense fallback={<div style={{ padding: 24, color: 'var(--text-muted)', fontSize: 13, display: 'flex', alignItems: 'center', gap: 8 }}><Loader2 size={14} className="animate-spin" /> Loading editor engine…</div>}>
                       <RichTextComposer content={body} onChange={setBody} placeholder="Write your email here… use {{ variables }} for personalization" />
-                    </React.Suspense>
+      </React.Suspense>
                   </div>
                 </div>
 
@@ -2261,50 +2234,18 @@ export default function Campaigns() {
                     <p style={{ fontSize: 12, color: 'var(--text-muted)', marginTop: 6, fontStyle: 'italic' }}>These will be filled with real recipient data when sent.</p>
                   </div>
                 )}
-                {/* SIGNATURE */}
-                <div>
-                  <label style={{ fontSize: 11, fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.06em', color: 'var(--text-muted)', display: 'block', marginBottom: 6 }}>Signature</label>
-                  <React.Suspense fallback={null}><SignatureManager selectedSignatureId={signatureId} onSelectSignature={setSignatureId} /></React.Suspense>
-                </div>
               </div>
 
-              {/* ── Readiness + Send footer ── */}
-              <div style={{ padding: '12px 20px', borderTop: '1px solid var(--card-border)', background: 'var(--bg-surface)', flexShrink: 0, display: 'flex', flexDirection: 'column', gap: 10 }}>
-                {sendError && (
-                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', background: 'color-mix(in oklab, var(--coral) 14%, transparent)', border: '1px solid color-mix(in oklab, var(--coral) 36%, transparent)', padding: '10px 14px', borderRadius: 10 }}>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                      <AlertCircle size={16} color="var(--bad)" />
-                      <span style={{ fontSize: 13, color: 'var(--bad)', fontWeight: 600 }}>{sendError}</span>
-                    </div>
-                    <button onClick={() => setShowConnectionWizard(true)} className="sylva-btn sylva-btn--danger sylva-btn--sm">Fix Connection</button>
+              {/* ── Send error banner (if any) ── */}
+              {sendError && (
+                <div style={{ padding: '12px 20px', borderTop: '1px solid var(--card-border)', background: 'var(--bg-surface)', flexShrink: 0, display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                    <AlertCircle size={16} color="var(--bad)" />
+                    <span style={{ fontSize: 13, color: 'var(--bad)', fontWeight: 600 }}>{sendError}</span>
                   </div>
-                )}
-                
-                <button
-                  onClick={handleSend}
-                  disabled={isSending}
-                  style={{
-                    width: '100%',
-                    padding: '11px',
-                    borderRadius: 6,
-                    fontSize: 14,
-                    fontWeight: 800,
-                    letterSpacing: '0.02em',
-                    cursor: isSending ? 'not-allowed' : 'pointer',
-                    background: localIsReady ? 'var(--accent)' : 'var(--well)',
-                    color: localIsReady ? 'var(--main-bg)' : 'var(--text-muted)',
-                    border: '1px solid var(--card-border)',
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                    gap: 8,
-                    transition: 'all 0.15s',
-                  }}
-                >
-                  {isSending ? <Loader2 size={15} className="animate-spin" /> : <Zap size={15} />}
-                  {sendLabel}
-                </button>
-              </div>
+                  <button onClick={() => setShowConnectionWizard(true)} className="sylva-btn sylva-btn--danger sylva-btn--sm">Fix Connection</button>
+                </div>
+              )}
             </div>
 
             {/* RIGHT: Recipients Panel (40%) */}
@@ -2320,27 +2261,6 @@ export default function Campaigns() {
                     </span>
                   )}
                 </div>
-                <button
-                  onClick={handleSend}
-                  disabled={isSending}
-                  style={{
-                    display: 'flex',
-                    alignItems: 'center',
-                    gap: 5,
-                    padding: '5px 12px',
-                    borderRadius: 5,
-                    fontSize: 12.5,
-                    fontWeight: 600,
-                    cursor: isSending ? 'not-allowed' : 'pointer',
-                    background: localIsReady ? 'var(--accent)' : 'var(--well-2)',
-                    color: localIsReady ? 'var(--on-accent)' : 'var(--text-muted)',
-                    border: localIsReady ? '1px solid transparent' : '1px solid var(--card-border)',
-                    transition: 'all 0.15s ease',
-                  }}
-                >
-                  {isSending ? <Loader2 size={12} className="animate-spin" /> : <Zap size={12} />}
-                  {sendLabel}
-                </button>
               </div>
 
               {/* Recipient count summary */}
@@ -2389,7 +2309,7 @@ export default function Campaigns() {
                     }
                   }}
                 />
-                </React.Suspense>
+      </React.Suspense>
               </div>
             </div>
           </>
@@ -2501,6 +2421,55 @@ export default function Campaigns() {
             onConfirmLaunch={handleConfirmLaunch}
             isLaunching={isSending}
           />
+        )}
+        {missingConfirm && (
+          <div style={{ position: 'fixed', inset: 0, zIndex: 1000, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 16 }}>
+            <div
+              className="sylva-scrim"
+              style={{ zIndex: 0 }}
+              onClick={() => setMissingConfirm(null)}
+            />
+            <div
+              role="dialog"
+              aria-modal="true"
+              className="sylva-card"
+              style={{ position: 'relative', zIndex: 10, width: '100%', maxWidth: 420, padding: 24, background: 'var(--float, #1f2423)', display: 'flex', flexDirection: 'column', gap: 14 }}
+            >
+              <div style={{ fontSize: 16, fontWeight: 700, color: 'var(--text)' }}>
+                Send without missing details?
+              </div>
+              <div style={{ fontSize: 13.5, color: 'var(--muted)', lineHeight: 1.5 }}>
+                Your email is missing the following:
+                <ul style={{ margin: '8px 0 0 18px', padding: 0, color: 'var(--text)' }}>
+                  {missingConfirm.map((item) => (
+                    <li key={item} style={{ marginBottom: 4 }}>{item}</li>
+                  ))}
+                </ul>
+              </div>
+              <div style={{ fontSize: 12.5, color: 'var(--muted)' }}>
+                Do you still want to send this campaign anyway?
+              </div>
+              <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 10, marginTop: 4 }}>
+                <button
+                  type="button"
+                  onClick={() => setMissingConfirm(null)}
+                  className="sylva-btn sylva-btn--glass"
+                >
+                  Go Back &amp; Add
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setMissingConfirm(null);
+                    handleSend(true);
+                  }}
+                  className="sylva-btn sylva-btn--primary"
+                >
+                  Send Anyway
+                </button>
+              </div>
+            </div>
+          </div>
         )}
       </React.Suspense>
       </div>

@@ -27,8 +27,7 @@ import { Link } from '@tanstack/react-router';
 
 import { useSessionState } from '../hooks/useSessionState';
 import ConnectionWizard, { openOAuthConnectPopup } from '../components/ConnectionWizard';
-import AddScoutModal from '../components/AddScoutModal';
-import AIAutonomySettings from '../components/ai/AIAutonomySettings';
+import ConnectOutlookModal from '../components/ConnectOutlookModal';
 import {
   SylvaBadge,
   SylvaButton,
@@ -46,7 +45,7 @@ export default function Settings() {
   const [accounts, setAccounts] = useState([]);
   const [loadingAccounts, setLoadingAccounts] = useState(true);
   const [showConnectionWizard, setShowConnectionWizard] = useState(false);
-  const [showAddScoutModal, setShowAddScoutModal] = useState(false);
+  const [showLocalOutlookModal, setShowLocalOutlookModal] = useState(false);
   const [deleteTargetId, setDeleteTargetId] = useState(null);
   const [testModalAccount, setTestModalAccount] = useState(null);
   const [testToEmail, setTestToEmail] = useState('');
@@ -228,8 +227,6 @@ export default function Settings() {
     { value: 'notifications', label: 'Notifications', icon: Bell },
     { value: 'security', label: 'Security', icon: Shield },
     { value: 'integrations', label: 'Integrations', icon: Mail },
-    { value: 'extension', label: 'Desktop Scout', icon: Laptop },
-    { value: 'ai_governance', label: 'AI Governance', icon: Zap },
   ];
 
   return (
@@ -734,6 +731,7 @@ export default function Settings() {
                     />
                   ),
                 },
+                { id: 'local_desktop', name: 'Local Desktop Outlook', icon: <Laptop size={18} /> },
               ].map((provider) => (
                 <div
                   key={provider.id}
@@ -766,28 +764,16 @@ export default function Settings() {
                   <SylvaButton
                     size="sm"
                     variant="glass"
-                    onClick={() => openOAuthConnectPopup(provider.id, { onSuccess: fetchAccounts })}
+                    onClick={() =>
+                      provider.id === 'local_desktop'
+                        ? setShowLocalOutlookModal(true)
+                        : openOAuthConnectPopup(provider.id, { onSuccess: fetchAccounts })
+                    }
                   >
                     Connect
                   </SylvaButton>
                 </div>
               ))}
-            </div>
-          </SylvaCard>
-
-          <SylvaCard style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 14, flexWrap: 'wrap' }}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
-              <div style={{ width: 38, height: 38, borderRadius: 12, background: 'var(--well)', display: 'grid', placeItems: 'center', color: 'var(--brand)' }}>
-                <Lock size={17} />
-              </div>
-              <div>
-                <div style={{ fontWeight: 650, color: 'var(--text)', fontSize: 14 }}>
-                  Your credentials are encrypted and stored securely.
-                </div>
-                <div style={{ fontSize: 12.5, color: 'var(--muted)' }}>
-                  You can revoke OAuth or SMTP sender access at any time.
-                </div>
-              </div>
             </div>
           </SylvaCard>
 
@@ -916,84 +902,12 @@ export default function Settings() {
         </SylvaCard>
       )}
 
-      {activeTab === 'extension' && (
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
-          <SylvaCard
-            stagger
-            style={{
-              background: 'color-mix(in oklab, var(--lime) 14%, var(--glass))',
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'space-between',
-              flexWrap: 'wrap',
-              gap: 16,
-            }}
-          >
-            <div style={{ minWidth: 0, flex: '1 1 320px' }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 6, flexWrap: 'wrap' }}>
-                <Laptop size={20} style={{ color: 'var(--brand)' }} />
-                <h2 style={{ margin: 0, fontSize: 18, fontWeight: 700, color: 'var(--text)' }}>
-                  TalentOps Scout Desktop (Windows)
-                </h2>
-                <SylvaBadge tone="lime">v2.14.7 PRODUCTION</SylvaBadge>
-              </div>
-              <p style={{ color: 'var(--muted)', fontSize: 13.5, margin: 0, lineHeight: 1.5 }}>
-                Official desktop client. Operates quietly in the background, extracts recruiter profiles via native OCR, and syncs verified contacts directly to your workspace.
-              </p>
-            </div>
-            <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
-              <SylvaButton
-                variant="primary"
-                icon={Download}
-                onClick={() => {
-                  const downloadUrl =
-                    'https://qpetzpxmuofuepvrqedk.supabase.co/storage/v1/object/public/data-assets/TalentOpsScoutSetup.exe';
-                  const a = document.createElement('a');
-                  a.href = downloadUrl;
-                  a.download = 'TalentOpsScoutSetup.exe';
-                  document.body.appendChild(a);
-                  a.click();
-                  document.body.removeChild(a);
-                  toast.success('Desktop Installer download started!');
-                }}
-              >
-                Download Installer
-              </SylvaButton>
-              <SylvaButton variant="glass" icon={Zap} onClick={() => setShowAddScoutModal(true)}>
-                Pair Device (10m Code)
-              </SylvaButton>
-            </div>
-          </SylvaCard>
-
-          <SylvaCard title="Quick 3-Step Setup" stagger>
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(210px, 1fr))', gap: 12 }}>
-              {[
-                { step: '1. Download Setup', desc: 'Download TalentOpsScoutSetup.exe and complete installation.' },
-                { step: '2. Generate Code', desc: 'Click "Pair Device" above to generate a single-use activation code.' },
-                { step: '3. Background Sync', desc: 'Scout runs from the system tray and streams verified leads continuously.' },
-              ].map((s) => (
-                <div key={s.step} style={{ background: 'var(--well)', border: '1px solid var(--line)', borderRadius: 14, padding: 14 }}>
-                  <div style={{ fontSize: 13.5, fontWeight: 700, color: 'var(--text)', marginBottom: 4 }}>{s.step}</div>
-                  <div style={{ fontSize: 12.5, color: 'var(--muted)' }}>{s.desc}</div>
-                </div>
-              ))}
-            </div>
-            <div style={{ marginTop: 16, paddingTop: 14, borderTop: '1px solid var(--line)', display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 10 }}>
-              <span style={{ fontSize: 12.5, color: 'var(--muted)' }}>
-                Looking for supported platforms, architecture guides, and live telemetry?
-              </span>
-              <Link to="/download-scout" className="sylva-btn sylva-btn--glass sylva-btn--sm" style={{ textDecoration: 'none' }}>
-                <span>Go to Scout Hub</span>
-                <ArrowRight size={14} />
-              </Link>
-            </div>
-          </SylvaCard>
-
-          {showAddScoutModal && <AddScoutModal onClose={() => setShowAddScoutModal(false)} />}
-        </div>
-      )}
-
-      {activeTab === 'ai_governance' && <AIAutonomySettings />}
+      <ConnectOutlookModal
+        isOpen={showLocalOutlookModal}
+        defaultTab="desktop"
+        onClose={() => setShowLocalOutlookModal(false)}
+        onSuccess={fetchAccounts}
+      />
     </div>
   );
 }

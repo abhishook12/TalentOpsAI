@@ -17,7 +17,6 @@ import {
   Radio,
 } from 'lucide-react'
 import api from '../services/api'
-import ScoutNodesPanel from '../components/ScoutNodesPanel'
 import SourceProvenanceBadge from '../components/common/SourceProvenanceBadge'
 
 export default function StagingPipeline() {
@@ -342,28 +341,6 @@ export default function StagingPipeline() {
 
         <button
           type="button"
-          onClick={() => setActiveTab('nodes')}
-          style={{
-            padding: '10px 16px',
-            border: 'none',
-            background: 'none',
-            color: activeTab === 'nodes' ? 'var(--brand)' : 'var(--muted)',
-            fontWeight: activeTab === 'nodes' ? 650 : 500,
-            borderBottom: activeTab === 'nodes' ? '2px solid var(--brand)' : '2px solid transparent',
-            cursor: 'pointer',
-            fontSize: 13.5,
-            display: 'flex',
-            alignItems: 'center',
-            gap: 6,
-            whiteSpace: 'nowrap',
-          }}
-        >
-          <Radio size={14} />
-          Connected Scout Nodes
-        </button>
-
-        <button
-          type="button"
           onClick={() => setActiveTab('review')}
           style={{
             padding: '10px 16px',
@@ -572,11 +549,6 @@ export default function StagingPipeline() {
             </div>
           </div>
         </div>
-      )}
-
-      {/* Tab: Multi-User Connected Scout Nodes Telemetry */}
-      {activeTab === 'nodes' && (
-        <ScoutNodesPanel />
       )}
 
       {/* Tab: Review Queue */}

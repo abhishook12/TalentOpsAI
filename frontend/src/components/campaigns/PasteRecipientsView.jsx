@@ -247,47 +247,11 @@ export default function PasteRecipientsView({ onAddRecipients }) {
   return (
     <div className="flex flex-col h-full bg-[var(--bg-surface)] p-4 relative">
       <div className="mb-3">
-        <div className="flex items-center justify-between">
-          <div className="flex items-center gap-2">
-            <h3 className="text-sm font-semibold text-[var(--text-primary)]">Paste Directly</h3>
-            <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] font-semibold bg-[var(--brand)]/15 text-[var(--brand)] border border-[var(--brand)]/30">
-              <Sparkles size={11} /> Smart Predictor
-            </span>
-          </div>
-          <span className="text-[11px] text-[var(--text-muted)] flex items-center gap-1">
-            <kbd className="px-1 py-0.5 text-[10px] bg-[var(--bg-page)] border border-[var(--border)] rounded font-mono">Tab ↹</kbd> or <kbd className="px-1 py-0.5 text-[10px] bg-[var(--bg-page)] border border-[var(--border)] rounded font-mono">↵ Enter</kbd> to predict
-          </span>
-        </div>
+        <h3 className="text-sm font-semibold text-[var(--text-primary)]">Add Emails</h3>
         <p className="text-xs text-[var(--text-muted)] mt-0.5">
-          Type or paste email addresses. As you type, the engine automatically predicts past recipients.
+          Type or paste email addresses below, or select from the options above.
         </p>
       </div>
-
-      {/* Quick-Add Recent Recipient Chips */}
-      {recentRecipients.length > 0 && (
-        <div className="mb-2.5 flex items-center gap-1.5 overflow-x-auto pb-1 no-scrollbar">
-          <span className="text-[11px] font-medium text-[var(--text-muted)] flex items-center gap-1 whitespace-nowrap">
-            <History size={12} className="text-[var(--brand)]" /> Quick Add:
-          </span>
-          {recentRecipients.slice(0, 5).map((rec, idx) => (
-            <button
-              key={`rec_${rec.email}_${idx}`}
-              type="button"
-              onClick={() => handleQuickAddChip(rec)}
-              className="inline-flex items-center gap-1.5 px-2 py-1 rounded-md text-[11.5px] bg-[var(--well)] hover:bg-[var(--hover-bg)] border border-[var(--card-border)] hover:border-[var(--brand)] text-[var(--text-primary)] transition-all cursor-pointer whitespace-nowrap shadow-xs group"
-              title={`Click to insert ${rec.name} <${rec.email}>`}
-            >
-              <Plus size={11} className="text-[var(--text-muted)] group-hover:text-[var(--brand)]" />
-              <span className="font-medium">{rec.name || rec.email.split('@')[0]}</span>
-              {rec.company && (
-                <span className="text-[10px] text-[var(--text-muted)] border-l border-[var(--border)] pl-1">
-                  {rec.company}
-                </span>
-              )}
-            </button>
-          ))}
-        </div>
-      )}
 
       {/* Main Textarea with Predictive Suggestions Floating Popover */}
       <div className="relative flex-1 flex flex-col min-h-0">

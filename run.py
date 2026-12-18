@@ -36,7 +36,7 @@ def main():
         env = os.environ.copy()
         env["PYTHONPATH"] = WORKSPACE_DIR
         backend_proc = subprocess.Popen(
-            [sys.executable, "-m", "uvicorn", "backend.app.main:app", "--host", "127.0.0.1", "--port", "8000"],
+            [sys.executable, "-m", "uvicorn", "backend.app.main:app", "--host", "0.0.0.0", "--port", "8000"],
             cwd=WORKSPACE_DIR,
             env=env
         )

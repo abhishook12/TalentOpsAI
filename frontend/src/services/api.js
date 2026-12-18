@@ -1,19 +1,35 @@
 import axios from 'axios'
 
+const isLocalHostOrLan = (host) => {
+  if (!host) return false
+  return (
+    host === 'localhost' ||
+    host === '127.0.0.1' ||
+    host.startsWith('192.168.') ||
+    host.startsWith('10.') ||
+    /^172\.(1[6-9]|2\d|3[01])\./.test(host)
+  )
+}
+
 const resolveApiUrl = () => {
   if (typeof window !== 'undefined' && window.location?.hostname) {
-    if (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1') {
-      return `http://${window.location.hostname}:8000`
+    const host = window.location.hostname
+    if (isLocalHostOrLan(host)) {
+      return `http://${host}:8000`
     }
-    if (window.location.hostname.includes('vercel.app')) {
+    if (host.includes('vercel.app') || host.endsWith('.loca.lt') || host.endsWith('.trycloudflare.com')) {
       return '/api'
     }
   }
   return import.meta.env.VITE_API_URL || 'https://talentopsai-1.onrender.com'
 }
 
-export const API = import.meta.env.DEV 
-  ? (typeof window !== 'undefined' && window.location?.hostname ? `http://${window.location.hostname}:8000` : 'http://127.0.0.1:8000') 
+export const API = import.meta.env.DEV
+  ? (typeof window !== 'undefined' && window.location?.hostname
+      ? (isLocalHostOrLan(window.location.hostname)
+          ? `http://${window.location.hostname}:8000`
+          : '/api')
+      : 'http://127.0.0.1:8000')
   : resolveApiUrl()
 
 // ── IST Working-Hours Window (Mon–Fri, 07:00–16:30 IST) ───────────────────

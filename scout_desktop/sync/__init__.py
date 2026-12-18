@@ -1,1 +1,0 @@
-# TalentOps Scout Desktop

@@ -114,25 +114,6 @@ const settingsRoute = createRoute({
   component: lazyComponent(() => import('./pages/Settings')),
 })
 
-const extensionHubRoute = createRoute({
-  getParentRoute: () => rootRoute,
-  path: '/extension',
-  component: lazyComponent(() => import('./pages/ExtensionHub')),
-})
-
-const extensionHubAliasRoute = createRoute({
-  getParentRoute: () => rootRoute,
-  path: '/extension-hub',
-  component: lazyComponent(() => import('./pages/ExtensionHub')),
-})
-
-const downloadScoutRoute = createRoute({
-  getParentRoute: () => rootRoute,
-  path: '/download-scout',
-  component: lazyComponent(() => import('./pages/DownloadScout')),
-})
-
-
 const profileRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: '/profile',
@@ -203,18 +184,6 @@ const trustedDevicesRoute = createRoute({
   component: lazyComponent(() => import('./pages/admin/TrustedDevices')),
 })
 
-const extensionReportRoute = createRoute({
-  getParentRoute: () => adminLayoutRoute,
-  path: '/admin/extension',
-  component: () => <Navigate to="/admin/scout-contributors" replace />,
-})
-
-const scoutContributorsAdminRoute = createRoute({
-  getParentRoute: () => adminLayoutRoute,
-  path: '/admin/scout-contributors',
-  component: lazyComponent(() => import('./pages/ScoutContributors')),
-})
-
 const webHarvestAdminRoute = createRoute({
   getParentRoute: () => adminLayoutRoute,
   path: '/admin/web-harvest',
@@ -226,13 +195,6 @@ const teamsHarvestAdminRoute = createRoute({
   path: '/admin/teams-harvest',
   component: lazyComponent(() => import('./pages/admin/TeamsHarvestAdmin')),
 })
-
-const scoutContributorsRoute = createRoute({
-  getParentRoute: () => rootRoute,
-  path: '/scout/contributors',
-  component: lazyComponent(() => import('./pages/ScoutContributors')),
-})
-
 
 const campaignsRoute = createRoute({
   getParentRoute: () => rootRoute,
@@ -328,10 +290,6 @@ const routeTree = rootRoute.addChildren([
   mailIntelRoute,
   profileRoute,
   settingsRoute,
-  extensionHubRoute,
-  extensionHubAliasRoute,
-  downloadScoutRoute,
-  scoutContributorsRoute,
   mcpRoute,
   adminLayoutRoute.addChildren([
     visitorAnalyticsRoute,
@@ -340,8 +298,6 @@ const routeTree = rootRoute.addChildren([
     systemHealthRoute,
     trustedDevicesRoute,
     intelligenceCenterRoute,
-    extensionReportRoute,
-    scoutContributorsAdminRoute,
     webHarvestAdminRoute,
     teamsHarvestAdminRoute,
   ]),

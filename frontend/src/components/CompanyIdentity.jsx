@@ -109,16 +109,16 @@ export const CompanyIdentity = memo(function CompanyIdentity({
           alt={`${displayName} logo`}
           loading="lazy"
           decoding="async"
-          style={{ 
-            width: size, 
-            height: size, 
+          style={{
+            width: size,
+            height: size,
             minWidth: size,
-            borderRadius: 10, 
+            borderRadius: 8,
             objectFit: 'contain',
-            background: '#ffffff',
-            border: '1px solid var(--card-border)',
+            background: 'transparent',
+            border: 'none',
             flexShrink: 0,
-            padding: 3,
+            padding: 0,
             imageRendering: 'auto'
           }}
           onError={() => {

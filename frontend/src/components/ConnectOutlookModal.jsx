@@ -2,8 +2,8 @@ import React, { useState, useEffect, useRef } from 'react';
 import { Mail, Laptop, Cloud, Key, Loader2, CheckCircle2, AlertCircle, X, ArrowRight } from 'lucide-react';
 import api, { API as API_BASE_URL } from '../services/api';
 
-const ConnectOutlookModal = ({ isOpen, onClose, onSuccess }) => {
-  const [activeTab, setActiveTab] = useState('oauth'); // OAuth popup only
+const ConnectOutlookModal = ({ isOpen, onClose, onSuccess, defaultTab = 'oauth' }) => {
+  const [activeTab, setActiveTab] = useState(defaultTab);
   const [status, setStatus] = useState('idle'); // 'idle', 'connecting', 'verifying', 'success', 'error'
   const [errorMessage, setErrorMessage] = useState('');
   const [successInfo, setSuccessInfo] = useState(null);
@@ -153,6 +153,13 @@ const ConnectOutlookModal = ({ isOpen, onClose, onSuccess }) => {
 
   // Handle Escape key to close
   useEffect(() => {
+    if (isOpen) {
+      setActiveTab(defaultTab);
+      setErrorMessage('');
+    }
+  }, [isOpen, defaultTab]);
+
+  useEffect(() => {
     if (!isOpen) return;
     const handleKeyDown = (e) => {
       if (e.key === 'Escape' && status !== 'connecting' && status !== 'verifying') {
@@ -166,19 +173,20 @@ const ConnectOutlookModal = ({ isOpen, onClose, onSuccess }) => {
   if (!isOpen) return null;
 
   return (
-    <div className="fixed inset-0 z-[100] flex items-center justify-center p-4">
-      <div 
+    <div className="fixed inset-0 z-[1000] flex items-center justify-center p-4">
+      <div
         className="sylva-scrim"
+        style={{ zIndex: 0 }}
         onClick={status !== 'connecting' && status !== 'verifying' ? onClose : undefined}
       />
-      
+
       {/* Modal Box */}
-      <div 
+      <div
         role="dialog"
         aria-modal="true"
         aria-labelledby="connect-outlook-title"
-        className="relative sylva-card w-full max-w-lg overflow-hidden flex flex-col z-10 p-0"
-        style={{ background: 'var(--float)' }}
+        className="relative sylva-card w-full max-w-lg overflow-hidden flex flex-col p-0"
+        style={{ background: 'var(--float, #1f2423)', zIndex: 10 }}
       >
         {/* Header */}
         <div className="px-6 py-4 border-b border-[var(--card-border)] flex items-center justify-between">
@@ -206,16 +214,44 @@ const ConnectOutlookModal = ({ isOpen, onClose, onSuccess }) => {
           )}
         </div>
 
-        {/* Tab Navigation — OAuth Only */}
+        {/* Tab Navigation */}
         {status !== 'connecting' && status !== 'verifying' && status !== 'success' && (
           <div className="flex border-b border-[var(--card-border)] p-1.5 gap-1.5 text-xs font-medium" style={{ background: 'var(--pill-bg)' }}>
             <button
               type="button"
+              onClick={() => { setActiveTab('direct'); setErrorMessage(''); }}
+              className={`flex-1 flex items-center justify-center gap-1.5 py-2 px-2.5 rounded-lg transition-all cursor-pointer ${
+                activeTab === 'direct'
+                  ? 'bg-[var(--bg-elevated)] text-[var(--text-primary)] font-semibold shadow-sm border border-[var(--card-border)]'
+                  : 'text-[var(--text-secondary)] border border-transparent'
+              }`}
+            >
+              <Key size={14} />
+              <span>Direct / Any System</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => { setActiveTab('desktop'); setErrorMessage(''); }}
+              className={`flex-1 flex items-center justify-center gap-1.5 py-2 px-2.5 rounded-lg transition-all cursor-pointer ${
+                activeTab === 'desktop'
+                  ? 'bg-[var(--bg-elevated)] text-[var(--text-primary)] font-semibold shadow-sm border border-[var(--card-border)]'
+                  : 'text-[var(--text-secondary)] border border-transparent'
+              }`}
+            >
+              <Laptop size={14} />
+              <span>Local Desktop</span>
+            </button>
+            <button
+              type="button"
               onClick={() => { setActiveTab('oauth'); setErrorMessage(''); }}
-              className="flex-1 flex items-center justify-center gap-1.5 py-2 px-3 rounded-lg transition-all cursor-pointer bg-[var(--bg-elevated)] text-[var(--text-primary)] font-semibold shadow-sm border border-[var(--card-border)]"
+              className={`flex-1 flex items-center justify-center gap-1.5 py-2 px-2.5 rounded-lg transition-all cursor-pointer ${
+                activeTab === 'oauth'
+                  ? 'bg-[var(--bg-elevated)] text-[var(--text-primary)] font-semibold shadow-sm border border-[var(--card-border)]'
+                  : 'text-[var(--text-secondary)] border border-transparent'
+              }`}
             >
               <Cloud size={14} />
-              <span>Microsoft OAuth Popup</span>
+              <span>Microsoft OAuth</span>
             </button>
           </div>
         )}

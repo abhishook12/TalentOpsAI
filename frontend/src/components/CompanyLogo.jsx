@@ -67,11 +67,11 @@ export function CompanyLogo({ domain, name, logo_url, size = 32, style = {} }) {
       style={{
         width: size,
         height: size,
-        borderRadius: 10,
+        borderRadius: 8,
         objectFit: 'contain',
-        backgroundColor: '#ffffff',
-        border: '1px solid #4b5563',
-        padding: 2,
+        backgroundColor: 'transparent',
+        border: 'none',
+        padding: 0,
         imageRendering: 'auto',
         ...style
       }}

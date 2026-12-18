@@ -169,3 +169,6 @@ teams_extractor/patch_*.py
 
 *.zip
 backend/scratch_*.json
+
+# Portable local tools
+tools/

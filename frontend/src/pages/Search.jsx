@@ -24,6 +24,7 @@ import {
   Database,
   FileText,
   ChevronDown,
+  Eye,
 } from 'lucide-react'
 import api, { API, getErrorMessage, logAction } from '../services/api'
 import { CompanyIdentity } from '../components/CompanyIdentity'
@@ -282,7 +283,15 @@ function extractPhonesFromText(values) {
   return dedupeValues(matches, (value) => value.replace(/[^\d+]/g, ''))
 }
 
-const SearchResultRow = React.memo(function SearchResultRow({ r, active, query, visibleCols, onClick }) {
+const SearchResultRow = React.memo(function SearchResultRow({
+  r,
+  active,
+  query,
+  visibleCols,
+  onClick,
+  isRevealed,
+  onReveal,
+}) {
   const mt = matchTypeFor(r, query)
   const badge = badgeForMatch(mt, r)
   const emMeta = emailStatusMeta(r.email_status, r.is_deliverable)
@@ -298,12 +307,32 @@ const SearchResultRow = React.memo(function SearchResultRow({ r, active, query, 
   const name = (r.company && (r.company.canonical_name || r.company.company_name)) || r.company_name || inferredName
   const logo = (r.company && r.company.logo_url) || r.logo_url
 
-  const extraCount = [
-    r.email2,
-    r.email3,
-    r.email4,
-    ...(Array.isArray(r.all_emails) ? r.all_emails.filter((e) => e && e !== r.email) : []),
-  ].filter(Boolean).length
+  const emailCount = dedupeValues(
+    [
+      r.email,
+      r.email2,
+      r.email3,
+      r.email4,
+      ...(Array.isArray(r.all_emails) ? r.all_emails : []),
+      ...(Array.isArray(r.alternate_emails) ? r.alternate_emails : []),
+    ].filter((e) => e && typeof e === 'string' && e.trim() && e.includes('@') && !e.includes('@noemail') && !e.includes('@unknown')),
+    (v) => v.trim().toLowerCase()
+  ).length
+
+  const phoneCount = dedupeValues(
+    [
+      r.phone,
+      r.phone2,
+      r.phone3,
+      r.phone4,
+      ...(Array.isArray(r.all_phones) ? r.all_phones : []),
+      ...(Array.isArray(r.alternate_phones) ? r.alternate_phones : []),
+    ].filter((p) => p && typeof p === 'string' && p.replace(/[^\d]/g, '').length >= 7),
+    (v) => v.replace(/[^\d+]/g, '')
+  ).length
+
+  const extraCount = Math.max(0, emailCount - 1)
+  const extraPhoneCount = Math.max(0, phoneCount - 1)
 
   const cols = visibleCols || { email: true, phone: true, company: true, match: true }
 
@@ -378,25 +407,95 @@ const SearchResultRow = React.memo(function SearchResultRow({ r, active, query, 
 
         {cols.email && (
           <div style={{ whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', fontSize: 12.5 }}>
-            <div style={{ color: emMeta.bad ? 'var(--tone-coral-ink, #dc2626)' : 'var(--text-primary)' }}>{safe(r.email)}</div>
-            {extraCount > 0 ? (
-              <div style={{ fontSize: 10.5, color: 'var(--text-muted)', marginTop: 2, display: 'inline-flex', alignItems: 'center', gap: 2 }}>
-                +{extraCount} More <ChevronDown size={10} />
+            {!r.email && !r.phone ? (
+              <span style={{ color: 'var(--text-muted)' }}>—</span>
+            ) : isRevealed ? (
+              !r.email ? (
+                <span style={{ color: 'var(--text-muted)' }}>—</span>
+              ) : (
+                <>
+                  <div style={{ color: emMeta.bad ? 'var(--tone-coral-ink, #dc2626)' : 'var(--text-primary)' }}>{safe(r.email)}</div>
+                  {extraCount > 0 ? (
+                    <div style={{ fontSize: 10.5, color: 'var(--text-muted)', marginTop: 2, display: 'inline-flex', alignItems: 'center', gap: 2 }}>
+                      +{extraCount} More <ChevronDown size={10} />
+                    </div>
+                  ) : (
+                    <div
+                      style={{ fontSize: 10.5, color: emMeta.color, fontWeight: 600, marginTop: 2 }}
+                      title={r.email_validation_reason || ''}
+                    >
+                      {emMeta.label}
+                    </div>
+                  )}
+                </>
+              )
+            ) : (
+              <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-start', gap: 3 }}>
+                <span
+                  role="button"
+                  tabIndex={0}
+                  onClick={(e) => {
+                    e.stopPropagation()
+                    if (onReveal) onReveal(r.recruiter_id, r.name)
+                  }}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter' || e.key === ' ') {
+                      e.preventDefault()
+                      e.stopPropagation()
+                      if (onReveal) onReveal(r.recruiter_id, r.name)
+                    }
+                  }}
+                  style={{
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    gap: 5,
+                    padding: '4px 12px',
+                    borderRadius: 8,
+                    background: 'var(--well)',
+                    border: '1px solid var(--card-border)',
+                    color: 'var(--text-primary)',
+                    fontSize: 11.5,
+                    fontWeight: 600,
+                    cursor: 'pointer',
+                  }}
+                  title="Click to reveal email and phone"
+                >
+                  <Eye size={12} style={{ color: 'var(--brand)' }} />
+                  <span>Reveal</span>
+                </span>
+                {emailCount > 0 && (
+                  <span style={{ fontSize: 10.5, color: 'var(--text-muted)', fontWeight: 500, paddingLeft: 2 }}>
+                    {emailCount} {emailCount === 1 ? 'email' : 'emails'}
+                  </span>
+                )}
               </div>
-            ) : r.email ? (
-              <div
-                style={{ fontSize: 10.5, color: emMeta.color, fontWeight: 600, marginTop: 2 }}
-                title={r.email_validation_reason || ''}
-              >
-                {emMeta.label}
-              </div>
-            ) : null}
+            )}
           </div>
         )}
 
         {cols.phone && (
           <div style={{ whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', fontFamily: 'var(--mono)', fontSize: 12 }}>
-            {safe(r.phone)}
+            {phoneCount === 0 && !r.phone ? (
+              <span style={{ color: 'var(--text-muted)' }}>—</span>
+            ) : isRevealed ? (
+              <div>
+                <div>{safe(r.phone)}</div>
+                {extraPhoneCount > 0 && (
+                  <div style={{ fontSize: 10.5, color: 'var(--text-muted)', fontFamily: 'inherit', marginTop: 2 }}>
+                    +{extraPhoneCount} More ({phoneCount} total)
+                  </div>
+                )}
+              </div>
+            ) : (
+              <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-start', gap: 2 }}>
+                <span style={{ color: 'var(--text-muted)', fontSize: 11.5 }}>••••••</span>
+                {phoneCount > 0 && (
+                  <span style={{ fontSize: 10.5, color: 'var(--text-muted)', fontFamily: 'inherit', fontWeight: 500 }}>
+                    {phoneCount} {phoneCount === 1 ? 'number' : 'numbers'}
+                  </span>
+                )}
+              </div>
+            )}
           </div>
         )}
 
@@ -608,6 +707,33 @@ function buildRecruiterInsight(record) {
 
 export default function AISearch() {
   const navigate = useNavigate()
+  const [revealedContacts, setRevealedContacts] = useState({})
+
+  const handleRevealContact = useCallback((recruiterId, recruiterName) => {
+    if (!recruiterId) return
+    setRevealedContacts((prev) => (prev[recruiterId] ? prev : { ...prev, [recruiterId]: true }))
+    try {
+      const raw = localStorage.getItem('talentops_reveal_log')
+      const log = raw ? JSON.parse(raw) : []
+      log.push({
+        recruiter_id: recruiterId,
+        recruiter_name: recruiterName || '',
+        fields: ['email', 'phone'],
+        revealed_at: new Date().toISOString(),
+      })
+      if (log.length > 500) log.splice(0, log.length - 500)
+      localStorage.setItem('talentops_reveal_log', JSON.stringify(log))
+    } catch {
+      // ignore storage errors
+    }
+    try {
+      if (typeof logAction === 'function') {
+        logAction('contact_reveal', { recruiter_id: recruiterId, fields: ['email', 'phone'] })
+      }
+    } catch {
+      // non-blocking
+    }
+  }, [])
 
   const handleOutreach = useCallback((candidate) => {
     if (!candidate) return
@@ -977,14 +1103,42 @@ export default function AISearch() {
 
       {/* Simple State, City, Company Filtration Bar */}
       <SylvaCard style={{ padding: '12px 14px' }}>
-        <div
-          style={{
-            display: 'grid',
-            gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 190px), 1fr))',
-            gap: 10,
-            alignItems: 'end',
-          }}
-        >
+        <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+          <div style={{ position: 'relative', flex: 1 }}>
+            <Search size={16} style={{ position: 'absolute', left: 14, top: '50%', transform: 'translateY(-50%)', color: 'var(--text-muted)', pointerEvents: 'none' }} />
+            <input
+              name="talentops-noautofill-query"
+              autoComplete="off"
+              data-lpignore="true"
+              data-form-type="other"
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+              placeholder="Search by name, email, company, title…"
+              style={{ paddingLeft: 40, paddingRight: 36, height: 42 }}
+            />
+            {loading && (
+              <Loader2 size={16} className="animate-spin" style={{ position: 'absolute', right: 12, top: '50%', transform: 'translateY(-50%)', color: 'var(--tone-lime-ink)' }} />
+            )}
+          </div>
+
+          <button type="button" onClick={clearAll} title="Clear" className="sylva-icon-btn" style={{ width: 42, height: 42 }}>
+            <X size={16} />
+          </button>
+        </div>
+
+        {hasSearchOrFilters && (
+          <>
+            <div
+              style={{
+                display: 'grid',
+                gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 190px), 1fr))',
+                gap: 10,
+                alignItems: 'end',
+                marginTop: 12,
+                paddingTop: 12,
+                borderTop: '1px solid var(--card-border)',
+              }}
+            >
           <div style={{ position: 'relative' }}>
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 5 }}>
               <label style={{ fontSize: 11.5, fontWeight: 700, color: 'var(--text-secondary)' }}>State</label>
@@ -1067,35 +1221,13 @@ export default function AISearch() {
             {cityFallbackNotice}
           </div>
         )}
+          </>
+        )}
       </SylvaCard>
 
       <div className="sylva-split-search">
         {/* Search Results Pane */}
         <SylvaCard style={{ padding: 0, overflow: 'hidden', display: 'flex', flexDirection: 'column', minHeight: 360 }}>
-          <div style={{ padding: 14, borderBottom: '1px solid var(--card-border)' }}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-              <div style={{ position: 'relative', flex: 1 }}>
-                <Search size={16} style={{ position: 'absolute', left: 14, top: '50%', transform: 'translateY(-50%)', color: 'var(--text-muted)', pointerEvents: 'none' }} />
-                <input
-                  name="talentops-noautofill-query"
-                  autoComplete="off"
-                  data-lpignore="true"
-                  data-form-type="other"
-                  value={query}
-                  onChange={(e) => setQuery(e.target.value)}
-                  placeholder="Search by name, email, company, title…"
-                  style={{ paddingLeft: 40, paddingRight: 36, height: 42 }}
-                />
-                {loading && (
-                  <Loader2 size={16} className="animate-spin" style={{ position: 'absolute', right: 12, top: '50%', transform: 'translateY(-50%)', color: 'var(--tone-lime-ink)' }} />
-                )}
-              </div>
-
-              <button type="button" onClick={clearAll} title="Clear" className="sylva-icon-btn" style={{ width: 42, height: 42 }}>
-                <X size={16} />
-              </button>
-            </div>
-          </div>
 
           <div style={{ flex: 1, overflow: 'auto' }}>
             {!hasSearchOrFilters && !loading && !error && (
@@ -1385,6 +1517,8 @@ export default function AISearch() {
                           query={query}
                           visibleCols={visibleCols}
                           onClick={handleRowClick}
+                          isRevealed={Boolean(revealedContacts[r.recruiter_id])}
+                          onReveal={handleRevealContact}
                         />
                       ))}
                     </div>
@@ -1426,8 +1560,8 @@ export default function AISearch() {
                   if (!selected) return
                   const payload = [
                     selected.recruiter_name,
-                    `Emails: ${selectedInsight.emails.join(', ') || safe(selected.email)}`,
-                    `Phones: ${selectedInsight.phones.join(', ') || safe(selected.phone)}`,
+                    `Emails: ${revealedContacts[selected.recruiter_id] ? (selectedInsight.emails.join(', ') || safe(selected.email)) : 'Hidden (click Reveal)'}`,
+                    `Phones: ${revealedContacts[selected.recruiter_id] ? (selectedInsight.phones.join(', ') || safe(selected.phone)) : 'Hidden (click Reveal)'}`,
                     `Company: ${safe(selected.company_name)}`,
                     `Address: ${selectedInsight.address}`,
                   ].join(' | ')
@@ -1521,12 +1655,12 @@ export default function AISearch() {
                               width: 20,
                               height: 20,
                               borderRadius: '50%',
-                              background: '#ffffff',
-                              border: '1px solid var(--card-border)',
+                              background: 'transparent',
+                              border: 'none',
                               display: 'grid',
                               placeItems: 'center',
                               overflow: 'hidden',
-                              padding: 2,
+                              padding: 0,
                             }}
                             title={compName}
                           >
@@ -1631,42 +1765,69 @@ export default function AISearch() {
                       )
                     })()}
                     <div style={{ display: 'grid', gap: 5 }}>
-                      {contactSlots(selectedInsight.emails, selected.email).map((em, idx) =>
-                        em ? (
-                          <div
-                            key={`email-${idx}`}
-                            style={{
-                              display: 'flex',
-                              alignItems: 'center',
-                              justifyContent: 'space-between',
-                              padding: '5px 8px',
-                              borderRadius: 'var(--radius-xs)',
-                              background: 'var(--pill-bg)',
-                              fontSize: 12,
-                              color: idx === 0 && emailStatusMeta(selected.email_status, selected.is_deliverable).bad ? 'var(--tone-coral-ink, #dc2626)' : 'var(--text-primary)',
-                              fontWeight: 600,
-                            }}
-                          >
-                            <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                              {idx + 1}. {em}
-                            </span>
-                            <button
-                              type="button"
-                              onClick={(e) => {
-                                e.stopPropagation()
-                                navigator.clipboard.writeText(em)
-                                setToastMsg(`Copied ${em}`)
+                      {!selected.email && !selectedInsight.emails.length ? (
+                        <div style={{ fontSize: 11.5, color: 'var(--text-muted)', fontStyle: 'italic' }}>Not available</div>
+                      ) : !revealedContacts[selected.recruiter_id] ? (
+                        <button
+                          type="button"
+                          onClick={() => handleRevealContact(selected.recruiter_id, selected.name)}
+                          style={{
+                            display: 'inline-flex',
+                            alignItems: 'center',
+                            justifyContent: 'center',
+                            gap: 6,
+                            padding: '8px 12px',
+                            borderRadius: 'var(--radius-xs)',
+                            background: 'var(--well)',
+                            border: '1px solid var(--card-border)',
+                            color: 'var(--text-primary)',
+                            fontSize: 12,
+                            fontWeight: 600,
+                            cursor: 'pointer',
+                            width: '100%',
+                          }}
+                        >
+                          <Eye size={13} style={{ color: 'var(--brand)' }} />
+                          <span>Reveal Email &amp; Phone</span>
+                        </button>
+                      ) : (
+                        contactSlots(selectedInsight.emails, selected.email).map((em, idx) =>
+                          em ? (
+                            <div
+                              key={`email-${idx}`}
+                              style={{
+                                display: 'flex',
+                                alignItems: 'center',
+                                justifyContent: 'space-between',
+                                padding: '5px 8px',
+                                borderRadius: 'var(--radius-xs)',
+                                background: 'var(--pill-bg)',
+                                fontSize: 12,
+                                color: idx === 0 && emailStatusMeta(selected.email_status, selected.is_deliverable).bad ? 'var(--tone-coral-ink, #dc2626)' : 'var(--text-primary)',
+                                fontWeight: 600,
                               }}
-                              style={{ background: 'transparent', border: 'none', color: 'var(--text-muted)', cursor: 'pointer', padding: 2 }}
-                              title="Copy email"
                             >
-                              <Copy size={13} />
-                            </button>
-                          </div>
-                        ) : (
-                          <div key={`email-${idx}`} style={{ fontSize: 11.5, color: 'var(--text-muted)', fontStyle: 'italic' }}>
-                            Not available
-                          </div>
+                              <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                                {idx + 1}. {em}
+                              </span>
+                              <button
+                                type="button"
+                                onClick={(e) => {
+                                  e.stopPropagation()
+                                  navigator.clipboard.writeText(em)
+                                  setToastMsg(`Copied ${em}`)
+                                }}
+                                style={{ background: 'transparent', border: 'none', color: 'var(--text-muted)', cursor: 'pointer', padding: 2 }}
+                                title="Copy email"
+                              >
+                                <Copy size={13} />
+                              </button>
+                            </div>
+                          ) : (
+                            <div key={`email-${idx}`} style={{ fontSize: 11.5, color: 'var(--text-muted)', fontStyle: 'italic' }}>
+                              Not available
+                            </div>
+                          )
                         )
                       )}
                     </div>
@@ -1677,42 +1838,50 @@ export default function AISearch() {
                       <Phone size={12} /> <span>Phone Numbers</span>
                     </div>
                     <div style={{ display: 'grid', gap: 5 }}>
-                      {contactSlots(selectedInsight.phones, selected.phone).map((ph, idx) =>
-                        ph ? (
-                          <div
-                            key={`phone-${idx}`}
-                            style={{
-                              display: 'flex',
-                              alignItems: 'center',
-                              justifyContent: 'space-between',
-                              padding: '5px 8px',
-                              borderRadius: 'var(--radius-xs)',
-                              background: 'var(--pill-bg)',
-                              fontSize: 12,
-                              color: 'var(--text-primary)',
-                              fontWeight: 600,
-                            }}
-                          >
-                            <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                              {idx + 1}. {ph}
-                            </span>
-                            <button
-                              type="button"
-                              onClick={(e) => {
-                                e.stopPropagation()
-                                navigator.clipboard.writeText(ph)
-                                setToastMsg(`Copied ${ph}`)
+                      {!selected.phone && !selectedInsight.phones.length ? (
+                        <div style={{ fontSize: 11.5, color: 'var(--text-muted)', fontStyle: 'italic' }}>Not available</div>
+                      ) : !revealedContacts[selected.recruiter_id] ? (
+                        <div style={{ fontSize: 12, color: 'var(--text-muted)', padding: '4px 8px' }}>
+                          •••••• (click Reveal above)
+                        </div>
+                      ) : (
+                        contactSlots(selectedInsight.phones, selected.phone).map((ph, idx) =>
+                          ph ? (
+                            <div
+                              key={`phone-${idx}`}
+                              style={{
+                                display: 'flex',
+                                alignItems: 'center',
+                                justifyContent: 'space-between',
+                                padding: '5px 8px',
+                                borderRadius: 'var(--radius-xs)',
+                                background: 'var(--pill-bg)',
+                                fontSize: 12,
+                                color: 'var(--text-primary)',
+                                fontWeight: 600,
                               }}
-                              style={{ background: 'transparent', border: 'none', color: 'var(--text-muted)', cursor: 'pointer', padding: 2 }}
-                              title="Copy phone"
                             >
-                              <Copy size={13} />
-                            </button>
-                          </div>
-                        ) : (
-                          <div key={`phone-${idx}`} style={{ fontSize: 11.5, color: 'var(--text-muted)', fontStyle: 'italic' }}>
-                            Not available
-                          </div>
+                              <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                                {idx + 1}. {ph}
+                              </span>
+                              <button
+                                type="button"
+                                onClick={(e) => {
+                                  e.stopPropagation()
+                                  navigator.clipboard.writeText(ph)
+                                  setToastMsg(`Copied ${ph}`)
+                                }}
+                                style={{ background: 'transparent', border: 'none', color: 'var(--text-muted)', cursor: 'pointer', padding: 2 }}
+                                title="Copy phone"
+                              >
+                                <Copy size={13} />
+                              </button>
+                            </div>
+                          ) : (
+                            <div key={`phone-${idx}`} style={{ fontSize: 11.5, color: 'var(--text-muted)', fontStyle: 'italic' }}>
+                              Not available
+                            </div>
+                          )
                         )
                       )}
                     </div>

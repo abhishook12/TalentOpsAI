@@ -432,42 +432,15 @@ from .routes import domain_health
 app.include_router(domain_health.router)
 from .routes import knowledge
 app.include_router(knowledge.router)
-from .routes import scout_nodes
-app.include_router(scout_nodes.router)
-from .routes import scout_updates
-app.include_router(scout_updates.router)
 from .routes import mcp
 app.include_router(mcp.router)
 from .routes import harness
 app.include_router(harness.router, prefix="/harness", tags=["Platform Automation Harness"])
 app.include_router(harness.router, prefix="/api/harness", tags=["Platform Automation Harness"])
-
-@app.get("/download/scout/windows", tags=["Scout Auto-Update & Fleet"])
-@app.get("/api/download/scout/windows", tags=["Scout Auto-Update & Fleet"])
-def public_download_scout_windows(
-    request: Request,
-    channel: str = "stable",
-    db: Session = Depends(get_db),
-):
-    """
-    Stable Public Download Endpoint: /download/scout/windows
-    Dynamically resolves to the current production release from the database registry.
-    """
-    from .routes.scout_updates import download_latest_installer
-    return download_latest_installer(channel=channel, request=request, db=db)
-
-from .routes import scout_dead_letter
-app.include_router(scout_dead_letter.router)
-from .routes import scout_contributors
-app.include_router(scout_contributors.router)
 from .routes import data_quality
 app.include_router(data_quality.router)
 from .routes import data_intelligence
 app.include_router(data_intelligence.router)
-from .routes import scout_install
-app.include_router(scout_install.router)
-from .routes import scout_learning
-app.include_router(scout_learning.router)
 from .routes import api_keys
 app.include_router(api_keys.router)
 from .routes import outlook_feedback
@@ -763,46 +736,6 @@ async def startup_event():
                 verification_engine.start()
             if ENABLE_DATA_FILLER_ENGINE:
                 data_filler_engine.start()
-
-        # Seed default Scout release if not present (non-blocking)
-        def _seed_scout_release():
-            try:
-                from sqlalchemy.orm import Session as StartupSession
-                from .models.update_models import ScoutRelease
-                from .routes.scout_updates import (
-                    DEFAULT_RELEASE_VERSION,
-                    DEFAULT_DOWNLOAD_URL,
-                    DEFAULT_SHA256,
-                    DEFAULT_SIZE,
-                    DEFAULT_MINIMUM_VERSION,
-                )
-                with StartupSession(engine) as seed_db:
-                    existing_rel = seed_db.query(ScoutRelease).filter(ScoutRelease.version == DEFAULT_RELEASE_VERSION).first()
-                    if not existing_rel:
-                        seed_rel = ScoutRelease(
-                            version=DEFAULT_RELEASE_VERSION,
-                            channel="stable",
-                            minimum_version=DEFAULT_MINIMUM_VERSION,
-                            mandatory=False,
-                            download_url=DEFAULT_DOWNLOAD_URL,
-                            sha256=DEFAULT_SHA256,
-                            size_bytes=DEFAULT_SIZE,
-                            release_notes=f"Official production release of TalentOps Scout Desktop v{DEFAULT_RELEASE_VERSION}.",
-                            status="ACTIVE",
-                            rollout_percentage=100,
-                            is_current=True,
-                            is_public=True,
-                            artifact="TalentOpsScoutSetup.exe",
-                            artifact_url=DEFAULT_DOWNLOAD_URL,
-                            installer_url=DEFAULT_DOWNLOAD_URL,
-                        )
-                        seed_db.add(seed_rel)
-                        seed_db.commit()
-                        logger.info("Successfully seeded canonical Scout release v%s into database.", DEFAULT_RELEASE_VERSION)
-            except Exception as seed_err:
-                logger.warning("Scout release seed check note: %s", seed_err)
-
-        asyncio.create_task(asyncio.to_thread(_seed_scout_release))
 
         # Warm up recruiter store, Directory company index, and OLAP sidecar in background thread (non-blocking)
         def _warm_olap():

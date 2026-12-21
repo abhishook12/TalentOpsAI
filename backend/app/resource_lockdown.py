@@ -18,7 +18,7 @@ MAX_DB_SIZE_MB = 350.0        # 70% of 500 MB Supabase Free Database
 MAX_STORAGE_SIZE_MB = 700.0   # 70% of 1 GB Supabase Free Storage
 MAX_EGRESS_GB = 3.5           # 70% of 5 GB Supabase Free Egress
 _IS_CLOUD_WEB = bool(os.getenv("RENDER") or os.getenv("RENDER_SERVICE_ID"))
-MAX_MEMORY_MB = 358.0 if _IS_CLOUD_WEB else 4096.0  # 70% of 512 MB on Render
+MAX_MEMORY_MB = 460.0 if _IS_CLOUD_WEB else 4096.0  # 90% of 512 MB on Render (prevents false-positive startup locks)
 MAX_GEMINI_RPM = 6000
 
 class ResourceLockdownException(Exception):
@@ -45,7 +45,12 @@ def _get_lockdown_state() -> dict:
     # Auto-heal legacy false-positive lockdowns (e.g., old 1000MB DB limit or 60 RPM Gemini limit)
     if state.get("is_locked"):
         reason_str = str(state.get("reason") or "")
-        if "1000.0 MB" in reason_str or "280.0 MB" in reason_str or "Gemini API rate" in reason_str:
+        if (
+            "1000.0 MB" in reason_str
+            or "280.0 MB" in reason_str
+            or "358.0 MB" in reason_str
+            or "Gemini API rate" in reason_str
+        ):
             state = {"is_locked": False, "reason": None, "timestamp": None, "unlock_until": None}
             try:
                 with open(LOCKDOWN_FILE, "w") as f:
@@ -110,6 +115,13 @@ def check_system_limits():
     process = psutil.Process(os.getpid())
     mem_info = process.memory_info()
     mem_mb = mem_info.rss / 1048576.0
+    if mem_mb >= MAX_MEMORY_MB:
+        try:
+            import gc
+            gc.collect()
+            mem_mb = process.memory_info().rss / 1048576.0
+        except Exception:
+            pass
     if mem_mb >= MAX_MEMORY_MB:
         _set_lockdown_state(True, f"Memory exceeded threshold ({mem_mb:.2f} MB / {MAX_MEMORY_MB} MB limit)")
         return

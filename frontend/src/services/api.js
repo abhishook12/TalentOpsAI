@@ -32,15 +32,18 @@ export const API = import.meta.env.DEV
       : 'http://127.0.0.1:8000')
   : resolveApiUrl()
 
-// ── IST Working-Hours Window (Mon–Fri, 07:00–16:30 IST) ───────────────────
-// Keeps Render warm only during the 5 working days between 7:00 AM and 4:30 PM IST.
-// Outside that window (evenings, nights, weekends), Render sleeps naturally.
+// ── IST Working-Hours Window (Mon–Fri, 18:00–04:00 IST / 6:00 PM–4:00 AM IST) ─
+// Keeps Render warm only during Mon–Fri night shifts (6:00 PM IST to 4:00 AM IST).
+// Outside that window (daytime & weekends), Render sleeps naturally to save free hours.
 export const isWithinIstWorkingHours = (nowMs = Date.now()) => {
   const istDate = new Date(nowMs + 330 * 60 * 1000)
   const day = istDate.getUTCDay() // 0 = Sun, 1 = Mon ... 5 = Fri, 6 = Sat
-  if (day < 1 || day > 5) return false
   const mins = istDate.getUTCHours() * 60 + istDate.getUTCMinutes()
-  return mins >= 7 * 60 && mins <= 16 * 60 + 30
+  // Evening half: Mon–Fri 18:00–23:59 IST
+  if (day >= 1 && day <= 5 && mins >= 18 * 60) return true
+  // Early-morning half: Tue–Sat 00:00–04:00 IST (continuation of Mon–Fri shift)
+  if (day >= 2 && day <= 6 && mins <= 4 * 60) return true
+  return false
 }
 
 // ── Immediate Backend Warm-Up ──────────────────────────────────────────────
@@ -51,7 +54,7 @@ if (!import.meta.env.DEV && isWithinIstWorkingHours()) {
   fetch(pingUrl, { method: 'GET', cache: 'no-store' }).catch(() => {})
 }
 
-// Keep backend warm only while user is actively using the site during Mon–Fri 7:00 AM–4:30 PM IST.
+// Keep backend warm only while user is actively using the site during Mon–Fri 6:00 PM–4:00 AM IST.
 if (typeof window !== 'undefined' && !import.meta.env.DEV) {
   let lastWarmTime = 0
   let lastUserActivity = Date.now()
@@ -68,7 +71,7 @@ if (typeof window !== 'undefined' && !import.meta.env.DEV) {
   window.addEventListener('touchstart', recordActivity, { passive: true })
 
   const warmBackend = () => {
-    // Only ping during 5 working days (Mon–Fri), 7:00 AM–4:30 PM IST
+    // Only ping during 5 working days (Mon–Fri), 6:00 PM–4:00 AM IST
     if (!isWithinIstWorkingHours()) return
     // Never ping if tab is hidden/minimized
     if (typeof document !== 'undefined' && document.hidden) return

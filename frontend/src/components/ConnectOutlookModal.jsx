@@ -25,6 +25,7 @@ const ConnectOutlookModal = ({ isOpen, onClose, onSuccess, defaultTab = 'direct'
 
   // Local desktop state (Windows 1-click)
   const [desktopEmail, setDesktopEmail] = useState('');
+  const [downloadingHelper, setDownloadingHelper] = useState(false);
 
   const windowCheckIntervalRef = useRef(null);
 
@@ -127,6 +128,29 @@ const ConnectOutlookModal = ({ isOpen, onClose, onSuccess, defaultTab = 'direct'
       setStatus('idle');
       const msg = err.response?.data?.detail || err.message || 'Failed to connect to local Outlook application.';
       setErrorMessage(msg);
+    }
+  };
+
+  // Download personalized Outlook Helper zip (scoped 7-day key, no plaintext password)
+  const handleDownloadHelper = async () => {
+    setDownloadingHelper(true);
+    setErrorMessage('');
+    try {
+      const res = await api.get('/bridge/download-helper', { responseType: 'blob' });
+      const blob = new Blob([res.data], { type: 'application/zip' });
+      const url = window.URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = 'TalentOps_Outlook_Bridge.zip';
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      window.URL.revokeObjectURL(url);
+    } catch (err) {
+      const msg = err.response?.data?.detail || 'Could not create your personal helper download. Please make sure you are signed in and try again.';
+      setErrorMessage(msg);
+    } finally {
+      setDownloadingHelper(false);
     }
   };
 
@@ -383,17 +407,17 @@ const ConnectOutlookModal = ({ isOpen, onClose, onSuccess, defaultTab = 'direct'
                       Don&apos;t have your Outlook email password?
                     </div>
                     <p className="text-[11px] text-[var(--text-secondary)] leading-relaxed">
-                      Download our tiny 6 KB Windows helper, unzip, and run <strong className="text-[var(--text-primary)]">start_outlook_bridge.bat</strong> once. Sign in with your TalentOps login — emails send from your real work address and land in your Outlook Sent Items.
+                      Download your tiny 6 KB Windows helper, unzip, and double-click <strong className="text-[var(--text-primary)]">start_outlook_bridge.bat</strong>. No password typing needed — it connects automatically using a safe 7-day key, sends from your real work address, and saves emails in your Outlook Sent Items.
                     </p>
-                    <a
-                      href="/TalentOps_Outlook_Bridge.zip"
-                      download="TalentOps_Outlook_Bridge.zip"
+                    <button
+                      type="button"
+                      onClick={handleDownloadHelper}
+                      disabled={downloadingHelper}
                       className="sylva-btn sylva-btn--glass w-full justify-center"
-                      style={{ textDecoration: 'none' }}
                     >
-                      <Laptop size={15} />
-                      <span>Download Outlook Helper (6 KB)</span>
-                    </a>
+                      {downloadingHelper ? <Loader2 size={15} className="animate-spin" /> : <Laptop size={15} />}
+                      <span>{downloadingHelper ? 'Preparing Your Helper...' : 'Download Outlook Helper (6 KB)'}</span>
+                    </button>
                   </div>
                 </form>
               )}

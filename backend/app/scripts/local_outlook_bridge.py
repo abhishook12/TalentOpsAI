@@ -269,6 +269,18 @@ def main():
     args = parser.parse_args()
 
     base_url = args.api_url.rstrip("/")
+    config_file = os.path.join(os.path.dirname(os.path.abspath(__file__)), ".bridge_config.json")
+    saved_config = {}
+    if os.path.exists(config_file):
+        try:
+            with open(config_file, "r", encoding="utf-8") as f:
+                saved_config = json.load(f) or {}
+        except Exception:
+            saved_config = {}
+
+    if saved_config.get("api_url") and args.api_url == "https://talentopsai-1.onrender.com":
+        base_url = str(saved_config["api_url"]).rstrip("/")
+
     logger.info(f"Starting Local Outlook Bridge v{BRIDGE_VERSION} against {base_url}")
     
     # Start the local API server in a daemon thread
@@ -276,28 +288,28 @@ def main():
     api_thread.start()
     
     state = BridgeState()
+    config_token_used = False
+
+    # Load pre-configured scoped login key (no password stored anywhere)
+    if not args.email and saved_config.get("email"):
+        args.email = str(saved_config["email"]).strip()
+    if saved_config.get("token") and not args.password:
+        state.auth_token = str(saved_config["token"]).strip()
+        config_token_used = True
+        logger.info(f"Auto-connected using your personal helper key for {args.email or 'your account'} (no password needed).")
 
     # Supervisor Loop
     while True:
         try:
             if not state.auth_token:
                 if not args.email:
-                    config_file = os.path.join(os.path.dirname(__file__), ".bridge_config.json")
-                    if os.path.exists(config_file):
-                        try:
-                            with open(config_file, "r") as f:
-                                config = json.load(f)
-                                args.email = config.get("email")
-                        except Exception:
-                            pass
-
-                    if not args.email:
-                        args.email = input("Enter your TalentOps login email: ").strip()
-                        try:
-                            with open(config_file, "w") as f:
-                                json.dump({"email": args.email}, f)
-                        except Exception:
-                            pass
+                    args.email = input("Enter your TalentOps login email: ").strip()
+                    try:
+                        saved_config["email"] = args.email
+                        with open(config_file, "w", encoding="utf-8") as f:
+                            json.dump(saved_config, f)
+                    except Exception:
+                        pass
 
                 if not args.password and sys.stdin.isatty():
                     import getpass
@@ -319,6 +331,15 @@ def main():
 
             if status == "REAUTH":
                 state.auth_token = None
+                if config_token_used:
+                    config_token_used = False
+                    saved_config.pop("token", None)
+                    try:
+                        with open(config_file, "w", encoding="utf-8") as f:
+                            json.dump(saved_config, f)
+                    except Exception:
+                        pass
+                    logger.warning("Your Outlook Helper login key expired. Download a fresh helper from TalentOps Settings, or sign in below.")
                 time.sleep(2)
             elif status == "RESTART_COM":
                 logger.info("Cooling down for 5 seconds before COM restart...")

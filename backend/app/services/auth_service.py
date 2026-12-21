@@ -198,6 +198,13 @@ def get_current_user_from_request(request: Request, db: Session = Depends(get_db
     print(f"CACHE MISS for token {token[:10]}...")
     try:
         payload = jwt.decode(token, SECRET_KEY, algorithms=[ALGORITHM])
+        if payload.get("scope") == "outlook_bridge":
+            req_path = (request.url.path or "").lower()
+            if not (req_path.startswith("/bridge/") or req_path.startswith("/api/bridge/")):
+                raise HTTPException(
+                    status_code=status.HTTP_403_FORBIDDEN,
+                    detail="Outlook Helper key is only valid for bridge routes",
+                )
         user_id = payload.get("sub")
         if user_id is None:
             if payload.get("role") in ("admin", "superadmin"):

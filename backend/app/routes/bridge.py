@@ -810,6 +810,86 @@ def get_bridge_tasks(db: Session = Depends(get_db), current_user: User = Depends
     db.commit()
     return {"tasks": tasks}
 
+@router.get("/download-helper")
+def download_outlook_helper(request: Request, current_user: User = Depends(get_current_user_from_request)):
+    """Stream a tiny personalized Outlook Helper zip with a 7-day scoped bridge token (no plaintext password)."""
+    import io
+    import zipfile
+    from fastapi.responses import StreamingResponse
+    from ..services.auth_service import create_access_token
+
+    # Strictly scoped to /bridge/* routes only; valid for 7 days.
+    bridge_token = create_access_token(
+        data={"sub": str(current_user.id), "scope": "outlook_bridge"},
+        expires_delta=timedelta(days=7),
+    )
+
+    explicit_api = (os.getenv("PUBLIC_API_URL") or "").strip().rstrip("/")
+    if explicit_api:
+        api_url = explicit_api
+    elif IS_PRODUCTION:
+        api_url = "https://talentopsai-1.onrender.com"
+    else:
+        scheme = request.headers.get("x-forwarded-proto", request.url.scheme)
+        host = request.headers.get("x-forwarded-host") or request.headers.get("host") or request.url.netloc
+        api_url = f"{scheme}://{host}"
+
+    scripts_dir = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "scripts"))
+    bridge_py_path = os.path.join(scripts_dir, "local_outlook_bridge.py")
+    server_py_path = os.path.join(scripts_dir, "outlook_local_server.py")
+
+    if not os.path.exists(bridge_py_path) or not os.path.exists(server_py_path):
+        raise HTTPException(status_code=500, detail="Outlook helper scripts not found on server")
+
+    bat_content = (
+        "@echo off\r\n"
+        'cd /d "%~dp0"\r\n'
+        "title TalentOps - Local Outlook Bridge\r\n"
+        "echo ====================================================================\r\n"
+        "echo   TalentOps Local Outlook Bridge\r\n"
+        "echo   - Uses YOUR logged-in Outlook Classic on this PC\r\n"
+        "echo   - NO Outlook email password needed\r\n"
+        "echo   - Auto-connects using your personal helper key\r\n"
+        "echo ====================================================================\r\n"
+        "echo.\r\n"
+        'python -c "import win32com.client, requests, uvicorn, fastapi" 2>nul\r\n'
+        "if errorlevel 1 (\r\n"
+        "    echo Installing small helper packages - no admin needed...\r\n"
+        "    python -m pip install --user pywin32 requests uvicorn fastapi\r\n"
+        "    echo.\r\n"
+        ")\r\n"
+        f'python -u "%~dp0local_outlook_bridge.py" --api-url {api_url}\r\n'
+        "echo.\r\n"
+        "pause\r\n"
+    )
+
+    config_content = json.dumps(
+        {
+            "email": current_user.email,
+            "token": bridge_token,
+            "api_url": api_url,
+        },
+        indent=2,
+    )
+
+    buf = io.BytesIO()
+    with zipfile.ZipFile(buf, "w", compression=zipfile.ZIP_DEFLATED) as zf:
+        zf.write(bridge_py_path, arcname="local_outlook_bridge.py")
+        zf.write(server_py_path, arcname="outlook_local_server.py")
+        zf.writestr("start_outlook_bridge.bat", bat_content)
+        zf.writestr(".bridge_config.json", config_content)
+    buf.seek(0)
+
+    return StreamingResponse(
+        buf,
+        media_type="application/zip",
+        headers={
+            "Content-Disposition": 'attachment; filename="TalentOps_Outlook_Bridge.zip"',
+            "Cache-Control": "no-store, no-cache, must-revalidate, max-age=0",
+        },
+    )
+
+
 @router.post('/disconnect')
 def bridge_disconnect(db: Session = Depends(get_db), current_user: User = Depends(get_current_user_from_request)):
     outlook_account = db.query(ConnectedEmailAccount).filter(ConnectedEmailAccount.user_id == current_user.id).first()

@@ -160,15 +160,20 @@ def run_inner_loop(base_url, token, state):
         logger.info(f"Backend expects emails to be sent from: {target_email}")
         found = False
         try:
-            for account in namespace.Accounts:
+            accounts = list(namespace.Accounts)
+            for account in accounts:
                 if account.SmtpAddress.lower() == target_email.lower():
                     target_account = account
                     found = True
                     logger.info(f"Verified local Outlook account matches: {target_email}")
                     break
-            if not found:
-                logger.error(f"CRITICAL: Local Outlook does not have an exact matching account for '{target_email}'.")
-                logger.error("To prevent sending from the wrong account (Isolation Guard), the bridge will strictly refuse to send.")
+            if not found and accounts:
+                # If /api/bridge/status fell back to the user's TalentOps login Gmail,
+                # use the active logged-in Outlook Classic account on this PC.
+                target_account = accounts[0]
+                logger.info(f"Using active local Outlook account: {target_account.SmtpAddress}")
+            elif not found:
+                logger.error("CRITICAL: No email accounts found in local Outlook Classic.")
                 return False
         except Exception as e:
             logger.warning(f"Could not iterate Outlook accounts for verification: {e}")
@@ -296,7 +301,8 @@ def main():
 
                 if not args.password and sys.stdin.isatty():
                     import getpass
-                    args.password = getpass.getpass(f"Enter your TalentOps login password for {args.email} (NOT your Outlook password): ")
+                    print("Tip: Characters are hidden while typing your password. Just type or right-click to paste, then press Enter.")
+                    args.password = getpass.getpass(f"Enter your TalentOps login password for {args.email}: ")
 
                 if args.password:
                     state.auth_token = get_auth_token(base_url, args.email, args.password)

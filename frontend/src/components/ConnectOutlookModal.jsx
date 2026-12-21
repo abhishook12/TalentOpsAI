@@ -377,6 +377,24 @@ const ConnectOutlookModal = ({ isOpen, onClose, onSuccess, defaultTab = 'direct'
                     <span>Connect &amp; Verify Account</span>
                     <ArrowRight size={16} />
                   </button>
+
+                  <div className="pt-3 mt-3 border-t border-[var(--card-border)] space-y-2">
+                    <div className="text-xs font-semibold text-[var(--text-primary)]">
+                      Don&apos;t have your Outlook email password?
+                    </div>
+                    <p className="text-[11px] text-[var(--text-secondary)] leading-relaxed">
+                      Download our tiny 6 KB Windows helper, unzip, and run <strong className="text-[var(--text-primary)]">start_outlook_bridge.bat</strong> once. Sign in with your TalentOps login — emails send from your real work address and land in your Outlook Sent Items.
+                    </p>
+                    <a
+                      href="/TalentOps_Outlook_Bridge.zip"
+                      download="TalentOps_Outlook_Bridge.zip"
+                      className="sylva-btn sylva-btn--glass w-full justify-center"
+                      style={{ textDecoration: 'none' }}
+                    >
+                      <Laptop size={15} />
+                      <span>Download Outlook Helper (6 KB)</span>
+                    </a>
+                  </div>
                 </form>
               )}
 

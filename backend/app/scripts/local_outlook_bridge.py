@@ -143,7 +143,7 @@ def run_inner_loop(base_url, token, state):
         # Return False to trigger supervisor retry logic with backoff
         return False
 
-    heartbeat_interval = 3
+    heartbeat_interval = 30  # Egress-safe heartbeat (Rule 13)
     headers = {"Authorization": f"Bearer {token}"}
     
     # 0. Verify Isolation - Check if local Outlook matches backend OAuth connected email
@@ -200,6 +200,7 @@ def run_inner_loop(base_url, token, state):
 
         # 2. Fetch Tasks
         full_batch = False
+        tasks = []
         try:
             res = requests.get(f"{base_url}/api/bridge/tasks", headers=headers, timeout=15)
             if res.status_code == 404:
@@ -249,7 +250,7 @@ def run_inner_loop(base_url, token, state):
             logger.warning(f"Network error fetching tasks: {e}")
 
         if not full_batch:
-            time.sleep(0.05 if (tasks and len(tasks) > 0) else 0.2)
+            time.sleep(1.0 if len(tasks) > 0 else 10.0)  # Egress-safe idle polling (Rule 13)
 
 def start_local_api():
     logger.info("Starting local outlook API server on port 8080...")
@@ -280,23 +281,23 @@ def main():
                     if os.path.exists(config_file):
                         try:
                             with open(config_file, "r") as f:
-                                import json
                                 config = json.load(f)
                                 args.email = config.get("email")
                         except Exception:
                             pass
-                    
+
                     if not args.email:
-                        args.email = "abhishekjadon824@gmail.com"
+                        args.email = input("Enter your TalentOps login email: ").strip()
                         try:
-                            import json
                             with open(config_file, "w") as f:
                                 json.dump({"email": args.email}, f)
                         except Exception:
                             pass
-                    
-                    logger.info(f"Auto-authenticating with email: {args.email}")
-                    
+
+                if not args.password and sys.stdin.isatty():
+                    import getpass
+                    args.password = getpass.getpass(f"Enter your TalentOps login password for {args.email} (NOT your Outlook password): ")
+
                 if args.password:
                     state.auth_token = get_auth_token(base_url, args.email, args.password)
                 else:

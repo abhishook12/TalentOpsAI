@@ -75,7 +75,10 @@ def _send_via_local_outlook_com(payload: dict) -> tuple[bool, str]:
         import pythoncom
         import win32com.client
     except ImportError:
-        return False, "pywin32 not installed — cannot use local Outlook COM"
+        return (
+            False,
+            "This account uses Local Outlook (Windows PC only). Start start_outlook_bridge.bat on your PC to send with zero passwords and save to Sent Items.",
+        )
 
     to_email = payload.get("to_email", "")
     subject = payload.get("subject", "")

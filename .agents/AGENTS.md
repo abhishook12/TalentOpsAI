@@ -269,6 +269,18 @@ To guarantee that cloud credits/quotas (Neon `100 CU-hours/month` <= `4.0 CU-hou
 - Use short sentences and simple words.
 - Avoid technical jargon, long file/code names, and complicated explanations unless the user asks for them.
 
+---
+
+## 13. Permanent Universal Limit-Protection & Pause-Before-Harm Mandate (Strict User Mandate)
+
+Anyone (human, IDE, or AI agent) cloning or working on this repository **MUST** obey this rule automatically:
+
+1. **Pause Before Harming Any Free-Tier Limit**: Before running any update, import, migration, upload, download, cron job, polling loop, or new service integration, check whether it can push **Supabase** (`350 MB` DB / `700 MB` Storage / `3.5 GB` Egress = **70%**), **Render** (`512 MB` RAM / `750 hrs/mo`), **Vercel** (`100 GB/mo`), **Resend** (`100/day` system emails only), or **Upstash** over free-tier limits.
+2. **Immediate Pause / Ignore**: If an operation can harm or approach those limits, **PAUSE or SKIP it immediately** and tell the user in simple words before proceeding.
+3. **Zero Large Binary Egress**: Never store or serve large installer files (`.exe`, `.zip`, `.msi`) from Supabase Storage or Vercel.
+4. **Never Weaken Runtime Guards**: Do not raise `MAX_DB_SIZE_MB` (`350.0`), `MAX_STORAGE_SIZE_MB` (`700.0`), or `MAX_EGRESS_GB` (`3.5`) in `backend/app/resource_lockdown.py`, do not remove `cloud_credit_saver` in `backend/app/main.py`, and do not route mass mailing through Resend.
+5. **Universal Check Command**: Run `npm run check:limits` (or `python scripts/check_limits_policy.py`) before committing or pushing. All checks must pass with zero network/database cost.
+
 
 
 

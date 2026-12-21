@@ -229,6 +229,10 @@ export default function Settings() {
     { value: 'integrations', label: 'Integrations', icon: Mail },
   ];
 
+  const isLocalPc =
+    typeof window !== 'undefined' &&
+    ['localhost', '127.0.0.1'].includes(window.location.hostname);
+
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 20, maxWidth: 1180, margin: '0 auto', width: '100%' }}>
       <SylvaConfirmDialog
@@ -731,7 +735,11 @@ export default function Settings() {
                     />
                   ),
                 },
-                { id: 'local_desktop', name: 'Local Desktop Outlook', icon: <Laptop size={18} /> },
+                {
+                  id: 'work_email',
+                  name: isLocalPc ? 'Local Desktop Outlook' : 'Work Email / SMTP',
+                  icon: isLocalPc ? <Laptop size={18} /> : <Server size={18} />,
+                },
               ].map((provider) => (
                 <div
                   key={provider.id}
@@ -765,7 +773,7 @@ export default function Settings() {
                     size="sm"
                     variant="glass"
                     onClick={() =>
-                      provider.id === 'local_desktop'
+                      provider.id === 'work_email'
                         ? setShowLocalOutlookModal(true)
                         : openOAuthConnectPopup(provider.id, { onSuccess: fetchAccounts })
                     }
@@ -904,7 +912,7 @@ export default function Settings() {
 
       <ConnectOutlookModal
         isOpen={showLocalOutlookModal}
-        defaultTab="desktop"
+        defaultTab={isLocalPc ? 'desktop' : 'direct'}
         onClose={() => setShowLocalOutlookModal(false)}
         onSuccess={fetchAccounts}
       />

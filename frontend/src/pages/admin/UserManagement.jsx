@@ -2,6 +2,7 @@ import { toast } from 'react-hot-toast'
 import React, { useState, useEffect, useCallback, useRef } from 'react';
 import api, { getErrorMessage } from '../../services/api';
 import { UploadCloud, Camera, Trash2, Loader2 } from 'lucide-react';
+import TeamRevealReportCard from '../../components/admin/TeamRevealReportCard';
 
 export default function UserManagement() {
   const [users, setUsers] = useState([]);
@@ -539,6 +540,8 @@ export default function UserManagement() {
         </div>
       )}
       
+      <TeamRevealReportCard />
+
       <style>{`
         .hover-row:hover { background: var(--hover-bg); }
       `}</style>

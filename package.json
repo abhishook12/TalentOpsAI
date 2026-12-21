@@ -3,7 +3,8 @@
   "version": "2.4.0",
   "scripts": {
     "start": "python run.py",
-    "dev": "python run.py"
+    "dev": "python run.py",
+    "check:limits": "python scripts/check_limits_policy.py"
   },
   "dependencies": {
     "@fontsource/inter": "^5.2.8",

@@ -1,0 +1,11 @@
+# TalentOpsAI Universal Rules (Required for All IDEs & AI Agents)
+
+Follow every rule in `AGENTS.md` (canonical source of truth).
+
+Critical Free-Tier Limit-Protection Rules (Rule 8, Rule 11, Rule 13):
+- Pause or skip ANY operation that can push Supabase (350 MB DB / 700 MB Storage / 3.5 GB Egress), Render (512 MB RAM / 750 hrs), Vercel (100 GB), Resend (100/day system emails only), or Upstash over free-tier limits.
+- Never store or serve large installers (.exe, .zip, .msi) from Supabase Storage or Vercel.
+- Never weaken `backend/app/resource_lockdown.py` thresholds or `cloud_credit_saver` in `backend/app/main.py`.
+- Never route mass mailing campaigns through Resend.
+- Run `npm run check:limits` (or `python scripts/check_limits_policy.py`) before committing/pushing.
+- Talk to the user in simple, plain English.

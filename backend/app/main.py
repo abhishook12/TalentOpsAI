@@ -479,7 +479,7 @@ async def get_version():
     )
 
 
-@app.get("/ping")
+@app.api_route("/ping", methods=["GET", "HEAD"])
 async def ping():
     return {"status": "ok"}
 

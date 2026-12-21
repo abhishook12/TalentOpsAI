@@ -2625,3 +2625,45 @@ def export_recruiters_endpoint(
         }
     )
 
+
+class RecruiterStatusNotesPayload(BaseModel):
+    status: Optional[str] = None
+    notes: Optional[str] = None
+
+
+_ALLOWED_CONTACT_STATUSES = {"New", "Contacted", "Replied", "Do Not Contact"}
+
+
+@router.patch("/{recruiter_id}/status-notes")
+def update_recruiter_status_notes(
+    recruiter_id: int,
+    payload: RecruiterStatusNotesPayload,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user_from_request),
+):
+    """Lightweight update reusing existing recruiters.tags and recruiters.notes (no new tables)."""
+    rec = db.query(Recruiter).filter(Recruiter.recruiter_id == recruiter_id).first()
+    if not rec:
+        raise HTTPException(status_code=404, detail="Recruiter not found")
+
+    if payload.status is not None:
+        clean_status = payload.status.strip()
+        if clean_status and clean_status not in _ALLOWED_CONTACT_STATUSES:
+            raise HTTPException(status_code=400, detail="Invalid status value")
+        existing_tags = [t.strip() for t in (rec.tags or "").split(",") if t.strip()]
+        filtered = [t for t in existing_tags if not t.startswith("status:")]
+        if clean_status:
+            filtered.insert(0, f"status:{clean_status}")
+        rec.tags = ", ".join(filtered)[:250]
+
+    if payload.notes is not None:
+        rec.notes = payload.notes.strip()[:500]
+
+    db.commit()
+    return {
+        "ok": True,
+        "recruiter_id": rec.recruiter_id,
+        "tags": rec.tags or "",
+        "notes": rec.notes or "",
+    }
+

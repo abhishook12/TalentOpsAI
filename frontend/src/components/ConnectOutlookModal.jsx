@@ -2,8 +2,16 @@ import React, { useState, useEffect, useRef } from 'react';
 import { Mail, Laptop, Cloud, Key, Loader2, CheckCircle2, AlertCircle, X, ArrowRight } from 'lucide-react';
 import api, { API as API_BASE_URL } from '../services/api';
 
-const ConnectOutlookModal = ({ isOpen, onClose, onSuccess, defaultTab = 'oauth' }) => {
-  const [activeTab, setActiveTab] = useState(defaultTab);
+const isLocalPcHost = () => {
+  if (typeof window === 'undefined' || !window.location?.hostname) return false;
+  const h = window.location.hostname;
+  return h === 'localhost' || h === '127.0.0.1' || h.startsWith('192.168.') || h.startsWith('10.');
+};
+
+const ConnectOutlookModal = ({ isOpen, onClose, onSuccess, defaultTab = 'direct' }) => {
+  const canUseLocalDesktop = isLocalPcHost();
+  const safeDefaultTab = defaultTab === 'desktop' && !canUseLocalDesktop ? 'direct' : defaultTab;
+  const [activeTab, setActiveTab] = useState(safeDefaultTab);
   const [status, setStatus] = useState('idle'); // 'idle', 'connecting', 'verifying', 'success', 'error'
   const [errorMessage, setErrorMessage] = useState('');
   const [successInfo, setSuccessInfo] = useState(null);
@@ -20,13 +28,15 @@ const ConnectOutlookModal = ({ isOpen, onClose, onSuccess, defaultTab = 'oauth' 
 
   const windowCheckIntervalRef = useRef(null);
 
-  // Auto-detect server host when typing personal outlook/hotmail addresses
+  // Auto-detect server host when typing email addresses
   const handleEmailChange = (val) => {
     setDirectEmail(val);
     const lower = val.toLowerCase();
-    if (lower.includes('@outlook.com') || lower.includes('@hotmail.com') || lower.includes('@live.com') || lower.includes('@msn.com')) {
+    if (lower.includes('@technovion.com')) {
+      setDirectHost('mail.technovion.com');
+    } else if (lower.includes('@outlook.com') || lower.includes('@hotmail.com') || lower.includes('@live.com') || lower.includes('@msn.com')) {
       setDirectHost('smtp-mail.outlook.com');
-    } else if (directHost === 'smtp-mail.outlook.com') {
+    } else if (directHost === 'smtp-mail.outlook.com' || directHost === 'mail.technovion.com') {
       setDirectHost('smtp.office365.com');
     }
   };
@@ -154,10 +164,10 @@ const ConnectOutlookModal = ({ isOpen, onClose, onSuccess, defaultTab = 'oauth' 
   // Handle Escape key to close
   useEffect(() => {
     if (isOpen) {
-      setActiveTab(defaultTab);
+      setActiveTab(defaultTab === 'desktop' && !canUseLocalDesktop ? 'direct' : defaultTab);
       setErrorMessage('');
     }
-  }, [isOpen, defaultTab]);
+  }, [isOpen, defaultTab, canUseLocalDesktop]);
 
   useEffect(() => {
     if (!isOpen) return;
@@ -229,18 +239,20 @@ const ConnectOutlookModal = ({ isOpen, onClose, onSuccess, defaultTab = 'oauth' 
               <Key size={14} />
               <span>Direct / Any System</span>
             </button>
-            <button
-              type="button"
-              onClick={() => { setActiveTab('desktop'); setErrorMessage(''); }}
-              className={`flex-1 flex items-center justify-center gap-1.5 py-2 px-2.5 rounded-lg transition-all cursor-pointer ${
-                activeTab === 'desktop'
-                  ? 'bg-[var(--bg-elevated)] text-[var(--text-primary)] font-semibold shadow-sm border border-[var(--card-border)]'
-                  : 'text-[var(--text-secondary)] border border-transparent'
-              }`}
-            >
-              <Laptop size={14} />
-              <span>Local Desktop</span>
-            </button>
+            {canUseLocalDesktop && (
+              <button
+                type="button"
+                onClick={() => { setActiveTab('desktop'); setErrorMessage(''); }}
+                className={`flex-1 flex items-center justify-center gap-1.5 py-2 px-2.5 rounded-lg transition-all cursor-pointer ${
+                  activeTab === 'desktop'
+                    ? 'bg-[var(--bg-elevated)] text-[var(--text-primary)] font-semibold shadow-sm border border-[var(--card-border)]'
+                    : 'text-[var(--text-secondary)] border border-transparent'
+                }`}
+              >
+                <Laptop size={14} />
+                <span>Local Desktop</span>
+              </button>
+            )}
             <button
               type="button"
               onClick={() => { setActiveTab('oauth'); setErrorMessage(''); }}

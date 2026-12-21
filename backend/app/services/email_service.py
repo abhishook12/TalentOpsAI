@@ -1,17 +1,61 @@
+import json
 import logging
 import os
 import smtplib
+import urllib.request
 from email.mime.text import MIMEText
 from email.mime.multipart import MIMEMultipart
 from ..config import SMTP_HOST, SMTP_PORT, SMTP_USER, SMTP_PASSWORD, SMTP_FROM
 
 logger = logging.getLogger(__name__)
 
-FRONTEND_URL = os.getenv("FRONTEND_URL", "http://localhost:5173")
+_DEFAULT_FRONTEND_URL = (
+    "https://talent-ops-ai.vercel.app"
+    if (os.getenv("RENDER") or os.getenv("RENDER_SERVICE_ID"))
+    else "http://localhost:5173"
+)
+FRONTEND_URL = (os.getenv("FRONTEND_URL") or _DEFAULT_FRONTEND_URL).rstrip("/")
+
+
+def _send_via_resend(to_email: str, subject: str, html_body: str) -> bool:
+    """Send system email (verify/reset) via Resend free tier when RESEND_API_KEY is set."""
+    api_key = (os.getenv("RESEND_API_KEY") or "").strip()
+    if not api_key:
+        return False
+    from_addr = (os.getenv("RESEND_FROM_EMAIL") or SMTP_FROM or "TalentOps AI <onboarding@resend.dev>").strip()
+    try:
+        payload = json.dumps({
+            "from": from_addr,
+            "to": [to_email],
+            "subject": subject,
+            "html": html_body,
+        }).encode("utf-8")
+        req = urllib.request.Request(
+            "https://api.resend.com/emails",
+            data=payload,
+            headers={
+                "Authorization": f"Bearer {api_key}",
+                "Content-Type": "application/json",
+                "User-Agent": "TalentOpsAI/1.0",
+            },
+            method="POST",
+        )
+        with urllib.request.urlopen(req, timeout=10) as resp:
+            return 200 <= resp.status < 300
+    except Exception as e:
+        logger.error(f"Resend system email failed for {to_email}: {e}")
+        return False
+
 
 def _send_real_email(to_email: str, subject: str, html_body: str) -> bool:
+    # 1. Use Resend only when a verified custom sender domain is configured (RESEND_FROM_EMAIL)
+    if (os.getenv("RESEND_FROM_EMAIL") or "").strip():
+        if _send_via_resend(to_email, subject, html_body):
+            return True
+    # 2. Use configured SMTP (e.g., Gmail App Password — delivers to ANY user's inbox!)
     if not SMTP_HOST or not SMTP_USER or not SMTP_PASSWORD:
-        return False
+        # Last fallback: try Resend default sender if SMTP is not configured
+        return _send_via_resend(to_email, subject, html_body)
     try:
         msg = MIMEMultipart()
         msg['From'] = SMTP_FROM

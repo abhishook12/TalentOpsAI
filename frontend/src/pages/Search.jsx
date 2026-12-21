@@ -34,6 +34,7 @@ import { resolveStateInput, resolveCityToState } from '../utils/geoResolve'
 import AIExplainabilityModal from '../components/ai/AIExplainabilityModal'
 import PersonIntelligenceWorkspace from '../components/ai/PersonIntelligenceWorkspace'
 import CompanyIntelligenceWorkspace from '../components/ai/CompanyIntelligenceWorkspace'
+import ContactStatusNotesBox from '../components/recruiters/ContactStatusNotesBox'
 import SourceProvenanceBadge from '../components/common/SourceProvenanceBadge'
 import {
   SylvaPageHeader,
@@ -1886,6 +1887,8 @@ export default function AISearch() {
                       )}
                     </div>
                   </div>
+
+                  <ContactStatusNotesBox recruiter={selected} onNotify={setToastMsg} />
 
                   {(() => {
                     const cleanLi = normalizeLinkedInUrl(selected.linkedin)

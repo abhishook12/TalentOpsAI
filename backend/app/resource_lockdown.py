@@ -12,10 +12,13 @@ logger = logging.getLogger("talentops.lockdown")
 LOCKDOWN_FILE = os.path.join(os.path.dirname(__file__), "..", ".lockdown_state.json")
 GEMINI_TRACKER_FILE = os.path.join(os.path.dirname(__file__), "..", ".gemini_requests.json")
 
-# Enterprise Thresholds (10GB DB, 10GB Storage, 4GB RAM)
-MAX_DB_SIZE_MB = 10000.0
-MAX_STORAGE_SIZE_MB = 10000.0
-MAX_MEMORY_MB = 4096.0
+# Universal Free-Plan 70% Hard-Stop Thresholds (Rule 8 & Rule 13)
+# Never raise these values without explicit user confirmation.
+MAX_DB_SIZE_MB = 350.0        # 70% of 500 MB Supabase Free Database
+MAX_STORAGE_SIZE_MB = 700.0   # 70% of 1 GB Supabase Free Storage
+MAX_EGRESS_GB = 3.5           # 70% of 5 GB Supabase Free Egress
+_IS_CLOUD_WEB = bool(os.getenv("RENDER") or os.getenv("RENDER_SERVICE_ID"))
+MAX_MEMORY_MB = 358.0 if _IS_CLOUD_WEB else 4096.0  # 70% of 512 MB on Render
 MAX_GEMINI_RPM = 6000
 
 class ResourceLockdownException(Exception):
@@ -92,7 +95,7 @@ def enforce_limits():
         raise ResourceLockdownException(f"System is in Emergency Lockdown: {get_lockdown_reason()}")
 
 _last_limit_check_time: float = 0.0
-_LIMIT_CHECK_INTERVAL: float = 30.0  # Check DB/memory at most once every 30 seconds
+_LIMIT_CHECK_INTERVAL: float = 300.0  # Check DB/memory at most once every 5 minutes (egress-safe)
 
 def check_system_limits():
     """Checks DB size and memory. If thresholds breached, triggers lockdown.
@@ -182,3 +185,80 @@ def request_unlock(verification_code: str):
         logger.warning("Emergency override activated. System unlocked.")
         return True
     return False
+
+
+# ── Strict Monthly Egress Meter & 70% Hard Stop (Resets 22nd of each month) ──
+EGRESS_METER_FILE = os.path.join(os.path.dirname(__file__), "..", ".egress_meter.json")
+MAX_EGRESS_BYTES = int(MAX_EGRESS_GB * 1024 * 1024 * 1024)  # 3.5 GiB (70% of 5 GB)
+_EGRESS_FLUSH_INTERVAL = 30.0
+_egress_cache: Optional[dict] = None
+_egress_last_flush: float = 0.0
+
+
+def _current_billing_cycle() -> str:
+    """Matches Supabase billing cycle resetting on the 22nd of every month."""
+    from datetime import datetime, timezone
+    now = datetime.now(timezone.utc)
+    if now.day >= 22:
+        return f"{now.year:04d}-{now.month:02d}"
+    year, month = now.year, now.month - 1
+    if month == 0:
+        year -= 1
+        month = 12
+    return f"{year:04d}-{month:02d}"
+
+
+def _load_egress_meter() -> dict:
+    global _egress_cache
+    cycle = _current_billing_cycle()
+    if _egress_cache and _egress_cache.get("cycle") == cycle:
+        return _egress_cache
+    data = {"cycle": cycle, "bytes": 0, "updated_at": time.time()}
+    if os.path.exists(EGRESS_METER_FILE):
+        try:
+            with open(EGRESS_METER_FILE, "r", encoding="utf-8") as f:
+                saved = json.load(f)
+            if saved.get("cycle") == cycle:
+                data["bytes"] = int(saved.get("bytes") or 0)
+        except Exception:
+            pass
+    _egress_cache = data
+    return data
+
+
+def _flush_egress_meter(force: bool = False):
+    global _egress_last_flush
+    if _egress_cache is None:
+        return
+    now = time.time()
+    if not force and (now - _egress_last_flush < _EGRESS_FLUSH_INTERVAL):
+        return
+    _egress_cache["updated_at"] = now
+    _egress_last_flush = now
+    try:
+        with open(EGRESS_METER_FILE, "w", encoding="utf-8") as f:
+            json.dump(_egress_cache, f)
+    except Exception:
+        pass
+
+
+def record_egress_bytes(num_bytes: int, force_flush: bool = False) -> int:
+    """Count outbound response bytes against the monthly 3.5 GiB (70%) hard stop."""
+    if not num_bytes or num_bytes <= 0:
+        return 0
+    meter = _load_egress_meter()
+    meter["bytes"] = int(meter.get("bytes") or 0) + int(num_bytes)
+    triggered = meter["bytes"] >= MAX_EGRESS_BYTES
+    _flush_egress_meter(force=(force_flush or triggered))
+    if triggered and not is_locked_down():
+        gb = meter["bytes"] / (1024 ** 3)
+        _set_lockdown_state(
+            True,
+            f"Monthly Egress reached 70% hard stop ({gb:.2f} GB / {MAX_EGRESS_GB} GB limit)",
+        )
+    return meter["bytes"]
+
+
+def get_egress_usage_gb() -> float:
+    meter = _load_egress_meter()
+    return round(int(meter.get("bytes") or 0) / (1024 ** 3), 4)

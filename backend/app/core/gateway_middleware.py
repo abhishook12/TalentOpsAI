@@ -311,6 +311,12 @@ class TalentOpsGatewayMiddleware:
                     }
                 )
 
+                try:
+                    from ..resource_lockdown import record_egress_bytes
+                    record_egress_bytes(len(full_body))
+                except Exception:
+                    pass
+
                 if process_time > 1.0:
                     logger.warning(
                         "Slow request detected: %s %s took %.2fs",

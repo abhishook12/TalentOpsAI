@@ -424,6 +424,8 @@ app.include_router(mailintel.router, prefix="/mailintel", tags=["MailIntel"])
 app.include_router(mailintel.router, prefix="/api/mailintel", tags=["MailIntel"])
 from .routes import email_intel
 app.include_router(email_intel.router)
+from .routes import email_verifier
+app.include_router(email_verifier.router)
 from .routes import enrichment
 app.include_router(enrichment.router)
 from .routes import talent_pools

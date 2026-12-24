@@ -128,6 +128,7 @@ export default function Sidebar({
       { to: '/', label: 'Dashboard', icon: LayoutDashboard },
       { to: '/recruiters', label: 'Recruiters', icon: Users, aliases: ['/candidates'] },
       { to: '/campaigns', label: 'Mass Mailing', icon: Radar, aliases: ['/test-campaigns'] },
+      { to: '/email-studio', label: 'Email Checker', icon: ShieldCheck },
       { to: '/directory', label: 'Directory', icon: Map, aliases: ['/states', '/companies'] },
       { to: '/analytics', label: 'Analytics', icon: BarChart2 },
       { to: '/search', label: 'Search', icon: Search },

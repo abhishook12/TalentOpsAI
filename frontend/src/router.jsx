@@ -202,6 +202,12 @@ const campaignsRoute = createRoute({
   component: lazyComponent(() => import('./pages/Campaigns')),
 })
 
+const emailStudioRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: '/email-studio',
+  component: lazyComponent(() => import('./pages/EmailStudio')),
+})
+
 const testCampaignsRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: '/test-campaigns',
@@ -285,6 +291,7 @@ const routeTree = rootRoute.addChildren([
   statesRoute,
   companiesRoute,
   campaignsRoute,
+  emailStudioRoute,
   testCampaignsRoute,
   reviewQueueRoute,
   mailIntelRoute,

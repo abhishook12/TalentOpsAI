@@ -852,13 +852,45 @@ def download_outlook_helper(request: Request, current_user: User = Depends(get_c
         "echo   - Auto-connects using your personal helper key\r\n"
         "echo ====================================================================\r\n"
         "echo.\r\n"
-        'python -c "import win32com.client, requests, uvicorn, fastapi" 2>nul\r\n'
-        "if errorlevel 1 (\r\n"
-        "    echo Installing small helper packages - no admin needed...\r\n"
-        "    python -m pip install --user pywin32 requests uvicorn fastapi\r\n"
+        'set "PY_EXE="\r\n'
+        'py -3 -c "import sys" >nul 2>nul && set "PY_EXE=py"\r\n'
+        'if not defined PY_EXE (\r\n'
+        '    python -c "import sys" >nul 2>nul && set "PY_EXE=python"\r\n'
+        ')\r\n'
+        'if not defined PY_EXE if exist "%LOCALAPPDATA%\\Programs\\Python\\Python313\\python.exe" set "PY_EXE=%LOCALAPPDATA%\\Programs\\Python\\Python313\\python.exe"\r\n'
+        'if not defined PY_EXE if exist "%LOCALAPPDATA%\\Programs\\Python\\Python312\\python.exe" set "PY_EXE=%LOCALAPPDATA%\\Programs\\Python\\Python312\\python.exe"\r\n'
+        'if not defined PY_EXE if exist "%LOCALAPPDATA%\\Programs\\Python\\Python311\\python.exe" set "PY_EXE=%LOCALAPPDATA%\\Programs\\Python\\Python311\\python.exe"\r\n'
+        'if not defined PY_EXE (\r\n'
+        "    echo Python is not installed on this PC yet.\r\n"
+        "    echo Downloading and installing Python - no admin needed, please wait 1 min...\r\n"
+        '    powershell -NoProfile -ExecutionPolicy Bypass -Command "[Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12; $p = Join-Path $env:TEMP \'talentops_py_setup.exe\'; Invoke-WebRequest -Uri \'https://www.python.org/ftp/python/3.12.8/python-3.12.8-amd64.exe\' -OutFile $p -UseBasicParsing; Start-Process -FilePath $p -ArgumentList \'/quiet InstallAllUsers=0 PrependPath=1 Include_pip=1 Include_test=0\' -Wait; Remove-Item $p -ErrorAction SilentlyContinue"\r\n'
+        '    if exist "%LOCALAPPDATA%\\Programs\\Python\\Python312\\python.exe" set "PY_EXE=%LOCALAPPDATA%\\Programs\\Python\\Python312\\python.exe"\r\n'
+        ')\r\n'
+        'if not defined PY_EXE (\r\n'
         "    echo.\r\n"
-        ")\r\n"
-        f'python -u "%~dp0local_outlook_bridge.py" --api-url {api_url}\r\n'
+        "    echo Could not install Python automatically.\r\n"
+        "    echo Please install Python from https://www.python.org/downloads/ and check Add python.exe to PATH.\r\n"
+        "    echo.\r\n"
+        "    pause\r\n"
+        "    exit /b 1\r\n"
+        ')\r\n'
+        'if /I "%PY_EXE%"=="py" (\r\n'
+        '    py -3 -c "import win32com.client, requests, uvicorn, fastapi" 2>nul\r\n'
+        '    if errorlevel 1 (\r\n'
+        "        echo Installing small helper packages - no admin needed...\r\n"
+        "        py -3 -m pip install --user pywin32 requests uvicorn fastapi\r\n"
+        "        echo.\r\n"
+        "    )\r\n"
+        f'    py -3 -u "%~dp0local_outlook_bridge.py" --api-url {api_url}\r\n'
+        ') else (\r\n'
+        '    "%PY_EXE%" -c "import win32com.client, requests, uvicorn, fastapi" 2>nul\r\n'
+        '    if errorlevel 1 (\r\n'
+        "        echo Installing small helper packages - no admin needed...\r\n"
+        '        "%PY_EXE%" -m pip install --user pywin32 requests uvicorn fastapi\r\n'
+        "        echo.\r\n"
+        "    )\r\n"
+        f'    "%PY_EXE%" -u "%~dp0local_outlook_bridge.py" --api-url {api_url}\r\n'
+        ')\r\n'
         "echo.\r\n"
         "pause\r\n"
     )
